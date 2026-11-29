@@ -46,13 +46,15 @@ export default function App() {
                         }
 
                         // Restore screen or determine by user role
-                        if (parsed.currentScreen && parsed.currentScreen !== 'login') {
+                        if (parsed.user.role === 'viewer') {
+                            setCurrentScreen('bidding');
+                        } else if (parsed.currentScreen && parsed.currentScreen !== 'login') {
                             setCurrentScreen(parsed.currentScreen);
                         } else if (parsed.user.role === 'superadmin') {
                             setCurrentScreen('admin');
                         } else if (parsed.user.role === 'auctioneer') {
                             setCurrentScreen('console');
-                        } else if (parsed.user.role === 'team_owner' || parsed.user.role === 'viewer') {
+                        } else if (parsed.user.role === 'team_owner') {
                             setCurrentScreen('bidding');
                         } else {
                             setCurrentScreen('spectator');
