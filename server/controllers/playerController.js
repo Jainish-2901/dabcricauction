@@ -57,7 +57,7 @@ const importCricHeroesPlayer = async (req, res) => {
             stats: scrapedData.stats,
             cricHeroesProfileUrl: profileUrl,
             tournamentId,
-            basePrice: basePrice || 20
+            basePrice: basePrice !== undefined && basePrice !== null && basePrice !== '' ? Number(basePrice) : 0
         });
 
         res.status(201).json(newPlayer);

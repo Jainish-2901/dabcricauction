@@ -236,7 +236,7 @@ const supaSync = {
                 category: p.category || 'Batsman',
                 batting_style: p.battingStyle || null,
                 bowling_style: p.bowlingStyle || null,
-                base_price: Number(p.basePrice) || 20,
+                base_price: p.basePrice != null && p.basePrice !== '' ? Number(p.basePrice) : 0,
                 current_bid: Number(p.currentBid) || 0,
                 sold_price: Number(p.soldPrice) || 0,
                 status: p.status || 'pending',

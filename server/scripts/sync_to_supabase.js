@@ -64,7 +64,7 @@ async function syncToSupabase() {
             tournament_id: s.tournamentId || null,
             name: s.name,
             role: s.role || 'Batsman',
-            base_price: Number(s.basePrice) || 20,
+            base_price: (s.isDefaultUnsold || s.slotType === 'unsold' || s.basePrice == null) ? null : Number(s.basePrice),
             order: Number(s.order) || 1,
             is_default_unsold: Boolean(s.isDefaultUnsold),
             slot_type: s.slotType || 'custom'
@@ -126,7 +126,7 @@ async function syncToSupabase() {
             category: p.category || 'Batsman',
             batting_style: p.battingStyle || null,
             bowling_style: p.bowlingStyle || null,
-            base_price: Number(p.basePrice) || 20,
+            base_price: p.basePrice != null && p.basePrice !== '' ? Number(p.basePrice) : 0,
             current_bid: Number(p.currentBid) || 0,
             sold_price: Number(p.soldPrice) || 0,
             status: p.status || 'pending',
