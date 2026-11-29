@@ -7,7 +7,8 @@ import {
     StyleSheet,
     ScrollView,
     Linking,
-    Share
+    Share,
+    ActivityIndicator
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import {
@@ -62,6 +63,7 @@ export default function ExportReportModal({
     slots = []
 }: ExportReportModalProps) {
     const [selectedType, setSelectedType] = useState<ExportModuleType>(initialType);
+    const [sharingFormat, setSharingFormat] = useState<'excel' | 'pdf' | 'csv' | null>(null);
 
     useEffect(() => {
         if (visible) {
@@ -120,14 +122,81 @@ export default function ExportReportModal({
         }
     };
 
-    const handleShareCsv = async () => {
-        const csvText = getCsvText();
-        const title = `${tournament?.name || 'Tournament'} - ${selectedType.toUpperCase()} CSV`;
+    const handleShareDocument = async (format: 'excel' | 'pdf' | 'csv') => {
+        const safeName = (tournament?.name || 'CricAuction').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const ext = format === 'excel' ? 'xlsx' : format;
+        const mimeType =
+            format === 'excel'
+                ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                : format === 'pdf'
+                    ? 'application/pdf'
+                    : 'text/csv';
+        const uti =
+            format === 'excel'
+                ? 'org.openxmlformats.spreadsheetml.sheet'
+                : format === 'pdf'
+                    ? 'com.adobe.pdf'
+                    : 'public.comma-separated-values-text';
+        const fileName = `${safeName}_${selectedType}.${ext}`;
+        const url = getEndpoint(format);
+
+        setSharingFormat(format);
         try {
-            await Share.share({ title, message: csvText });
-        } catch {
-            await Clipboard.setStringAsync(csvText);
-            toast.success('CSV Copied', 'Copied to clipboard!');
+            let Sharing: any = null;
+            try {
+                Sharing = require('expo-sharing');
+            } catch {
+                Sharing = null;
+            }
+
+            let FS: any = null;
+            try {
+                FS = require('expo-file-system/legacy');
+            } catch {
+                try {
+                    FS = require('expo-file-system');
+                } catch {
+                    FS = null;
+                }
+            }
+
+            const cacheDir = FS?.cacheDirectory || FS?.documentDirectory;
+            if (Sharing && (await Sharing.isAvailableAsync?.()) && FS && cacheDir) {
+                const targetUri = `${cacheDir}${fileName}`;
+                if (url && typeof FS.downloadAsync === 'function') {
+                    const dl = await FS.downloadAsync(url, targetUri);
+                    if (dl?.status && dl.status >= 400) {
+                        throw new Error(`Server returned ${dl.status}`);
+                    }
+                    await Sharing.shareAsync(dl.uri || targetUri, {
+                        mimeType,
+                        dialogTitle: `Share ${selectedType.toUpperCase()} ${ext.toUpperCase()}`,
+                        UTI: uti
+                    });
+                    return;
+                } else if (format === 'csv' && typeof FS.writeAsStringAsync === 'function') {
+                    await FS.writeAsStringAsync(targetUri, getCsvText());
+                    await Sharing.shareAsync(targetUri, {
+                        mimeType,
+                        dialogTitle: `Share ${selectedType.toUpperCase()} CSV`,
+                        UTI: uti
+                    });
+                    return;
+                }
+            }
+
+            // Fallback when running on an older APK binary before native rebuild
+            if (url) {
+                await Linking.openURL(url);
+                toast.info('Downloading File', 'Opened download link in browser so you can share the file.');
+            } else if (format === 'csv') {
+                const csvText = getCsvText();
+                await Share.share({ title: fileName, message: csvText });
+            }
+        } catch (err: any) {
+            toast.error('Share Failed', err?.message || `Could not share ${ext.toUpperCase()} file.`);
+        } finally {
+            setSharingFormat(null);
         }
     };
 
@@ -185,40 +254,66 @@ export default function ExportReportModal({
                         <Text style={styles.sectionLabel}>2. DOWNLOAD FORMATTED REPORT</Text>
 
                         {/* Excel Card */}
-                        <TouchableOpacity
-                            style={[styles.formatCard, { borderColor: '#a7f3d0', backgroundColor: '#ecfdf5' }]}
-                            onPress={() => handleDownloadUrl('excel')}
-                        >
+                        <View style={[styles.formatCard, { borderColor: '#a7f3d0', backgroundColor: '#ecfdf5' }]}>
                             <View style={[styles.formatIcon, { backgroundColor: '#d1fae5' }]}>
                                 <FileSpreadsheet size={20} color="#047857" />
                             </View>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.formatTitle}>Multi-Tab Excel (.xlsx)</Text>
-                                <Text style={styles.formatDesc}>Styled tables, unit conversion, separate tabs per team & purse deductions</Text>
+                                <Text style={styles.formatDesc}>Styled tables, unit conversion, separate tabs per team &amp; purse deductions</Text>
                             </View>
-                            <View style={[styles.dlPill, { backgroundColor: '#059669' }]}>
-                                <Download size={13} color="#ffffff" />
-                                <Text style={styles.dlPillText}>XLSX</Text>
+                            <View style={{ flexDirection: 'row', gap: 6 }}>
+                                <TouchableOpacity
+                                    style={[styles.dlPill, { backgroundColor: '#059669' }]}
+                                    onPress={() => handleDownloadUrl('excel')}
+                                >
+                                    <Download size={13} color="#ffffff" />
+                                    <Text style={styles.dlPillText}>XLSX</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={[styles.dlPill, { backgroundColor: '#0f172a' }]}
+                                    onPress={() => handleShareDocument('excel')}
+                                    disabled={sharingFormat !== null}
+                                >
+                                    {sharingFormat === 'excel' ? (
+                                        <ActivityIndicator size="small" color="#ffffff" />
+                                    ) : (
+                                        <Share2 size={13} color="#ffffff" />
+                                    )}
+                                </TouchableOpacity>
                             </View>
-                        </TouchableOpacity>
+                        </View>
 
                         {/* PDF Card */}
-                        <TouchableOpacity
-                            style={[styles.formatCard, { borderColor: '#fecdd3', backgroundColor: '#fff1f2' }]}
-                            onPress={() => handleDownloadUrl('pdf')}
-                        >
+                        <View style={[styles.formatCard, { borderColor: '#fecdd3', backgroundColor: '#fff1f2' }]}>
                             <View style={[styles.formatIcon, { backgroundColor: '#ffe4e6' }]}>
                                 <FileText size={20} color="#be123c" />
                             </View>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.formatTitle}>Formatted PDF (.pdf)</Text>
-                                <Text style={styles.formatDesc}>Print-ready pages with tournament info, team balance sheets & unsold pools</Text>
+                                <Text style={styles.formatDesc}>Print-ready pages with tournament info, team balance sheets &amp; unsold pools</Text>
                             </View>
-                            <View style={[styles.dlPill, { backgroundColor: '#e11d48' }]}>
-                                <Download size={13} color="#ffffff" />
-                                <Text style={styles.dlPillText}>PDF</Text>
+                            <View style={{ flexDirection: 'row', gap: 6 }}>
+                                <TouchableOpacity
+                                    style={[styles.dlPill, { backgroundColor: '#e11d48' }]}
+                                    onPress={() => handleDownloadUrl('pdf')}
+                                >
+                                    <Download size={13} color="#ffffff" />
+                                    <Text style={styles.dlPillText}>PDF</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={[styles.dlPill, { backgroundColor: '#0f172a' }]}
+                                    onPress={() => handleShareDocument('pdf')}
+                                    disabled={sharingFormat !== null}
+                                >
+                                    {sharingFormat === 'pdf' ? (
+                                        <ActivityIndicator size="small" color="#ffffff" />
+                                    ) : (
+                                        <Share2 size={13} color="#ffffff" />
+                                    )}
+                                </TouchableOpacity>
                             </View>
-                        </TouchableOpacity>
+                        </View>
 
                         {/* CSV Row */}
                         <View style={styles.csvRow}>
@@ -231,10 +326,15 @@ export default function ExportReportModal({
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={[styles.csvBtn, { flex: 1, backgroundColor: '#1e293b', borderColor: '#1e293b' }]}
-                                onPress={handleShareCsv}
+                                onPress={() => handleShareDocument('csv')}
+                                disabled={sharingFormat !== null}
                             >
-                                <Share2 size={14} color="#ffffff" />
-                                <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>Share / Copy CSV</Text>
+                                {sharingFormat === 'csv' ? (
+                                    <ActivityIndicator size="small" color="#ffffff" />
+                                ) : (
+                                    <Share2 size={14} color="#ffffff" />
+                                )}
+                                <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>Share CSV File</Text>
                             </TouchableOpacity>
                         </View>
                     </ScrollView>

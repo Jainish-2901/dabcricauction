@@ -181,11 +181,11 @@ const addStyledTable = (sheet, startRow, headers, rows, headerArgb = 'FF1E40AF',
 };
 
 const loadTournamentBundle = async (tournamentId) => {
-    const [tournament, teams, players, credentials, slots] = await Promise.all([
+    const [tournament, teams, players, credentialsData, slots] = await Promise.all([
         db.getTournamentById(tournamentId),
         db.getTeamsByTournament(tournamentId),
         db.getPlayersByTournament(tournamentId),
-        db.getTournamentCredentials(tournamentId).catch(() => []),
+        db.getTournamentCredentials(tournamentId).catch(() => ({ credentials: [] })),
         db.getSlotsByTournament(tournamentId).catch(() => [])
     ]);
 
@@ -193,13 +193,18 @@ const loadTournamentBundle = async (tournamentId) => {
         throw new Error('Tournament not found');
     }
 
+    const credentials = Array.isArray(credentialsData)
+        ? credentialsData
+        : (Array.isArray(credentialsData?.credentials) ? credentialsData.credentials : []);
+
     const organizer = tournament.organizer || tournament.adminName || tournament.createdByName || 'Tournament Admin';
-    return { tournament, teams: teams || [], players: players || [], credentials: credentials || [], slots: slots || [], organizer };
+    return { tournament, teams: teams || [], players: players || [], credentials, slots: slots || [], organizer };
 };
 
 const getTeamOwnerAndCaptainInfo = (team, credentials = [], players = []) => {
     const tId = team._id || team.id;
-    const ownerCred = credentials.find(c => c.role === 'team_owner' && (c.teamId === tId));
+    const credList = Array.isArray(credentials) ? credentials : [];
+    const ownerCred = credList.find(c => c.role === 'team_owner' && ((c.teamId?._id || c.teamId) === tId));
     const capPlayer = players.find(p => p.isCaptain && (p.soldToTeamId === tId || p._id === `pl_cap_${tId}`));
     const ownerName = ownerCred?.name || ownerCred?.username || team.ownerName || '-';
     const captainName = team.captainName || ownerCred?.captainName || capPlayer?.name || (team.isOwnerCaptain ? ownerName : '-');
