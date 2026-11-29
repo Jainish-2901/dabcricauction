@@ -97,6 +97,7 @@ export default function PrivacyPolicyPage() {
                             </p>
                             <ul className="list-disc pl-5 space-y-1.5 text-slate-900 font-medium mt-2">
                                 <li><strong>Internet Access:</strong> To synchronize real-time bids, room state, and team balances with our cloud servers.</li>
+                                <li><strong>Microphone (Audio-Only):</strong> Requested optionally only when a user joins the Live Audio Voice Room to speak. No video/camera permission is required, and zero audio is ever recorded or stored.</li>
                                 <li><strong>Photo Library / Media Storage:</strong> Requested optionally only when an administrator or player chooses to upload a photo or logo from their gallery for 1:1 cropping.</li>
                             </ul>
                         </div>

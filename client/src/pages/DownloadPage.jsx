@@ -143,7 +143,7 @@ export default function DownloadPage() {
                                     </div>
                                 </div>
                                 <p className="text-[11px] text-slate-100 leading-relaxed font-medium">
-                                    SuperAdmin tournament configuration, interactive Multi-Tab Excel & PDF Export Center, Excel dropdown Slot Assignment, Live Voice Room moderation, Auctioneer master gavel, and projector broadcast.
+                                    SuperAdmin tournament configuration, interactive Multi-Tab Excel &amp; PDF Export Center, Excel dropdown Slot Assignment, Live Voice Room moderation, Auctioneer master gavel, Read-Only Member View, and projector broadcast.
                                 </p>
                             </div>
 
@@ -159,7 +159,7 @@ export default function DownloadPage() {
                                     </div>
                                 </div>
                                 <p className="text-[11px] text-slate-100 leading-relaxed font-medium">
-                                    Full native Android experience: 1-tap quick bid buttons, live purse tracking, squad management, mobile auctioneer gavel controls, and trade windows.
+                                    Full native Android experience: 1-tap quick bid buttons, live purse tracking, squad management, Live Audio Voice Room (with Speaker/Earpiece toggle), Read-Only Member View, Export Center, and mobile auctioneer gavel controls.
                                 </p>
                             </div>
                         </div>

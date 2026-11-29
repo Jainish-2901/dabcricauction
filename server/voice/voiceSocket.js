@@ -1,6 +1,6 @@
 const EVENTS = require('./voiceEvents');
 const voiceService = require('./voiceService');
-const { authenticateVoiceUser } = require('./voiceUtils');
+const { authenticateVoiceUser, getIceServers } = require('./voiceUtils');
 
 function voiceRoomChannel(tournamentId) {
     return `voice_room_${tournamentId}`;
@@ -46,11 +46,14 @@ module.exports = function registerVoiceHandlers(io, socket) {
 
             socket.join(channel);
 
+            const iceServers = await getIceServers();
+
             // Send full participants list to the newly joined user
             socket.emit(EVENTS.PARTICIPANTS, {
                 tournamentId,
                 selfSocketId: socket.id,
-                participants: joinResult.participants
+                participants: joinResult.participants,
+                iceServers
             });
 
             // Notify existing participants in the room
@@ -64,7 +67,8 @@ module.exports = function registerVoiceHandlers(io, socket) {
                     ok: true,
                     selfSocketId: socket.id,
                     participant: joinResult.participant,
-                    participants: joinResult.participants
+                    participants: joinResult.participants,
+                    iceServers
                 });
             }
         } catch (err) {

@@ -58,7 +58,7 @@ function App() {
             } />
 
             <Route path="/admin/console/:tournamentId" element={
-              <ProtectedRoute role={['superadmin', 'auctioneer']}>
+              <ProtectedRoute role={['superadmin', 'auctioneer', 'viewer']}>
                 <AdminAuctionConsole />
               </ProtectedRoute>
             } />

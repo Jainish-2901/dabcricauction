@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { 
     Gavel, ArrowRight, User, Users, CheckCircle2, AlertCircle, 
-    Pause, Play, RotateCcw, Shuffle, Undo2, ArrowLeft, Timer, Coffee, Sparkles, TrendingUp, Layers, X, Flag, Trophy, Crown, FileText, Search, Download
+    Pause, Play, RotateCcw, Shuffle, Undo2, ArrowLeft, Timer, Coffee, Sparkles, TrendingUp, Layers, X, Flag, Trophy, Crown, FileText, Search, Download, LogOut
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import socket from '../socket';
@@ -15,7 +15,8 @@ import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from '../components/voice/VoiceChatPanel';
 
 const AdminAuctionConsole = () => {
-    const { user } = useAuth();
+    const { user, logout } = useAuth();
+    const isViewer = (user?.role || '').toLowerCase() === 'viewer';
     const { tournamentId } = useParams();
     const navigate = useNavigate();
 
@@ -564,6 +565,7 @@ const AdminAuctionConsole = () => {
     };
 
     const selectPlayer = (player) => {
+        if (isViewer) return;
         setCurrentPlayer(player);
         setCurrentBid(player.basePrice || 20);
         setWinningTeam(null);
@@ -684,6 +686,7 @@ const AdminAuctionConsole = () => {
     };
 
     const handleAdminSell = async (teamId) => {
+        if (isViewer) return;
         if (!currentPlayer) return;
         if (!adminPrice || Number(adminPrice) < currentPlayer.basePrice) {
             showNotice('error', `Price must be at least the base price (${formatPrice(currentPlayer.basePrice)})`);
@@ -896,23 +899,25 @@ const AdminAuctionConsole = () => {
             {/* Header */}
             <header className="flex flex-wrap justify-between items-center gap-4 mb-5 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
                 <div className="flex items-center gap-4">
-                    <button
-                        onClick={() => navigate(user?.role === 'auctioneer' ? '/auctioneer/dashboard' : '/admin')}
-                        className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 rounded-xl font-extrabold text-xs flex items-center gap-2 transition-all"
-                        title="Back to Dashboard"
-                    >
-                        <ArrowLeft className="w-4 h-4" />
-                        <span>Back to Dashboard</span>
-                    </button>
+                    {!isViewer && (
+                        <button
+                            onClick={() => navigate(user?.role === 'auctioneer' ? '/auctioneer/dashboard' : '/admin')}
+                            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 rounded-xl font-extrabold text-xs flex items-center gap-2 transition-all"
+                            title="Back to Dashboard"
+                        >
+                            <ArrowLeft className="w-4 h-4" />
+                            <span>Back to Dashboard</span>
+                        </button>
+                    )}
 
                     <img src="/logo.png" alt="Dab Cric Auction" className="w-10 h-10 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shadow-sm shrink-0" />
                     <div>
                         <div className="flex items-center gap-2">
                             <h1 className="text-lg font-black text-slate-900">
-                                {tournament.name} <span className="text-blue-600 font-extrabold text-sm">— Dab Cric Auction Console</span>
+                                {tournament.name} <span className="text-blue-600 font-extrabold text-sm">— {isViewer ? 'Live Member View' : 'Dab Cric Auction Console'}</span>
                             </h1>
 
-                            {allTournaments.length > 1 && (
+                            {!isViewer && allTournaments.length > 1 && (
                                 <select
                                     value={tournamentId}
                                     onChange={(e) => navigate(`/admin/console/${e.target.value}`)}
@@ -941,7 +946,7 @@ const AdminAuctionConsole = () => {
 
                 <div className="flex items-center gap-2.5 flex-wrap">
                     {/* Master State Controls: Pause / Break / Resume */}
-                    {biddingState === 'active' ? (
+                    {!isViewer && (biddingState === 'active' ? (
                         <>
                             <button
                                 onClick={() => handleToggleBiddingState('paused')}
@@ -979,16 +984,18 @@ const AdminAuctionConsole = () => {
                                 </button>
                             )}
                         </div>
-                    )}
+                    ))}
 
                     {/* Rollback Last Sale Action */}
-                    <button
-                        onClick={handleRollbackLastSale}
-                        className="px-3.5 py-2 bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm"
-                        title="Revert the last completed player sale and reopen bidding"
-                    >
-                        <RotateCcw className="w-3.5 h-3.5 text-slate-600" /> Rollback Sale
-                    </button>
+                    {!isViewer && (
+                        <button
+                            onClick={handleRollbackLastSale}
+                            className="px-3.5 py-2 bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm"
+                            title="Revert the last completed player sale and reopen bidding"
+                        >
+                            <RotateCcw className="w-3.5 h-3.5 text-slate-600" /> Rollback Sale
+                        </button>
+                    )}
 
                     {/* In-Page Refresh Data Button */}
                     <button
@@ -1002,13 +1009,32 @@ const AdminAuctionConsole = () => {
                     </button>
 
                     {/* Final End Auction Button */}
-                    <button
-                        onClick={handleEndAuction}
-                        className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-all"
-                        title="Officially finish and conclude this auction (marks tournament as Completed)"
-                    >
-                        <Flag className="w-3.5 h-3.5" /> End Auction
-                    </button>
+                    {!isViewer ? (
+                        <button
+                            onClick={handleEndAuction}
+                            className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-all"
+                            title="Officially finish and conclude this auction (marks tournament as Completed)"
+                        >
+                            <Flag className="w-3.5 h-3.5" /> End Auction
+                        </button>
+                    ) : (
+                        <>
+                            <span className="px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-xs font-black">
+                                🎙️ Member ({user?.name || user?.username})
+                            </span>
+                            <button
+                                onClick={() => {
+                                    voice.leaveVoiceRoom();
+                                    logout();
+                                    navigate('/login');
+                                }}
+                                className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                                title="Sign Out"
+                            >
+                                <LogOut className="w-3.5 h-3.5" /> Logout
+                            </button>
+                        </>
+                    )}
 
                     {notice && (
                         <div className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border shadow-sm ${
@@ -1055,12 +1081,14 @@ const AdminAuctionConsole = () => {
                         >
                             <FileText className="w-4 h-4" /> Summary CSV
                         </button>
-                        <button
-                            onClick={handleReopenAuction}
-                            className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl transition-all border border-white/20"
-                        >
-                            🔄 Reopen Live Auction
-                        </button>
+                        {!isViewer && (
+                            <button
+                                onClick={handleReopenAuction}
+                                className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl transition-all border border-white/20"
+                            >
+                                🔄 Reopen Live Auction
+                            </button>
+                        )}
                     </div>
                 </div>
             ) : (!tournament.status || tournament.status === 'upcoming' || tournament.status === 'inactive' || biddingState === 'stopped') && (
@@ -1069,25 +1097,31 @@ const AdminAuctionConsole = () => {
                         <div className="flex items-center gap-2 text-amber-400 text-xs font-black uppercase tracking-widest mb-1.5">
                             <AlertCircle className="w-4 h-4" /> AUCTION HAS NOT OFFICIALLY STARTED
                         </div>
-                        <h2 className="text-xl font-black text-white">Ready to begin the official live auction?</h2>
+                        <h2 className="text-xl font-black text-white">
+                            {isViewer ? 'Waiting for Organizer to Start the Live Auction' : 'Ready to begin the official live auction?'}
+                        </h2>
                         <p className="text-xs text-slate-300 mt-1 max-w-xl leading-relaxed">
-                            Click below to select the opening slot and begin live bidding. Until started, public and owner screens display the standby notice.
+                            {isViewer
+                                ? 'The auction has not started yet. You can already join the Live Voice Room on the right panel!'
+                                : 'Click below to select the opening slot and begin live bidding. Until started, public and owner screens display the standby notice.'}
                         </p>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                        <button
-                            onClick={() => navigate(user?.role === 'auctioneer' ? '/auctioneer/dashboard' : '/admin')}
-                            className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl transition-all"
-                        >
-                            Back to Dashboard
-                        </button>
-                        <button
-                            onClick={handleStartOfficialAuctionClick}
-                            className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black rounded-xl shadow-lg shadow-emerald-500/30 transition-all flex items-center gap-2 cursor-pointer active:scale-95"
-                        >
-                            <Play className="w-4 h-4 fill-slate-950" /> Start Official Auction
-                        </button>
-                    </div>
+                    {!isViewer && (
+                        <div className="flex items-center gap-3 shrink-0">
+                            <button
+                                onClick={() => navigate(user?.role === 'auctioneer' ? '/auctioneer/dashboard' : '/admin')}
+                                className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl transition-all"
+                            >
+                                Back to Dashboard
+                            </button>
+                            <button
+                                onClick={handleStartOfficialAuctionClick}
+                                className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black rounded-xl shadow-lg shadow-emerald-500/30 transition-all flex items-center gap-2 cursor-pointer active:scale-95"
+                            >
+                                <Play className="w-4 h-4 fill-slate-950" /> Start Official Auction
+                            </button>
+                        </div>
+                    )}
                 </div>
             )}
 
@@ -1134,33 +1168,38 @@ const AdminAuctionConsole = () => {
                         </div>
                     )}
 
-                    <button
-                        onClick={handleBringAllUnsoldToSlot}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer ${
-                            unsoldPlayers.length > 0
-                                ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/20'
-                                : 'bg-white hover:bg-amber-50 text-amber-800 border border-amber-300'
-                        }`}
-                        title="Bring all unsold players into the Re-Auction slot together"
-                    >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Re-Auction Unsold ({unsoldPlayers.length})</span>
-                    </button>
+                    {!isViewer && (
+                        <>
+                            <button
+                                onClick={handleBringAllUnsoldToSlot}
+                                className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer ${
+                                    unsoldPlayers.length > 0
+                                        ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/20'
+                                        : 'bg-white hover:bg-amber-50 text-amber-800 border border-amber-300'
+                                }`}
+                                title="Bring all unsold players into the Re-Auction slot together"
+                            >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Re-Auction Unsold ({unsoldPlayers.length})</span>
+                            </button>
 
-                    <button
-                        onClick={() => {
-                            setSlotModalContext('manual');
-                            setShowSlotSelectModal(true);
-                        }}
-                        className="px-3.5 py-2 bg-white hover:bg-slate-50 text-purple-900 border border-purple-300 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer"
-                    >
-                        <Layers className="w-3.5 h-3.5 text-purple-600" />
-                        <span>Select / Switch Slot</span>
-                    </button>
+                            <button
+                                onClick={() => {
+                                    setSlotModalContext('manual');
+                                    setShowSlotSelectModal(true);
+                                }}
+                                className="px-3.5 py-2 bg-white hover:bg-slate-50 text-purple-900 border border-purple-300 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer"
+                            >
+                                <Layers className="w-3.5 h-3.5 text-purple-600" />
+                                <span>Select / Switch Slot</span>
+                            </button>
+                        </>
+                    )}
                 </div>
             </div>
 
-            {/* Quick Random Slot Draw */}
+            {/* Quick Random Slot Draw (Admin/Auctioneer only) */}
+            {!isViewer && (
             <div className="bg-white border border-slate-200 rounded-2xl px-5 py-3 mb-5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
                 <div className="flex items-center gap-2 text-slate-700">
                     <Shuffle className="w-4 h-4 text-blue-600" />
@@ -1200,6 +1239,7 @@ const AdminAuctionConsole = () => {
                     </button>
                 </div>
             </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 h-[calc(100vh-190px)]">
                 {/* Center Stage */}
@@ -1320,7 +1360,7 @@ const AdminAuctionConsole = () => {
                                     </div>
 
                                     {/* Quick Undo Last Bid Button */}
-                                    {(currentBid > currentPlayer.basePrice || winningTeam || bidLogs.length > 0) && (
+                                    {!isViewer && (currentBid > currentPlayer.basePrice || winningTeam || bidLogs.length > 0) && (
                                         <button
                                             onClick={handleUndoLastBid}
                                             className="mt-3 text-xs text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 py-1 px-3 rounded-lg font-bold flex items-center justify-center gap-1.5 mx-auto transition-all shadow-xs"
@@ -1335,18 +1375,23 @@ const AdminAuctionConsole = () => {
                             <div className="text-center py-12">
                                 <Users className="w-16 h-16 text-slate-300 mx-auto mb-3" />
                                 <h3 className="text-xl font-bold text-slate-700 mb-1">No Active Player</h3>
-                                <p className="text-xs text-slate-500 mb-4">Pick a random category above or select from the queue.</p>
-                                <button
-                                    onClick={nextPlayer}
-                                    className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
-                                >
-                                    Select Next Available Player
-                                </button>
+                                <p className="text-xs text-slate-500 mb-4">
+                                    {isViewer ? 'Waiting for the auctioneer to bring the next player to stage.' : 'Pick a random category above or select from the queue.'}
+                                </p>
+                                {!isViewer && (
+                                    <button
+                                        onClick={nextPlayer}
+                                        className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+                                    >
+                                        Select Next Available Player
+                                    </button>
+                                )}
                             </div>
                         )}
                     </div>
 
-                    {/* Stage Action Controls */}
+                    {/* Stage Action Controls (Admin / Auctioneer Only) */}
+                    {!isViewer && (
                     <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap gap-3 justify-between items-center shadow-sm">
                         <button
                             onClick={handleUnsold}
@@ -1419,6 +1464,7 @@ const AdminAuctionConsole = () => {
                             Pass / Next <ArrowRight className="w-4 h-4" />
                         </button>
                     </div>
+                    )}
                 </div>
 
                 {/* Sidebar: Teams & Player Queue Tabs */}
@@ -1480,7 +1526,9 @@ const AdminAuctionConsole = () => {
                     {sidebarTab === 'teams' && (
                         <div className="space-y-2.5 overflow-y-auto flex-1 pr-1">
                             <p className="text-[11px] text-slate-500 font-medium mb-1">
-                                {tournament.auctionType === 'admin_driven' && adminPrice
+                                {isViewer
+                                    ? 'Tournament teams and remaining purses (click to view squad):'
+                                    : tournament.auctionType === 'admin_driven' && adminPrice
                                     ? 'Click a team to force-sell the player at the specified price:'
                                     : 'Connected tournament teams and purses (1-click to bid for a team):'}
                             </p>
@@ -1496,7 +1544,7 @@ const AdminAuctionConsole = () => {
                                     <div
                                         key={team._id}
                                         onClick={() => {
-                                            if (tournament.auctionType === 'admin_driven' && adminPrice) {
+                                            if (!isViewer && tournament.auctionType === 'admin_driven' && adminPrice) {
                                                 handleAdminSell(team._id);
                                             } else {
                                                 setViewingTeam(team);
@@ -1533,13 +1581,13 @@ const AdminAuctionConsole = () => {
                                         </div>
 
                                         <div className="text-right shrink-0">
-                                            {tournament.auctionType === 'admin_driven' && adminPrice ? (
+                                            {!isViewer && tournament.auctionType === 'admin_driven' && adminPrice ? (
                                                 <span className="text-[10px] font-bold px-2.5 py-1 bg-blue-600 text-white rounded-lg shadow-2xs">
                                                     Sell {formatPrice(adminPrice)}
                                                 </span>
                                             ) : (
                                                 <div className="flex items-center gap-1.5">
-                                                    {currentPlayer && (
+                                                    {!isViewer && currentPlayer && (
                                                         <button
                                                             type="button"
                                                             onClick={(e) => handleAdminTeamBid(team, e)}
@@ -1643,12 +1691,14 @@ const AdminAuctionConsole = () => {
                                         return (
                                             <div
                                                 key={p._id}
-                                                onClick={() => p.status !== 'sold' && selectPlayer(p)}
+                                                onClick={() => !isViewer && p.status !== 'sold' && selectPlayer(p)}
                                                 className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
                                                     isCurrent
                                                         ? 'border-blue-400 bg-blue-50'
                                                         : p.status === 'sold'
                                                         ? 'border-slate-200 bg-slate-50 opacity-65 cursor-not-allowed'
+                                                        : isViewer
+                                                        ? 'border-slate-200 bg-white shadow-2xs'
                                                         : 'border-slate-200 bg-white hover:border-blue-300 cursor-pointer shadow-2xs'
                                                 }`}
                                             >
@@ -1680,7 +1730,7 @@ const AdminAuctionConsole = () => {
                                                 </div>
 
                                                 <div className="flex items-center gap-1.5 shrink-0">
-                                                    {p.status !== 'sold' && !isCurrent && (
+                                                    {!isViewer && p.status !== 'sold' && !isCurrent && (
                                                         <>
                                                             <button
                                                                 type="button"
@@ -1744,18 +1794,25 @@ const AdminAuctionConsole = () => {
                                         className="w-full pl-8 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
                                     />
                                 </div>
-                                <button
-                                    onClick={() => { setSlotModalContext('switch'); setShowSlotModal(true); }}
-                                    className="w-full py-1.5 px-3 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl text-xs font-black flex items-center justify-between transition-all cursor-pointer"
-                                >
-                                    <span className="flex items-center gap-1.5">
+                                {!isViewer ? (
+                                    <button
+                                        onClick={() => { setSlotModalContext('switch'); setShowSlotModal(true); }}
+                                        className="w-full py-1.5 px-3 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl text-xs font-black flex items-center justify-between transition-all cursor-pointer"
+                                    >
+                                        <span className="flex items-center gap-1.5">
+                                            <Layers className="w-3.5 h-3.5" />
+                                            <span>Current: {activeSlotObj?.name || 'All Players Queue'}</span>
+                                        </span>
+                                        <span className="text-[10px] bg-purple-600 text-white px-1.5 py-0.5 rounded font-black">
+                                            Switch Slot ⚙️
+                                        </span>
+                                    </button>
+                                ) : (
+                                    <div className="w-full py-1.5 px-3 bg-purple-50 text-purple-800 border border-purple-200 rounded-xl text-xs font-black flex items-center gap-1.5">
                                         <Layers className="w-3.5 h-3.5" />
-                                        <span>Current: {activeSlotObj?.name || 'All Players Queue'}</span>
-                                    </span>
-                                    <span className="text-[10px] bg-purple-600 text-white px-1.5 py-0.5 rounded font-black">
-                                        Switch Slot ⚙️
-                                    </span>
-                                </button>
+                                        <span>Active Slot: {activeSlotObj?.name || 'All Players Queue'}</span>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Slot Cards List */}
@@ -1817,7 +1874,7 @@ const AdminAuctionConsole = () => {
                                                         </div>
                                                     </div>
 
-                                                    {!isCurrent && (
+                                                    {!isViewer && !isCurrent && (
                                                         <button
                                                             onClick={() => handleSelectSlot(slot._id)}
                                                             className="text-[10px] font-black px-2 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-all shrink-0 cursor-pointer active:scale-95"
@@ -1871,7 +1928,7 @@ const AdminAuctionConsole = () => {
                                                                             <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-lg text-[10px] font-black">
                                                                                 Sold {formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice)}
                                                                             </span>
-                                                                        ) : (
+                                                                        ) : !isViewer ? (
                                                                             <button
                                                                                 type="button"
                                                                                 onClick={() => selectPlayer(p)}
@@ -1880,6 +1937,10 @@ const AdminAuctionConsole = () => {
                                                                             >
                                                                                 Auction ➔
                                                                             </button>
+                                                                        ) : (
+                                                                            <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-lg text-[10px] font-bold">
+                                                                                Pending
+                                                                            </span>
                                                                         )}
                                                                     </div>
                                                                 </div>
@@ -1903,7 +1964,7 @@ const AdminAuctionConsole = () => {
                                 <span className="text-[10px] text-amber-700">Ready for Re-Auction</span>
                             </div>
 
-                            {unsoldPlayers.length > 0 && (
+                            {!isViewer && unsoldPlayers.length > 0 && (
                                 <button
                                     onClick={handleBringAllUnsoldToSlot}
                                     className="w-full mb-3 py-2 px-3 bg-linear-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white rounded-xl font-black text-xs shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
@@ -1943,14 +2004,16 @@ const AdminAuctionConsole = () => {
                                                 </div>
                                             </div>
 
-                                            <button
-                                                type="button"
-                                                onClick={() => selectPlayer(p)}
-                                                className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-all shadow-xs flex items-center gap-1 active:scale-95 cursor-pointer"
-                                                title="Bring back to auction stage"
-                                            >
-                                                <RotateCcw className="w-3.5 h-3.5" /> Re-Auction
-                                            </button>
+                                            {!isViewer && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => selectPlayer(p)}
+                                                    className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-all shadow-xs flex items-center gap-1 active:scale-95 cursor-pointer"
+                                                    title="Bring back to auction stage"
+                                                >
+                                                    <RotateCcw className="w-3.5 h-3.5" /> Re-Auction
+                                                </button>
+                                            )}
                                         </div>
                                     ))
                                 )}
@@ -2013,7 +2076,7 @@ const AdminAuctionConsole = () => {
                     {/* Tab 5: Live Voice Room */}
                     {sidebarTab === 'voice' && (
                         <div className="overflow-y-auto flex-1 pr-1">
-                            <VoiceChatPanel voice={voice} isModerator={true} />
+                            <VoiceChatPanel voice={voice} isModerator={!isViewer} />
                         </div>
                     )}
                 </div>

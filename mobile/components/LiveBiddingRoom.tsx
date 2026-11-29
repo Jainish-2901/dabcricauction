@@ -121,6 +121,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
     }, [user]);
 
     const resolvedUser = user || currentUser;
+    const isViewer = (resolvedUser?.role || '').toLowerCase() === 'viewer';
     const isVoiceModerator = ['superadmin', 'admin', 'auctioneer'].includes((resolvedUser?.role || '').toLowerCase());
     const voice = useVoiceChat({ tournamentId, user: resolvedUser });
     const [slotMobileSearch, setSlotMobileSearch] = useState('');
@@ -541,24 +542,41 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                 <View style={styles.teamInfo}>
                     <View style={styles.teamLogoBadge}>
                         <SafeImage
-                            uri={teamData.logo}
+                            uri={isViewer ? tournament?.logo : teamData.logo}
                             style={{ width: '100%', height: '100%', resizeMode: 'contain' }}
-                            fallback={<Text style={styles.teamLogoText}>{teamData.shortName || teamData.name.substring(0, 2)}</Text>}
+                            fallback={
+                                <Text style={styles.teamLogoText}>
+                                    {isViewer
+                                        ? (resolvedUser?.name || resolvedUser?.username || 'MB').substring(0, 2).toUpperCase()
+                                        : (teamData.shortName || teamData.name.substring(0, 2))}
+                                </Text>
+                            }
                             previewable={true}
-                            previewTitle={teamData.name}
+                            previewTitle={isViewer ? (tournament?.name || 'Member View') : teamData.name}
                         />
                     </View>
                     <View>
-                        <Text style={styles.teamName}>{teamData.name}</Text>
-                        <Text style={styles.teamSub}>Dab Cric Auction • Owner Room</Text>
+                        <Text style={styles.teamName}>
+                            {isViewer ? (resolvedUser?.name || resolvedUser?.username || 'Auction Member') : teamData.name}
+                        </Text>
+                        <Text style={styles.teamSub}>
+                            {isViewer ? `${tournament?.name || 'Dab Cric Auction'} • Member` : 'Dab Cric Auction • Owner Room'}
+                        </Text>
                     </View>
                 </View>
 
                 <View style={styles.headerRight}>
-                    <View style={styles.purseBadge}>
-                        <Text style={styles.purseLabel}>PURSE LEFT</Text>
-                        <Text style={styles.purseAmount}>₹ {remainingPurse} <Text style={styles.purseUnit}>{largeUnit}</Text></Text>
-                    </View>
+                    {isViewer ? (
+                        <View style={[styles.purseBadge, { backgroundColor: '#ecfdf5', borderColor: '#a7f3d0' }]}>
+                            <Text style={[styles.purseLabel, { color: '#047857' }]}>MEMBER</Text>
+                            <Text style={[styles.purseAmount, { color: '#059669', fontSize: 12 }]}>View + Voice</Text>
+                        </View>
+                    ) : (
+                        <View style={styles.purseBadge}>
+                            <Text style={styles.purseLabel}>PURSE LEFT</Text>
+                            <Text style={styles.purseAmount}>₹ {remainingPurse} <Text style={styles.purseUnit}>{largeUnit}</Text></Text>
+                        </View>
+                    )}
                     <TouchableOpacity 
                         onPress={() => {
                             fetchTournament();
@@ -588,14 +606,16 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                 >
                     <Text style={[styles.tabText, activeTab === 'auction' && styles.activeTabText]}>Live Auction</Text>
                 </TouchableOpacity>
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'squad' && styles.activeTabItem]}
-                    onPress={() => setActiveTab('squad')}
-                >
-                    <Text style={[styles.tabText, activeTab === 'squad' && styles.activeTabText]}>
-                        Squad ({squad.length})
-                    </Text>
-                </TouchableOpacity>
+                {!isViewer && (
+                    <TouchableOpacity
+                        style={[styles.tabItem, activeTab === 'squad' && styles.activeTabItem]}
+                        onPress={() => setActiveTab('squad')}
+                    >
+                        <Text style={[styles.tabText, activeTab === 'squad' && styles.activeTabText]}>
+                            Squad ({squad.length})
+                        </Text>
+                    </TouchableOpacity>
+                )}
                 <TouchableOpacity
                     style={[styles.tabItem, activeTab === 'slots' && styles.activeTabItem]}
                     onPress={() => setActiveTab('slots')}
@@ -801,43 +821,72 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                                 )}
                             </View>
 
-                            {/* Quick Bid Action Buttons */}
-                            <View style={styles.biddingActions}>
-                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                                    <Text style={styles.actionsTitle}>DYNAMIC BID INCREMENT</Text>
-                                    <Text style={styles.slabInfoText}>Admin Slab: {formatInc(dynamicInc)}</Text>
-                                </View>
-
-                                {/* Main Hammer Bid Button */}
+                            {/* Quick Bid Action Buttons (Hidden for View-Only Members) */}
+                            {isViewer ? (
                                 <TouchableOpacity
-                                    style={[
-                                        styles.hammerMainButton,
-                                        isLeading && styles.hammerMainButtonLeading,
-                                        (biddingState !== 'active') && styles.hammerMainButtonDisabled
-                                    ]}
-                                    onPress={() => handlePlaceBid()}
-                                    disabled={isLeading || biddingState !== 'active'}
-                                    activeOpacity={0.85}
+                                    style={{
+                                        marginTop: 10,
+                                        backgroundColor: voice.isJoined ? '#ecfdf5' : '#eff6ff',
+                                        borderWidth: 1,
+                                        borderColor: voice.isJoined ? '#a7f3d0' : '#bfdbfe',
+                                        borderRadius: 14,
+                                        paddingVertical: 12,
+                                        paddingHorizontal: 14,
+                                        flexDirection: 'row',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between'
+                                    }}
+                                    onPress={() => setActiveTab('voice')}
+                                    activeOpacity={0.8}
                                 >
-                                    <View style={styles.hammerIconCircle}>
-                                        <Gavel size={22} color={isLeading ? '#15803d' : '#ffffff'} />
-                                    </View>
-                                    <View style={styles.hammerTextCol}>
-                                        <Text style={[styles.hammerSubText, isLeading && styles.hammerSubTextLeading]}>
-                                            {isLeading ? 'YOU HOLD WINNING BID' : !leadTeam ? 'OPEN AT BASE PRICE' : 'SMASH HAMMER TO BID'}
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={{ fontSize: 12, fontWeight: '900', color: voice.isJoined ? '#047857' : '#1d4ed8' }}>
+                                            {voice.isJoined ? '🎙️ Voice Room Connected' : '🎙️ Member View + Live Voice'}
                                         </Text>
-                                        <Text style={[styles.hammerMainText, isLeading && styles.hammerMainTextLeading]}>
-                                            {isLeading ? `Leading at ${formatPrice(currentBid)}` : !leadTeam ? `HAMMER OPENING: ${formatPrice(nextBidAmount)}` : `HAMMER BID: ${formatPrice(nextBidAmount)}`}
+                                        <Text style={{ fontSize: 11, fontWeight: '600', color: '#475569', marginTop: 2 }}>
+                                            Tap to open Live Audio Voice Room &amp; Raise Hand
                                         </Text>
                                     </View>
-                                    {!isLeading && (
-                                        <View style={styles.hammerIncCol}>
-                                            <Text style={styles.hammerIncLabel}>{!leadTeam ? 'Opening' : 'Slab'}</Text>
-                                            <Text style={styles.hammerIncVal}>{!leadTeam ? 'Base' : formatInc(dynamicInc)}</Text>
-                                        </View>
-                                    )}
+                                    <ChevronRight size={18} color={voice.isJoined ? '#059669' : '#2563eb'} />
                                 </TouchableOpacity>
-                            </View>
+                            ) : (
+                                <View style={styles.biddingActions}>
+                                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                                        <Text style={styles.actionsTitle}>DYNAMIC BID INCREMENT</Text>
+                                        <Text style={styles.slabInfoText}>Admin Slab: {formatInc(dynamicInc)}</Text>
+                                    </View>
+
+                                    {/* Main Hammer Bid Button */}
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.hammerMainButton,
+                                            isLeading && styles.hammerMainButtonLeading,
+                                            (biddingState !== 'active') && styles.hammerMainButtonDisabled
+                                        ]}
+                                        onPress={() => handlePlaceBid()}
+                                        disabled={isLeading || biddingState !== 'active'}
+                                        activeOpacity={0.85}
+                                    >
+                                        <View style={styles.hammerIconCircle}>
+                                            <Gavel size={22} color={isLeading ? '#15803d' : '#ffffff'} />
+                                        </View>
+                                        <View style={styles.hammerTextCol}>
+                                            <Text style={[styles.hammerSubText, isLeading && styles.hammerSubTextLeading]}>
+                                                {isLeading ? 'YOU HOLD WINNING BID' : !leadTeam ? 'OPEN AT BASE PRICE' : 'SMASH HAMMER TO BID'}
+                                            </Text>
+                                            <Text style={[styles.hammerMainText, isLeading && styles.hammerMainTextLeading]}>
+                                                {isLeading ? `Leading at ${formatPrice(currentBid)}` : !leadTeam ? `HAMMER OPENING: ${formatPrice(nextBidAmount)}` : `HAMMER BID: ${formatPrice(nextBidAmount)}`}
+                                            </Text>
+                                        </View>
+                                        {!isLeading && (
+                                            <View style={styles.hammerIncCol}>
+                                                <Text style={styles.hammerIncLabel}>{!leadTeam ? 'Opening' : 'Slab'}</Text>
+                                                <Text style={styles.hammerIncVal}>{!leadTeam ? 'Base' : formatInc(dynamicInc)}</Text>
+                                            </View>
+                                        )}
+                                    </TouchableOpacity>
+                                </View>
+                            )}
                         </View>
                     ) : (
                         <View style={styles.emptyStage}>

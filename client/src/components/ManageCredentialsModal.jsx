@@ -241,6 +241,7 @@ const ManageCredentialsModal = ({
             teamId: formRole === 'team_owner' ? formTeamId : null,
             username: formUsername.trim(),
             password: formPassword.trim(),
+            name: formRole === 'viewer' ? (captainName || formUsername).trim() : undefined,
             captainName: formRole === 'team_owner' ? (captainName || formUsername).trim() : undefined,
             captainPhoto: formRole === 'team_owner' ? (captainPhoto || '').trim() : undefined,
             category: formRole === 'team_owner' ? category : undefined,
@@ -431,6 +432,7 @@ const ManageCredentialsModal = ({
                             {credentialsList.map((cred) => {
                                 const isVisible = !!showPasswords[cred._id];
                                 const isAuc = cred.role === 'auctioneer';
+                                const isViewer = cred.role === 'viewer';
                                 return (
                                     <div 
                                         key={cred._id}
@@ -445,7 +447,7 @@ const ManageCredentialsModal = ({
                                                         className="w-8 h-8 rounded-xl object-cover border border-amber-300 shadow-2xs shrink-0"
                                                         fallback={
                                                             <span className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                                                                isAuc ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'
+                                                                isAuc ? 'bg-amber-100 text-amber-700' : isViewer ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'
                                                             }`}>
                                                                 {isAuc ? <Award className="w-4 h-4" /> : <Users className="w-4 h-4" />}
                                                             </span>
@@ -453,15 +455,15 @@ const ManageCredentialsModal = ({
                                                     />
                                                     <div>
                                                         <h4 className="font-black text-sm text-slate-900 leading-tight">
-                                                            {cred.teamName || (isAuc ? 'Official Auctioneer' : 'Team Owner')}
+                                                            {isViewer ? (cred.name || cred.username) : (cred.teamName || (isAuc ? 'Official Auctioneer' : 'Team Owner'))}
                                                         </h4>
                                                         <div className="flex items-center gap-1.5 mt-0.5">
                                                             <span className={`inline-block text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                                                                isAuc ? 'bg-amber-50 text-amber-800' : 'bg-blue-50 text-blue-800'
+                                                                isAuc ? 'bg-amber-50 text-amber-800' : isViewer ? 'bg-emerald-50 text-emerald-800' : 'bg-blue-50 text-blue-800'
                                                             }`}>
-                                                                {isAuc ? 'Auctioneer Console' : `Team: ${cred.shortName || 'Assigned'}`}
+                                                                {isAuc ? 'Auctioneer Console' : isViewer ? 'Member / Viewer (Voice + View)' : `Team: ${cred.shortName || 'Assigned'}`}
                                                             </span>
-                                                            {!isAuc && (
+                                                            {!isAuc && !isViewer && (
                                                                 <span className="inline-flex items-center gap-1 text-[10px] bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.5 rounded font-bold">
                                                                     <Crown className="w-3 h-3 text-amber-600" /> Captain ({cred.captainName || cred.username})
                                                                 </span>
@@ -574,8 +576,22 @@ const ManageCredentialsModal = ({
                                         >
                                             <option value="team_owner">🏏 Team Owner & Captain</option>
                                             <option value="auctioneer">👑 Official Auctioneer</option>
+                                            <option value="viewer">🎙️ Member / Viewer (Live View + Voice)</option>
                                         </select>
                                     </div>
+
+                                    {formRole === 'viewer' && (
+                                        <div>
+                                            <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">Member Display Name</label>
+                                            <input
+                                                type="text"
+                                                value={captainName}
+                                                onChange={(e) => setCaptainName(e.target.value)}
+                                                placeholder="e.g. Rahul Patel"
+                                                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                                            />
+                                        </div>
+                                    )}
 
                                     {formRole === 'team_owner' && (
                                         <div>

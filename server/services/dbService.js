@@ -835,11 +835,12 @@ const db = {
             return {
                 _id: u._id,
                 username: u.username,
+                name: u.name || u.captainName || u.username,
                 plainPassword: u.plainPassword || '',
                 role: u.role,
                 teamId: u.teamId || null,
-                teamName: tm ? tm.name : (u.role === 'auctioneer' ? 'Official Auctioneer' : 'Unassigned Team'),
-                shortName: tm ? tm.shortName : (u.role === 'auctioneer' ? 'AUCTION' : '-'),
+                teamName: tm ? tm.name : (u.role === 'auctioneer' ? 'Official Auctioneer' : u.role === 'viewer' ? 'Auction Member / Viewer' : 'Unassigned Team'),
+                shortName: tm ? tm.shortName : (u.role === 'auctioneer' ? 'AUCTION' : u.role === 'viewer' ? 'MEMBER' : '-'),
                 isCaptain: !!u.isCaptain,
                 captainName: u.captainName || u.name || '',
                 captainPhoto: u.captainPhoto || tm?.captainPhoto || '',
@@ -850,7 +851,7 @@ const db = {
                 bowlingStyle: u.bowlingStyle || '',
                 mobile: u.mobile || '',
                 age: u.age || '',
-                city: u.city || local?.city || '',
+                city: u.city || u.stats?.city || '',
                 cricHeroesProfileUrl: u.cricHeroesProfileUrl || '',
                 stats: u.stats || null
             };
@@ -1016,7 +1017,9 @@ const db = {
             }
         }
 
-        const matchedTeam = role === 'team_owner' && teamId ? state.teams.find(t => t._id === teamId) : null;
+        const normalizedRole = role === 'auctioneer' ? 'auctioneer' : role === 'viewer' ? 'viewer' : 'team_owner';
+        const effectiveTeamId = normalizedRole === 'team_owner' ? (teamId || null) : null;
+        const matchedTeam = normalizedRole === 'team_owner' && effectiveTeamId ? state.teams.find(t => t._id === effectiveTeamId) : null;
         const resolvedCaptainName = matchedTeam?.captainName || finalCaptainName;
         const resolvedCaptainPhoto = matchedTeam?.captainPhoto || finalCaptainPhoto;
         const resolvedCaptainPrice = matchedTeam?.captainPrice ?? parsedPrice;
@@ -1024,12 +1027,13 @@ const db = {
         const newUser = {
             _id: 'user_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
             username: cleanUsername,
+            name: (data.name || finalCaptainName || cleanUsername).trim(),
             passwordHash: bcrypt.hashSync(password.trim(), 10),
             plainPassword: password.trim(),
-            role: role === 'auctioneer' ? 'auctioneer' : 'team_owner',
+            role: normalizedRole,
             tournamentId,
-            teamId: teamId || null,
-            isCaptain: role === 'team_owner',
+            teamId: effectiveTeamId,
+            isCaptain: normalizedRole === 'team_owner',
             captainName: resolvedCaptainName,
             captainPlayerId,
             captainPrice: resolvedCaptainPrice,
@@ -1097,7 +1101,8 @@ const db = {
             user.role = role;
         }
 
-        // Update captain fields if owner
+        // Update captain / display fields
+        if (data.name) user.name = data.name.trim();
         if (captainName) user.captainName = captainName.trim();
         if (data.captainPhoto !== undefined) user.captainPhoto = (data.captainPhoto || '').trim();
         if (category) user.category = category;

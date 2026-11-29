@@ -5,10 +5,10 @@ const getIceServers = () => {
     const iceServers = [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' }
+        { urls: 'stun:stun.cloudflare.com:3478' }
     ];
 
-    // Ready for optional self-hosted TURN server via environment variables
+    // Optional client-side TURN override via environment variables (server also provides dynamic ICE servers on join)
     const turnUrl = import.meta.env.VITE_TURN_URL;
     if (turnUrl) {
         iceServers.push({
@@ -16,25 +16,6 @@ const getIceServers = () => {
             username: import.meta.env.VITE_TURN_USERNAME || undefined,
             credential: import.meta.env.VITE_TURN_PASSWORD || undefined
         });
-    } else {
-        // Built-in OpenRelay TURN fallback for Web <-> Mobile NAT/firewall traversal
-        iceServers.push(
-            {
-                urls: 'turn:openrelay.metered.ca:80',
-                username: 'openrelayproject',
-                credential: 'openrelayproject'
-            },
-            {
-                urls: 'turn:openrelay.metered.ca:443',
-                username: 'openrelayproject',
-                credential: 'openrelayproject'
-            },
-            {
-                urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-                username: 'openrelayproject',
-                credential: 'openrelayproject'
-            }
-        );
     }
 
     return iceServers;
@@ -62,6 +43,7 @@ export function useVoiceChat({ tournamentId, user }) {
     const isMicOnRef = useRef(false);
     const isAdminMutedRef = useRef(false);
     const isSpeakingRef = useRef(false);
+    const iceServersRef = useRef(getIceServers());
 
     const isEffectiveMicOn = isMicOn && !isAdminMuted;
 
@@ -195,8 +177,10 @@ export function useVoiceChat({ tournamentId, user }) {
         }
 
         const pc = new RTCPeerConnection({
-            iceServers: getIceServers(),
-            iceCandidatePoolSize: 4
+            iceServers: iceServersRef.current,
+            iceCandidatePoolSize: 4,
+            bundlePolicy: 'max-bundle',
+            rtcpMuxPolicy: 'require'
         });
 
         // Attach local audio track if available
@@ -326,6 +310,9 @@ export function useVoiceChat({ tournamentId, user }) {
                 }
 
                 isJoinedRef.current = true;
+                if (Array.isArray(ack.iceServers) && ack.iceServers.length > 0) {
+                    iceServersRef.current = ack.iceServers;
+                }
                 isAdminMutedRef.current = Boolean(ack.participant?.isAdminMuted);
                 setIsAdminMuted(Boolean(ack.participant?.isAdminMuted));
                 setIsHandRaised(Boolean(ack.participant?.isHandRaised));
@@ -451,7 +438,10 @@ export function useVoiceChat({ tournamentId, user }) {
 
     // Socket listeners for signaling, moderation, and hand state
     useEffect(() => {
-        const onParticipants = ({ selfSocketId: mySid, participants: list }) => {
+        const onParticipants = ({ selfSocketId: mySid, participants: list, iceServers }) => {
+            if (Array.isArray(iceServers) && iceServers.length > 0) {
+                iceServersRef.current = iceServers;
+            }
             if (mySid) setSelfSocketId(mySid);
             if (Array.isArray(list)) setParticipants(list);
         };

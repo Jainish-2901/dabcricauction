@@ -13,6 +13,8 @@ function getRoleLabel(role) {
             return 'Admin';
         case 'auctioneer':
             return 'Auctioneer';
+        case 'viewer':
+            return 'Member';
         default:
             return 'Owner';
     }
@@ -112,7 +114,7 @@ async function authenticateVoiceUser({ token, userId, tournamentId }) {
         ok: true,
         user: {
             userId: String(dbUser._id),
-            name: dbUser.name || dbUser.username || 'Participant',
+            name: dbUser.name || dbUser.captainName || dbUser.username || 'Participant',
             username: dbUser.username,
             role,
             roleLabel: getRoleLabel(role),
@@ -123,8 +125,96 @@ async function authenticateVoiceUser({ token, userId, tournamentId }) {
     };
 }
 
+const DEFAULT_STUN_SERVERS = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' }
+];
+
+let cachedIceServers = null;
+let cachedIceExpiresAt = 0;
+
+/**
+ * Returns WebRTC ICE servers (STUN + TURN).
+ * Supports Metered.ca API (`METERED_DOMAIN` + `METERED_API_KEY`) or static `TURN_URL` / `TURN_USERNAME` / `TURN_PASSWORD` env vars.
+ */
+async function getIceServers() {
+    const now = Date.now();
+    if (cachedIceServers && now < cachedIceExpiresAt) {
+        return cachedIceServers;
+    }
+
+    const iceServers = [...DEFAULT_STUN_SERVERS];
+
+    // 1. Dynamic Metered.ca TURN API (20 GB/month free tier)
+    const meteredApiKey = process.env.METERED_API_KEY;
+    const meteredDomain = (process.env.METERED_DOMAIN || process.env.METERED_APP_NAME || '').trim();
+    if (meteredApiKey && meteredDomain) {
+        try {
+            const host = meteredDomain.includes('.') ? meteredDomain : `${meteredDomain}.metered.live`;
+            const resp = await fetch(`https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredApiKey)}`);
+            if (resp.ok) {
+                const meteredServers = await resp.json();
+                if (Array.isArray(meteredServers) && meteredServers.length > 0) {
+                    const combined = [...DEFAULT_STUN_SERVERS, ...meteredServers];
+                    cachedIceServers = combined;
+                    cachedIceExpiresAt = now + 10 * 60 * 1000; // Cache 10 mins
+                    return combined;
+                }
+            }
+        } catch (err) {
+            console.warn('[Voice] Metered TURN fetch failed, using fallback env:', err.message);
+        }
+    }
+
+    // 2. Static TURN env configuration
+    const turnUrl = process.env.TURN_URL;
+    const turnUsername = process.env.TURN_USERNAME;
+    const turnPassword = process.env.TURN_PASSWORD;
+
+    if (turnUrl) {
+        const urls = turnUrl.split(',').map((u) => u.trim()).filter(Boolean);
+        if (urls.length > 0) {
+            iceServers.push({
+                urls: urls.length === 1 ? urls[0] : urls,
+                username: turnUsername || undefined,
+                credential: turnPassword || undefined
+            });
+        }
+    } else if (turnUsername && turnPassword) {
+        // Auto-configure global.relay.metered.ca if credentials are provided without TURN_URL
+        iceServers.push(
+            {
+                urls: 'turn:global.relay.metered.ca:80',
+                username: turnUsername,
+                credential: turnPassword
+            },
+            {
+                urls: 'turn:global.relay.metered.ca:80?transport=tcp',
+                username: turnUsername,
+                credential: turnPassword
+            },
+            {
+                urls: 'turn:global.relay.metered.ca:443',
+                username: turnUsername,
+                credential: turnPassword
+            },
+            {
+                urls: 'turns:global.relay.metered.ca:443?transport=tcp',
+                username: turnUsername,
+                credential: turnPassword
+            }
+        );
+    }
+
+    cachedIceServers = iceServers;
+    cachedIceExpiresAt = now + 60 * 1000; // Cache 1 min for static config
+    return iceServers;
+}
+
 module.exports = {
     MODERATOR_ROLES,
     getRoleLabel,
-    authenticateVoiceUser
+    authenticateVoiceUser,
+    getIceServers
 };

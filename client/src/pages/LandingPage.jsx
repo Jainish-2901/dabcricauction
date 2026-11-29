@@ -284,7 +284,7 @@ const LandingPage = () => {
                             {
                                 step: '01',
                                 title: 'Configure & Setup',
-                                desc: 'Define tournament rules, purse budget, team slots, and generate secure passwords for auctioneers & owners.'
+                                desc: 'Define tournament rules, purse budget, team slots, and generate secure passwords for auctioneers, owners & members.'
                             },
                             {
                                 step: '02',
@@ -331,7 +331,7 @@ const LandingPage = () => {
                             Full Access on Any Device • Laptop & Mobile Work Together
                         </h2>
                         <p className="text-slate-100 text-xs sm:text-sm leading-relaxed max-w-2xl mx-auto font-medium">
-                            Every feature and every role (SuperAdmin, Auctioneer, Team Owner, Spectator) is <strong className="text-white">100% accessible on BOTH Laptop Website and Mobile App</strong>. You can use any device, or mix them simultaneously for the exact same tournament auction!
+                            Every feature and every role (SuperAdmin, Auctioneer, Team Owner, Member & Spectator) is <strong className="text-white">100% accessible on BOTH Laptop Website and Mobile App</strong>. You can use any device, or mix them simultaneously for the exact same tournament auction!
                         </p>
                     </div>
 
@@ -365,7 +365,7 @@ const LandingPage = () => {
                                 <ul className="space-y-2 text-xs text-slate-100 font-medium">
                                     <li className="flex items-center gap-2">
                                         <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                                        <span>Full Admin, Auctioneer & Team Owner portals</span>
+                                        <span>Full Admin, Auctioneer, Team Owner & Member portals</span>
                                     </li>
                                     <li className="flex items-center gap-2">
                                         <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
@@ -415,7 +415,7 @@ const LandingPage = () => {
                                     </li>
                                     <li className="flex items-center gap-2">
                                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                                        <span>Full Admin & Auctioneer hammer controls on mobile</span>
+                                        <span>Full Admin, Auctioneer, Member View & Live Audio Voice Room</span>
                                     </li>
                                     <li className="flex items-center gap-2">
                                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />

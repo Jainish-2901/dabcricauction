@@ -333,7 +333,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                             <View style={styles.organizerCallout}>
                                 <Sparkles size={16} color="#2563eb" style={{ marginTop: 2 }} />
                                 <Text style={styles.organizerCalloutText}>
-                                    Public registration is strictly for <Text style={{ fontWeight: '900' }}>Tournament Organizers</Text>. Team owners and auctioneers get their logins directly from the organizer.
+                                    Public registration is strictly for <Text style={{ fontWeight: '900' }}>Tournament Organizers</Text>. Team owners, auctioneers, and members get their logins directly from the organizer.
                                 </Text>
                             </View>
                         )}
@@ -604,7 +604,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                                         <View style={[styles.guidanceRow, { borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingTop: 8 }]}>
                                             <Key size={14} color="#d97706" style={{ marginTop: 2 }} />
                                             <Text style={styles.guidanceText}>
-                                                <Text style={{ fontWeight: '800', color: '#0f172a' }}>Team Owners & Auctioneers: </Text>
+                                                <Text style={{ fontWeight: '800', color: '#0f172a' }}>Team Owners, Auctioneers &amp; Members: </Text>
                                                 Use credentials provided by your organizer.
                                             </Text>
                                         </View>

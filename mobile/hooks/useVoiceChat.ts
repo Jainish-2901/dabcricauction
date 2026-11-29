@@ -40,7 +40,7 @@ const getIceServers = () => {
     const iceServers: any[] = [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' }
+        { urls: 'stun:stun.cloudflare.com:3478' }
     ];
 
     const turnUrl = process.env.EXPO_PUBLIC_TURN_URL;
@@ -50,25 +50,6 @@ const getIceServers = () => {
             username: process.env.EXPO_PUBLIC_TURN_USERNAME || undefined,
             credential: process.env.EXPO_PUBLIC_TURN_PASSWORD || undefined
         });
-    } else {
-        // Built-in OpenRelay TURN fallback for Web <-> Mobile NAT/firewall traversal
-        iceServers.push(
-            {
-                urls: 'turn:openrelay.metered.ca:80',
-                username: 'openrelayproject',
-                credential: 'openrelayproject'
-            },
-            {
-                urls: 'turn:openrelay.metered.ca:443',
-                username: 'openrelayproject',
-                credential: 'openrelayproject'
-            },
-            {
-                urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-                username: 'openrelayproject',
-                credential: 'openrelayproject'
-            }
-        );
     }
 
     return iceServers;
@@ -96,6 +77,7 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
     const isMicOnRef = useRef(false);
     const isAdminMutedRef = useRef(false);
     const isSpeakingRef = useRef(false);
+    const iceServersRef = useRef<any[]>(getIceServers());
 
     const isEffectiveMicOn = isMicOn && !isAdminMuted;
 
@@ -238,8 +220,10 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
         if (!webrtc?.RTCPeerConnection) return null;
 
         const pc = new webrtc.RTCPeerConnection({
-            iceServers: getIceServers(),
-            iceCandidatePoolSize: 4
+            iceServers: iceServersRef.current,
+            iceCandidatePoolSize: 4,
+            bundlePolicy: 'max-bundle',
+            rtcpMuxPolicy: 'require'
         });
 
         if (localStreamRef.current) {
@@ -296,8 +280,9 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
         pc.onconnectionstatechange = () => {
             if (pc.connectionState === 'connected') {
                 setP2pState('connected');
-            } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-                if (pc.connectionState === 'failed') setP2pState('failed');
+            } else if (pc.connectionState === 'failed') {
+                setP2pState('failed');
+            } else if (pc.connectionState === 'closed') {
                 closePeerConnection(remoteSocketId);
             }
         };
@@ -417,6 +402,9 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
                 }
 
                 isJoinedRef.current = true;
+                if (Array.isArray(ack.iceServers) && ack.iceServers.length > 0) {
+                    iceServersRef.current = ack.iceServers;
+                }
                 isAdminMutedRef.current = Boolean(ack.participant?.isAdminMuted);
                 setIsAdminMuted(Boolean(ack.participant?.isAdminMuted));
                 setIsHandRaised(Boolean(ack.participant?.isHandRaised));
@@ -551,7 +539,10 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
     }, []);
 
     useEffect(() => {
-        const onParticipants = ({ selfSocketId: mySid, participants: list }: any) => {
+        const onParticipants = ({ selfSocketId: mySid, participants: list, iceServers }: any) => {
+            if (Array.isArray(iceServers) && iceServers.length > 0) {
+                iceServersRef.current = iceServers;
+            }
             if (mySid) setSelfSocketId(mySid);
             if (Array.isArray(list)) setParticipants(list);
         };

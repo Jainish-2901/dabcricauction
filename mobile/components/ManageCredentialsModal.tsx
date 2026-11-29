@@ -85,7 +85,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
     const [formVisible, setFormVisible] = useState(false);
     const [formMode, setFormMode] = useState<'add' | 'edit'>('add');
     const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-    const [formRole, setFormRole] = useState<'team_owner' | 'auctioneer'>('team_owner');
+    const [formRole, setFormRole] = useState<'team_owner' | 'auctioneer' | 'viewer'>('team_owner');
     const [formTeamId, setFormTeamId] = useState<string>('');
     const [formUsername, setFormUsername] = useState('');
     const [formPassword, setFormPassword] = useState('');
@@ -263,6 +263,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
             teamName: formRole === 'team_owner' ? (matchedTeam?.name || undefined) : undefined,
             username: formUsername.trim(),
             password: formPassword.trim(),
+            name: formRole === 'viewer' ? (captainName || formUsername).trim() : undefined,
             captainName: formRole === 'team_owner' ? (captainName || formUsername).trim() : undefined,
             captainPhoto: formRole === 'team_owner' ? captainPhoto.trim() : undefined,
             category: formRole === 'team_owner' ? category : undefined,
@@ -441,20 +442,21 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
                         >
                             {credentialsList.map((cred) => {
                                 const isAuc = cred.role === 'auctioneer';
+                                const isViewer = cred.role === 'viewer';
                                 const isVisible = !!showPasswords[cred._id];
                                 return (
                                     <View key={cred._id} style={styles.credCard}>
                                         <View style={styles.credCardTop}>
                                             <View style={styles.roleTagWrap}>
-                                                <View style={[styles.roleBadge, isAuc ? styles.roleBadgeAuc : styles.roleBadgeTeam]}>
-                                                    <Text style={[styles.roleBadgeText, isAuc ? styles.roleBadgeTextAuc : styles.roleBadgeTextTeam]}>
-                                                        {isAuc ? '👑 AUCTIONEER' : `🏏 ${cred.shortName || 'TEAM OWNER'}`}
+                                                <View style={[styles.roleBadge, isAuc ? styles.roleBadgeAuc : isViewer ? { backgroundColor: '#ecfdf5', borderColor: '#a7f3d0', borderWidth: 1 } : styles.roleBadgeTeam]}>
+                                                    <Text style={[styles.roleBadgeText, isAuc ? styles.roleBadgeTextAuc : isViewer ? { color: '#047857' } : styles.roleBadgeTextTeam]}>
+                                                        {isAuc ? '👑 AUCTIONEER' : isViewer ? '🎙️ MEMBER / VIEWER' : `🏏 ${cred.shortName || 'TEAM OWNER'}`}
                                                     </Text>
                                                 </View>
                                                 <Text style={styles.teamTitle} numberOfLines={1}>
-                                                    {cred.teamName || (isAuc ? 'Official Auctioneer' : 'Team')}
+                                                    {isViewer ? (cred.name || cred.username) : (cred.teamName || (isAuc ? 'Official Auctioneer' : 'Team'))}
                                                 </Text>
-                                                {!isAuc && (
+                                                {!isAuc && !isViewer && (
                                                     <View style={styles.capStrip}>
                                                         <Crown size={11} color="#d97706" />
                                                         <Text style={styles.capStripText}>
@@ -549,7 +551,28 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
                                                     👑 Auctioneer
                                                 </Text>
                                             </TouchableOpacity>
+                                            <TouchableOpacity
+                                                style={[styles.roleChoice, formRole === 'viewer' && styles.roleChoiceActive]}
+                                                onPress={() => setFormRole('viewer')}
+                                            >
+                                                <Text style={[styles.roleChoiceText, formRole === 'viewer' && styles.roleChoiceTextActive]}>
+                                                    🎙️ Member
+                                                </Text>
+                                            </TouchableOpacity>
                                         </View>
+
+                                        {formRole === 'viewer' && (
+                                            <View style={{ marginBottom: 10 }}>
+                                                <Text style={styles.inputLabel}>MEMBER DISPLAY NAME</Text>
+                                                <TextInput
+                                                    style={styles.input}
+                                                    value={captainName}
+                                                    onChangeText={setCaptainName}
+                                                    placeholder="e.g. Rahul Patel"
+                                                    placeholderTextColor="#94a3b8"
+                                                />
+                                            </View>
+                                        )}
 
                                         {/* Team Selection for Owner */}
                                         {formRole === 'team_owner' && (

@@ -11,7 +11,7 @@
 | :--- | :--- | :--- |
 | **Web Frontend** | React 18, Vite, Tailwind CSS, Lucide Icons, Framer Motion | [Vercel](https://vercel.com) |
 | **Mobile App** | React Native, Expo SDK 58, EAS Update (`expo-updates`), EAS Standalone Build | Expo Application Services (EAS) |
-| **Real-Time Voice** | WebRTC Audio-Only P2P Mesh (`react-native-webrtc`, Socket.IO signaling, native Android `AudioRouter`) | Direct P2P (STUN / optional TURN) |
+| **Real-Time Voice** | WebRTC Audio-Only P2P Mesh (`react-native-webrtc`, Socket.IO signaling, native Android `AudioRouter`) | Direct P2P (STUN + Server-side Dynamic Metered TURN Relay) |
 | **Backend API** | Node.js, Express, Socket.io (WebSockets) | [Render](https://render.com) / [Railway](https://railway.app) |
 | **Database** | PostgreSQL, Realtime Sync, ACID Transactions, RLS Policies | [Supabase](https://supabase.com) |
 | **Asset CDN** | 1:1 Aspect Cropper, Fast Cloud Delivery | [Cloudinary](https://cloudinary.com) |
@@ -57,8 +57,8 @@
 - **Live Bid & Transfer Audit Ledger**: Real-time bid logs (`bids` table) and complete trade/injury audit history (`transfers` table) with instant Supabase persistence.
 
 ### 🎙️ Live Audio-Only WebRTC Voice Room (v1.4.0)
-- **Cross-Platform Real-Time Voice Chat**: Admins on the React Web Console and Team Owners on the Android Mobile App can join the same tournament voice room and talk live while bidding runs uninterrupted.
-- **Audio-Only P2P Mesh**: Privacy-first WebRTC audio mesh (`echoCancellation`, `noiseSuppression`, `autoGainControl`) using existing Socket.IO rooms for signaling—no video, no camera permissions, and zero audio recording or storage.
+- **Cross-Platform Real-Time Voice Chat**: Admins on the React Web Console, Team Owners, and Tournament Members/Viewers (`viewer`) on Web or the Android Mobile App can join the same tournament voice room and talk live while bidding runs uninterrupted.
+- **Audio-Only P2P Mesh with Dynamic TURN Relay**: Privacy-first WebRTC audio mesh (`echoCancellation`, `noiseSuppression`, `autoGainControl`) using existing Socket.IO rooms for signaling and server-injected Metered India TURN relay fallback for seamless Web ↔ Mobile connectivity across different networks.
 - **Admin & Auctioneer Moderation**: Per-participant Mute/Unmute, 1-click **Mute All / Unmute All**, and strict separation of personal mute vs. admin-enforced mute (**"Muted by Admin"**).
 - **Raise Hand Queue & Speaking Indicators**: Real-time synchronized Raise/Lower Hand queue, light-theme participant square cards with live speaking waveforms, and native Android **Speakerphone / Earpiece** routing (`AudioRouter`).
 
@@ -73,6 +73,7 @@
 
 ### 🌐 Public Web Routes
 - **`/`**: Executive Landing Page with live auction spectator joiner, cross-platform overview, Android APK download showcase, and developer contact.
+- **`/gallery`**: Dedicated showcase gallery featuring 18 WebP-optimized screenshots (9 Web + 9 Mobile) inside device frames with interactive lightbox zoom.
 - **`/about`**: Mission, technical architecture, feature breakdown, developer spotlight, and 1-click photo lightboxes.
 - **`/download`**: Dedicated Android APK download page with step-by-step 4-step installation guide.
 - **`/terms`**: Complete Terms and Conditions for tournament organizers and franchise owners.

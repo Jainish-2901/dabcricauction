@@ -52,7 +52,7 @@ export default function App() {
                             setCurrentScreen('admin');
                         } else if (parsed.user.role === 'auctioneer') {
                             setCurrentScreen('console');
-                        } else if (parsed.user.role === 'team_owner') {
+                        } else if (parsed.user.role === 'team_owner' || parsed.user.role === 'viewer') {
                             setCurrentScreen('bidding');
                         } else {
                             setCurrentScreen('spectator');
@@ -190,7 +190,7 @@ export default function App() {
             nextScreen = 'admin';
         } else if (userData?.role === 'auctioneer') {
             nextScreen = 'console';
-        } else if (userData?.role === 'team_owner') {
+        } else if (userData?.role === 'team_owner' || userData?.role === 'viewer') {
             nextScreen = 'bidding';
         }
         setCurrentScreen(nextScreen);

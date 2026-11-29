@@ -42,6 +42,7 @@ const LoginPage = () => {
                 if (data.user.role === 'superadmin') navigate('/admin');
                 else if (data.user.role === 'team_owner') navigate('/owner/dashboard');
                 else if (data.user.role === 'auctioneer') navigate('/auctioneer/dashboard');
+                else if (data.user.role === 'viewer' && data.user.tournamentId) navigate(`/admin/console/${data.user.tournamentId}`);
                 else navigate('/');
                 return;
             } else if (response.status === 400 || response.status === 401 || response.status === 404) {
@@ -82,6 +83,7 @@ const LoginPage = () => {
                     if (userData.role === 'superadmin') navigate('/admin');
                     else if (userData.role === 'team_owner') navigate('/owner/dashboard');
                     else if (userData.role === 'auctioneer') navigate('/auctioneer/dashboard');
+                    else if (userData.role === 'viewer' && userData.tournamentId) navigate(`/admin/console/${userData.tournamentId}`);
                     else navigate('/');
                     return;
                 } else {
@@ -218,7 +220,7 @@ const LoginPage = () => {
                     <div className="flex items-start gap-2 text-xs border-t border-slate-200/60 pt-2">
                         <Key className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                         <span className="text-slate-600">
-                            <strong className="text-slate-900">Team Owners & Auctioneers:</strong> Sign in with the credentials set by your tournament organizer.
+                            <strong className="text-slate-900">Team Owners, Auctioneers &amp; Members:</strong> Sign in with the credentials set by your tournament organizer.
                         </span>
                     </div>
                 </div>
