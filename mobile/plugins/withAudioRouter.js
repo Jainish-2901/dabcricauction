@@ -16,35 +16,84 @@ class AudioRouterModule(reactContext: ReactApplicationContext) : ReactContextBas
     override fun getName(): String = "AudioRouter"
 
     @ReactMethod
-    fun setSpeakerphoneOn(enabled: Boolean) {
+    fun setAudioRoute(route: String) {
         try {
             val audioManager = reactApplicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
             audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (enabled) {
-                    val speaker = audioManager.availableCommunicationDevices.firstOrNull {
-                        it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                val devices = audioManager.availableCommunicationDevices
+                val targetDevice = when (route) {
+                    "speaker" -> devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                    "earpiece" -> devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
+                    else -> {
+                        // "auto": Prefer Bluetooth -> Wired Audio Jack / USB -> Built-in Speaker
+                        devices.firstOrNull {
+                            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                            it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                            it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                        } ?: devices.firstOrNull {
+                            it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                            it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                            it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+                        } ?: devices.firstOrNull {
+                            it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                        }
                     }
-                    if (speaker != null) {
-                        audioManager.setCommunicationDevice(speaker)
-                    }
+                }
+
+                if (targetDevice != null) {
+                    audioManager.setCommunicationDevice(targetDevice)
                 } else {
-                    val earpiece = audioManager.availableCommunicationDevices.firstOrNull {
-                        it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                    audioManager.clearCommunicationDevice()
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                when (route) {
+                    "speaker" -> {
+                        if (audioManager.isBluetoothScoOn) {
+                            audioManager.stopBluetoothSco()
+                            audioManager.isBluetoothScoOn = false
+                        }
+                        audioManager.isSpeakerphoneOn = true
                     }
-                    if (earpiece != null) {
-                        audioManager.setCommunicationDevice(earpiece)
-                    } else {
-                        audioManager.clearCommunicationDevice()
+                    "earpiece" -> {
+                        if (audioManager.isBluetoothScoOn) {
+                            audioManager.stopBluetoothSco()
+                            audioManager.isBluetoothScoOn = false
+                        }
+                        audioManager.isSpeakerphoneOn = false
+                    }
+                    else -> {
+                        // "auto": Prefer Bluetooth SCO -> Wired Audio Jack -> Built-in Speaker
+                        val hasWired = audioManager.isWiredHeadsetOn
+                        val canSco = audioManager.isBluetoothScoAvailableOffCall
+                        if (canSco && !hasWired) {
+                            try {
+                                audioManager.startBluetoothSco()
+                                audioManager.isBluetoothScoOn = true
+                                audioManager.isSpeakerphoneOn = false
+                            } catch (_: Exception) {
+                                audioManager.isSpeakerphoneOn = true
+                            }
+                        } else if (hasWired) {
+                            audioManager.isBluetoothScoOn = false
+                            audioManager.isSpeakerphoneOn = false
+                        } else {
+                            audioManager.isBluetoothScoOn = false
+                            audioManager.isSpeakerphoneOn = true
+                        }
                     }
                 }
             }
-
-            @Suppress("DEPRECATION")
-            audioManager.isSpeakerphoneOn = enabled
         } catch (_: Exception) {
         }
+    }
+
+    @ReactMethod
+    fun setSpeakerphoneOn(enabled: Boolean) {
+        setAudioRoute(if (enabled) "speaker" else "earpiece")
     }
 
     @ReactMethod
@@ -53,6 +102,11 @@ class AudioRouterModule(reactContext: ReactApplicationContext) : ReactContextBas
             val audioManager = reactApplicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 audioManager.clearCommunicationDevice()
+            }
+            @Suppress("DEPRECATION")
+            if (audioManager.isBluetoothScoOn) {
+                audioManager.stopBluetoothSco()
+                audioManager.isBluetoothScoOn = false
             }
             @Suppress("DEPRECATION")
             audioManager.isSpeakerphoneOn = false

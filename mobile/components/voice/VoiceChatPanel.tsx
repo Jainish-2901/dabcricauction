@@ -44,6 +44,7 @@ export const VoiceChatPanel: React.FC<VoiceChatPanelProps> = ({
         isAdminMuted,
         isHandRaised,
         isSpeakerOn,
+        audioRoute = 'auto',
         moderatorNotice,
         p2pState,
         isNativeWebRTCAvailable,
@@ -421,16 +422,23 @@ export const VoiceChatPanel: React.FC<VoiceChatPanelProps> = ({
             {isJoined && (
                 <View style={styles.bottomBar}>
                     <TouchableOpacity
-                        style={[styles.barBtn, isSpeakerOn && styles.barBtnActive]}
+                        style={[
+                            styles.barBtn,
+                            audioRoute === 'auto'
+                                ? { backgroundColor: '#059669', borderColor: '#059669' }
+                                : isSpeakerOn
+                                    ? styles.barBtnActive
+                                    : undefined
+                        ]}
                         onPress={toggleSpeaker}
                     >
-                        {isSpeakerOn ? (
+                        {audioRoute === 'auto' || isSpeakerOn ? (
                             <Volume2 size={16} color="#ffffff" />
                         ) : (
                             <VolumeX size={16} color="#475569" />
                         )}
-                        <Text style={[styles.barBtnLabel, isSpeakerOn && { color: '#ffffff' }]}>
-                            {isSpeakerOn ? 'Speaker' : 'Earpiece'}
+                        <Text style={[styles.barBtnLabel, (audioRoute === 'auto' || isSpeakerOn) && { color: '#ffffff' }]}>
+                            {audioRoute === 'auto' ? 'BT / Jack' : isSpeakerOn ? 'Speaker' : 'Earpiece'}
                         </Text>
                     </TouchableOpacity>
 

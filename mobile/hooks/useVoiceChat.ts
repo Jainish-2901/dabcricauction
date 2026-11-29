@@ -64,7 +64,7 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
     const [isAdminMuted, setIsAdminMuted] = useState(false);
     const [isHandRaised, setIsHandRaised] = useState(false);
     const [isSpeaking, setIsSpeaking] = useState(false);
-    const [isSpeakerOn, setIsSpeakerOn] = useState(true);
+    const [audioRoute, setAudioRoute] = useState<'auto' | 'speaker' | 'earpiece'>('auto');
     const [micPermissionDenied, setMicPermissionDenied] = useState(false);
     const [moderatorNotice, setModeratorNotice] = useState<string | null>(null);
     const [p2pState, setP2pState] = useState<'idle' | 'connecting' | 'connected' | 'failed'>('idle');
@@ -194,6 +194,23 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
         }, 320);
     }, [stopStatsPolling]);
 
+    const isSpeakerOn = audioRoute === 'speaker';
+
+    const applyAudioRoute = useCallback((route: 'auto' | 'speaker' | 'earpiece') => {
+        try {
+            if (AudioRouter?.setAudioRoute) {
+                AudioRouter.setAudioRoute(route);
+            } else if (route === 'auto') {
+                // On older native builds without setAudioRoute, reset clears forced speaker/earpiece so BT/Jack can route
+                AudioRouter?.reset?.();
+            } else if (AudioRouter?.setSpeakerphoneOn) {
+                AudioRouter.setSpeakerphoneOn(route === 'speaker');
+            }
+        } catch {
+            // ignore
+        }
+    }, []);
+
     const requestAndroidMicPermission = useCallback(async (): Promise<boolean> => {
         if (Platform.OS !== 'android') return true;
         try {
@@ -207,6 +224,21 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
                     buttonPositive: 'Allow'
                 }
             );
+
+            // Request Bluetooth Connect runtime permission on Android 12+ (API 31+) for Bluetooth headsets/speakers
+            if (Number(Platform.Version) >= 31 && (PermissionsAndroid.PERMISSIONS as any).BLUETOOTH_CONNECT) {
+                await PermissionsAndroid.request(
+                    (PermissionsAndroid.PERMISSIONS as any).BLUETOOTH_CONNECT,
+                    {
+                        title: 'Bluetooth Audio Permission',
+                        message: 'Allow Dab Cric Auction to route live voice audio to your Bluetooth earbuds or speaker.',
+                        buttonNeutral: 'Ask Me Later',
+                        buttonNegative: 'Skip',
+                        buttonPositive: 'Allow'
+                    }
+                ).catch(() => {});
+            }
+
             return granted === PermissionsAndroid.RESULTS.GRANTED;
         } catch {
             return false;
@@ -369,13 +401,7 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
             setVoiceError('Microphone permission denied. Joined in listen-only mode.');
         }
 
-        if (AudioRouter?.setSpeakerphoneOn) {
-            try {
-                AudioRouter.setSpeakerphoneOn(isSpeakerOn);
-            } catch {
-                // ignore
-            }
-        }
+        applyAudioRoute(audioRoute);
 
         const storedToken = await AsyncStorage.getItem('token');
         const userId = resolvedUser?._id || resolvedUser?.id;
@@ -434,7 +460,7 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
                 }
             }
         );
-    }, [tournamentId, user, isSpeakerOn, requestAndroidMicPermission, syncLocalTrackEnabled, cleanupAllMediaAndPeers, startStatsPolling, createPeerConnection]);
+    }, [tournamentId, user, audioRoute, applyAudioRoute, requestAndroidMicPermission, syncLocalTrackEnabled, cleanupAllMediaAndPeers, startStatsPolling, createPeerConnection]);
 
     const leaveVoiceRoom = useCallback(() => {
         if (isJoinedRef.current) {
@@ -498,16 +524,11 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
     }, [requestAndroidMicPermission, syncLocalTrackEnabled]);
 
     const toggleSpeaker = useCallback(() => {
-        const next = !isSpeakerOn;
-        setIsSpeakerOn(next);
-        if (AudioRouter?.setSpeakerphoneOn) {
-            try {
-                AudioRouter.setSpeakerphoneOn(next);
-            } catch {
-                // ignore
-            }
-        }
-    }, [isSpeakerOn]);
+        const next: 'auto' | 'speaker' | 'earpiece' =
+            audioRoute === 'auto' ? 'speaker' : audioRoute === 'speaker' ? 'earpiece' : 'auto';
+        setAudioRoute(next);
+        applyAudioRoute(next);
+    }, [audioRoute, applyAudioRoute]);
 
     const toggleHand = useCallback(() => {
         if (!isJoinedRef.current) return;
@@ -713,14 +734,10 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
     }, [closePeerConnection, createPeerConnection, flushPendingCandidates, joinVoiceRoom, syncLocalTrackEnabled]);
 
     useEffect(() => {
-        if (voiceStatus === 'connected' && AudioRouter?.setSpeakerphoneOn) {
-            try {
-                AudioRouter.setSpeakerphoneOn(isSpeakerOn);
-            } catch {
-                // ignore
-            }
+        if (voiceStatus === 'connected') {
+            applyAudioRoute(audioRoute);
         }
-    }, [voiceStatus, p2pState, isSpeakerOn]);
+    }, [voiceStatus, p2pState, audioRoute, applyAudioRoute]);
 
     useEffect(() => {
         return () => {
@@ -763,6 +780,7 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
         isHandRaised,
         isSpeaking,
         isSpeakerOn,
+        audioRoute,
         micPermissionDenied,
         moderatorNotice,
         p2pState,
