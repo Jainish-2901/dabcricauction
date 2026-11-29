@@ -51,9 +51,9 @@ export default function AboutPage() {
                     </div>
 
                     {/* Mission & Vision Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16 text-center sm:text-left">
                         <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xs relative overflow-hidden">
-                            <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 mb-4">
+                            <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 mb-4 mx-auto sm:mx-0">
                                 <Trophy className="w-6 h-6" />
                             </div>
                             <h2 className="text-xl font-black text-slate-900 mb-2">Our Mission</h2>

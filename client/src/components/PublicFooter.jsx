@@ -24,10 +24,10 @@ export default function PublicFooter() {
         <footer className="relative z-10 bg-slate-950 text-slate-100 pt-14 pb-8 border-t border-slate-800/80 font-sans">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 {/* 4-Column Footer Layout */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10 pb-12 border-b border-slate-800">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-7 lg:gap-10 pb-10 sm:pb-12 border-b border-slate-800">
                     {/* Col 1: Brand Info */}
-                    <div className="space-y-4">
-                        <div className="flex items-center gap-3">
+                    <div className="space-y-4 text-center sm:text-left flex flex-col items-center sm:items-start">
+                        <div className="flex items-center justify-center sm:justify-start gap-3">
                             <SafeImage
                                 src="/logo.png"
                                 alt="Dab Cric Auction Logo"
@@ -56,33 +56,38 @@ export default function PublicFooter() {
                     </div>
 
                     {/* Col 2: Navigation Links */}
-                    <div className="space-y-3">
+                    <div className="space-y-3 text-center sm:text-left flex flex-col items-center sm:items-start">
                         <h4 className="text-xs font-black uppercase tracking-wider text-slate-200">
                             Quick Navigation
                         </h4>
-                        <ul className="space-y-2 text-xs font-bold text-slate-300">
+                        <ul className="space-y-2 text-xs font-bold text-slate-300 w-full">
                             <li>
-                                <Link to="/" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">
+                                <Link to="/" className="hover:text-blue-400 transition-colors flex items-center justify-center sm:justify-start gap-1.5">
                                     <span>•</span> Home
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/about" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">
+                                <Link to="/about" className="hover:text-blue-400 transition-colors flex items-center justify-center sm:justify-start gap-1.5">
                                     <span>•</span> About Us & Architecture
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/download" className="hover:text-indigo-400 text-indigo-300 font-bold transition-colors flex items-center gap-1.5">
+                                <Link to="/gallery" className="hover:text-blue-400 transition-colors flex items-center justify-center sm:justify-start gap-1.5">
+                                    <span>•</span> Web & Mobile Gallery
+                                </Link>
+                            </li>
+                            <li>
+                                <Link to="/download" className="hover:text-indigo-400 text-indigo-300 font-bold transition-colors flex items-center justify-center sm:justify-start gap-1.5">
                                     <span>•</span> Download Android App (APK)
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/login" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">
+                                <Link to="/login" className="hover:text-blue-400 transition-colors flex items-center justify-center sm:justify-start gap-1.5">
                                     <span>•</span> Sign In / Admin Console
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/register" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">
+                                <Link to="/register" className="hover:text-blue-400 transition-colors flex items-center justify-center sm:justify-start gap-1.5">
                                     <span>•</span> Register New Host
                                 </Link>
                             </li>
@@ -90,12 +95,12 @@ export default function PublicFooter() {
                     </div>
 
                     {/* Col 3: Android App & Compliance */}
-                    <div className="space-y-3">
+                    <div className="space-y-3 text-center sm:text-left flex flex-col items-center sm:items-start">
                         <h4 className="text-xs font-black uppercase tracking-wider text-slate-200">
                             Mobile App & Legal
                         </h4>
-                        <div className="p-3 bg-slate-900/90 rounded-2xl border border-slate-800 space-y-2">
-                            <div className="flex items-center gap-2">
+                        <div className="p-3 bg-slate-900/90 rounded-2xl border border-slate-800 space-y-2 w-full">
+                            <div className="flex items-center justify-center sm:justify-start gap-2">
                                 <Smartphone className="w-4 h-4 text-emerald-400" />
                                 <span className="text-xs font-bold text-white">Android APK v1.4.0</span>
                             </div>
@@ -110,14 +115,14 @@ export default function PublicFooter() {
                                 <Download className="w-3.5 h-3.5" /> Download APK (~130 MB)
                             </a>
                         </div>
-                        <ul className="space-y-1.5 text-xs font-bold text-slate-300 pt-1">
+                        <ul className="space-y-1.5 text-xs font-bold text-slate-300 pt-1 w-full">
                             <li>
-                                <Link to="/privacy" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">
+                                <Link to="/privacy" className="hover:text-blue-400 transition-colors flex items-center justify-center sm:justify-start gap-1.5">
                                     <Shield className="w-3.5 h-3.5 text-slate-400" /> Privacy Policy
                                 </Link>
                             </li>
                             <li>
-                                <Link to="/terms" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">
+                                <Link to="/terms" className="hover:text-blue-400 transition-colors flex items-center justify-center sm:justify-start gap-1.5">
                                     <FileText className="w-3.5 h-3.5 text-slate-400" /> Terms & Conditions
                                 </Link>
                             </li>
@@ -125,13 +130,13 @@ export default function PublicFooter() {
                     </div>
 
                     {/* Col 4: Developer & Contact */}
-                    <div className="space-y-3">
+                    <div className="space-y-3 text-center sm:text-left flex flex-col items-center sm:items-start">
                         <h4 className="text-xs font-black uppercase tracking-wider text-slate-200">
                             Developer & Contact
                         </h4>
 
                         {/* Developer Picture & Info Card */}
-                        <div className="p-3 bg-slate-900/90 rounded-2xl border border-slate-800 flex items-center gap-3 shadow-inner">
+                        <div className="p-3 bg-slate-900/90 rounded-2xl border border-slate-800 flex items-center justify-center sm:justify-start gap-3 shadow-inner w-full">
                             <div className="relative group shrink-0">
                                 <div className="w-12 h-12 rounded-xl overflow-hidden border-2 border-blue-500/50 shadow-md bg-slate-800">
                                     <SafeImage
@@ -151,17 +156,17 @@ export default function PublicFooter() {
                             </div>
                         </div>
 
-                        <div className="space-y-2 text-xs text-slate-300 font-medium pt-1">
+                        <div className="space-y-2 text-xs text-slate-300 font-medium pt-1 w-full">
                             <a
                                 href="tel:+919773272749"
-                                className="flex items-center gap-2 hover:text-white transition-colors"
+                                className="flex items-center justify-center sm:justify-start gap-2 hover:text-white transition-colors"
                             >
                                 <Phone className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                                 <span>+91 97732 72749</span>
                             </a>
                             <a
                                 href="mailto:jainishdabgar2901@gmail.com"
-                                className="flex items-center gap-2 hover:text-white transition-colors"
+                                className="flex items-center justify-center sm:justify-start gap-2 hover:text-white transition-colors"
                             >
                                 <Mail className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                                 <span className="truncate">jainishdabgar2901@gmail.com</span>
@@ -169,7 +174,7 @@ export default function PublicFooter() {
                         </div>
 
                         {/* Social Icons */}
-                        <div className="flex items-center gap-2 pt-2">
+                        <div className="flex items-center justify-center sm:justify-start gap-2 pt-2">
                             <a
                                 href="https://wa.me/919773272749"
                                 target="_blank"
@@ -220,9 +225,9 @@ export default function PublicFooter() {
                 </div>
 
                 {/* Sub Footer Bar */}
-                <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400 font-medium">
+                <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400 font-medium text-center sm:text-left">
                     <p>© 2026 Dab Cric Auction Pro. All rights reserved.</p>
-                    <div className="flex items-center gap-2 text-[11px] text-slate-300 font-medium">
+                    <div className="flex items-center justify-center sm:justify-end gap-2 text-[11px] text-slate-300 font-medium flex-wrap">
                         <SafeImage
                             src="/developer.jpg"
                             alt="Jainish Dabgar"

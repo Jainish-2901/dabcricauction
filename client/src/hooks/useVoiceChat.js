@@ -16,6 +16,25 @@ const getIceServers = () => {
             username: import.meta.env.VITE_TURN_USERNAME || undefined,
             credential: import.meta.env.VITE_TURN_PASSWORD || undefined
         });
+    } else {
+        // Built-in OpenRelay TURN fallback for Web <-> Mobile NAT/firewall traversal
+        iceServers.push(
+            {
+                urls: 'turn:openrelay.metered.ca:80',
+                username: 'openrelayproject',
+                credential: 'openrelayproject'
+            },
+            {
+                urls: 'turn:openrelay.metered.ca:443',
+                username: 'openrelayproject',
+                credential: 'openrelayproject'
+            },
+            {
+                urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+                username: 'openrelayproject',
+                credential: 'openrelayproject'
+            }
+        );
     }
 
     return iceServers;

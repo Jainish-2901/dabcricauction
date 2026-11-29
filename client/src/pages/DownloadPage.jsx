@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import AppShowcaseGallery from '../components/AppShowcaseGallery';
 import {
     Smartphone,
     Download,
@@ -178,8 +179,8 @@ export default function DownloadPage() {
                     </div>
 
                     {/* APK Technical Specifications Card */}
-                    <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs mb-12">
-                        <h2 className="text-base sm:text-lg font-black text-slate-900 mb-4 flex items-center gap-2">
+                    <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs mb-12 text-center sm:text-left">
+                        <h2 className="text-base sm:text-lg font-black text-slate-900 mb-4 flex items-center justify-center sm:justify-start gap-2">
                             <Cpu className="w-5 h-5 text-blue-600" />
                             Package Technical Specifications
                         </h2>
@@ -205,6 +206,11 @@ export default function DownloadPage() {
                                 <span className="text-[10px] text-indigo-700 font-black">EAS Standalone</span>
                             </div>
                         </div>
+                    </div>
+
+                    {/* Interactive Mobile & Web Screenshots Gallery */}
+                    <div className="mb-12">
+                        <AppShowcaseGallery defaultDevice="mobile" compact={true} />
                     </div>
 
                     {/* Step-by-Step Installation Guide */}

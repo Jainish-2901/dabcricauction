@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, Link } from 'react-router-dom';
+import AppShowcaseGallery from '../components/AppShowcaseGallery';
 import {
     ArrowRight,
     Trophy,
@@ -237,10 +238,10 @@ const LandingPage = () => {
                     ].map((service, idx) => (
                         <div
                             key={idx}
-                            className="p-7 rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-md hover:border-blue-400 transition-all flex flex-col justify-between group"
+                            className="p-7 rounded-2xl bg-white border border-slate-200/90 shadow-sm hover:shadow-md hover:border-blue-400 transition-all flex flex-col justify-between group text-center sm:text-left"
                         >
                             <div>
-                                <div className={`w-12 h-12 rounded-xl ${service.color} border flex items-center justify-center mb-5 group-hover:scale-110 transition-transform`}>
+                                <div className={`w-12 h-12 rounded-xl ${service.color} border flex items-center justify-center mb-5 mx-auto sm:mx-0 group-hover:scale-110 transition-transform`}>
                                     <service.icon className="w-6 h-6" />
                                 </div>
                                 <span className="text-[11px] font-extrabold text-blue-600 uppercase tracking-wider block mb-1">
@@ -256,6 +257,11 @@ const LandingPage = () => {
                         </div>
                     ))}
                 </div>
+            </section>
+
+            {/* Interactive Web & Mobile Photo Gallery */}
+            <section id="gallery" className="relative z-10 container mx-auto px-4 max-w-6xl">
+                <AppShowcaseGallery defaultDevice="web" />
             </section>
 
             {/* How It Works Section */}

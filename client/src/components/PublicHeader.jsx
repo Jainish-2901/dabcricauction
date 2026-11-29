@@ -59,6 +59,17 @@ export default function PublicHeader() {
                     </Link>
 
                     <Link
+                        to="/gallery"
+                        className={`transition-all py-1.5 px-3 rounded-xl flex items-center gap-1.5 ${
+                            isActive('/gallery')
+                                ? 'bg-blue-600 text-white font-black shadow-xs shadow-blue-600/30'
+                                : 'text-slate-600 hover:text-blue-600 hover:bg-slate-100 font-bold'
+                        }`}
+                    >
+                        <span>Gallery</span>
+                    </Link>
+
+                    <Link
                         to="/download"
                         className={`transition-all py-1.5 px-3 rounded-xl flex items-center gap-1.5 ${
                             isActive('/download')
@@ -158,6 +169,19 @@ export default function PublicHeader() {
                     >
                         <span>🏏 About Us & Architecture</span>
                         {isActive('/about') && <span className="text-[10px] uppercase font-black tracking-wider">Active</span>}
+                    </Link>
+
+                    <Link
+                        to="/gallery"
+                        onClick={() => setMobileOpen(false)}
+                        className={`px-3 py-2 rounded-xl flex items-center justify-between transition-all ${
+                            isActive('/gallery')
+                                ? 'bg-blue-600 text-white font-black shadow-xs'
+                                : 'hover:bg-slate-100 text-slate-700'
+                        }`}
+                    >
+                        <span>🖼️ App & Web Gallery</span>
+                        {isActive('/gallery') && <span className="text-[10px] uppercase font-black tracking-wider">Active</span>}
                     </Link>
 
                     <Link

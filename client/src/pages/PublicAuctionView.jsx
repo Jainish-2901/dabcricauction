@@ -17,6 +17,15 @@ const PublicAuctionView = () => {
     const [allPlayers, setAllPlayers] = useState([]);
     const [slots, setSlots] = useState([]);
 
+    useEffect(() => {
+        if (tournament?.name) {
+            document.title = `${tournament.name} — Live Auction | Dab Cric Auction`;
+        }
+        return () => {
+            document.title = 'Dab Cric Auction';
+        };
+    }, [tournament?.name]);
+
     // Live auction states
     const [currentPlayer, setCurrentPlayer] = useState(null);
     const [currentBid, setCurrentBid] = useState(0);

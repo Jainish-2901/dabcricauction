@@ -1264,7 +1264,10 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
             text,
             {
                 actionLabel: 'Share',
-                onAction: () => Share.share({ title: label, message: `${label}:\n${text}` }).catch(() => { })
+                onAction: () => {
+                    const shareTitle = selectedTournament?.name ? `${selectedTournament.name} — ${label}` : label;
+                    Share.share({ title: shareTitle, message: `${shareTitle}:\n${text}` }).catch(() => { });
+                }
             }
         );
     };

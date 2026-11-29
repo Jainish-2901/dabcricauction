@@ -26,10 +26,10 @@ export default function PrivacyPolicyPage() {
                     </div>
 
                     {/* Content Box */}
-                    <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-300 p-4 sm:p-8 lg:p-10 shadow-xs space-y-6 sm:space-y-8 text-xs sm:text-sm text-slate-900 leading-relaxed font-medium">
+                    <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-300 p-4 sm:p-8 lg:p-10 shadow-xs space-y-6 sm:space-y-8 text-xs sm:text-sm text-slate-900 leading-relaxed font-medium text-center sm:text-left">
                         {/* Section 1 */}
                         <div>
-                            <h2 className="text-base sm:text-lg font-black text-slate-950 mb-2 flex items-center gap-2">
+                            <h2 className="text-base sm:text-lg font-black text-slate-950 mb-2 flex items-center justify-center sm:justify-start gap-2">
                                 <span className="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs flex items-center justify-center font-black">1</span>
                                 Introduction & Scope
                             </h2>
@@ -50,7 +50,8 @@ export default function PrivacyPolicyPage() {
                             <ul className="list-disc pl-5 space-y-1.5 text-slate-900 font-medium">
                                 <li><strong>Tournament Configuration Data:</strong> Tournament title, start dates, auction times, squad limits, bidding slab increments, and tournament logos.</li>
                                 <li><strong>Franchise Team Data:</strong> Team names, short acronyms, assigned purse budgets, owner captain names, captain allocation prices, and team logos.</li>
-                                <li><strong>Player Registration Data:</strong> Player full names, category (Batsman, Bowler, All-Rounder, Wicket Keeper), batting/bowling styles, base prices, age, CricHeroes profile links, career stats (matches, runs, wickets), and player profile photos.</li>
+                                <li><strong>Player Registration Data:</strong> Player full names, City / Town, category (Batsman, Bowler, All-Rounder, Wicket Keeper), batting/bowling styles, base prices, age, CricHeroes profile links, career stats (matches, runs, wickets, economy), and player profile photos.</li>
+                                <li><strong>Live Audio-Only Voice Room:</strong> Real-time WebRTC peer-to-peer audio streams with zero server-side recording or audio storage.</li>
                                 <li><strong>Bidding & Transaction Ledger:</strong> Real-time bid logs, timestamped amounts, winning bids, trade differentials, and injury replacement records.</li>
                                 <li><strong>Account Credentials:</strong> Username and salted hashed passwords for SuperAdmins, Auctioneers, and Franchise Owners. We never store plain-text passwords.</li>
                             </ul>

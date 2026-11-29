@@ -45,6 +45,15 @@ const BOWLING_STYLES = [
 const PlayerRegistrationPage = () => {
     const { tournamentId } = useParams();
     const [tournament, setTournament] = useState(null);
+
+    useEffect(() => {
+        if (tournament?.name) {
+            document.title = `${tournament.name} — Player Registration | Dab Cric Auction`;
+        }
+        return () => {
+            document.title = 'Dab Cric Auction';
+        };
+    }, [tournament?.name]);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
