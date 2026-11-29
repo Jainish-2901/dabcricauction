@@ -248,6 +248,7 @@ const supaSync = {
                 age: Number(p.age) || null,
                 stats: { ...(p.stats || {}), city: (p.city || p.stats?.city || '').trim() },
                 is_re_auction: Boolean(p.isReAuction),
+                is_captain: Boolean(p.isCaptain),
                 updated_at: new Date().toISOString()
             };
             const { error } = await supabase.from('players').upsert(row, { onConflict: '_id' });
@@ -573,6 +574,11 @@ const hydrateFromSupabase = async () => {
 
         const users = (usersRes.data || []).map(r => {
             const local = (currentLocal.users || []).find(lu => lu._id === r._id);
+            const tm = r.team_id ? teams.find(t => t._id === r.team_id) : null;
+            const capPlayer = r.team_id ? allPlayers.find(
+                p => (p.isCaptain || String(p._id || '').startsWith('pl_cap_')) &&
+                    (p.soldToTeamId === r.team_id || p.teamId === r.team_id || p._id === r.captain_player_id)
+            ) : null;
             return {
                 _id: r._id,
                 username: r.username,
@@ -585,15 +591,18 @@ const hydrateFromSupabase = async () => {
                 tournamentId: r.tournament_id,
                 teamId: r.team_id,
                 teamName: r.team_name,
-                captainName: r.captain_name || local?.captainName || '',
-                captainPhoto: r.captain_photo || local?.captainPhoto || '',
-                captainPlayerId: r.captain_player_id || local?.captainPlayerId || null,
-                captainPrice: r.captain_price ?? local?.captainPrice ?? 0,
-                category: r.category || local?.category || 'All-Rounder',
-                battingStyle: r.batting_style || local?.battingStyle || 'Right Handed',
-                bowlingStyle: r.bowling_style || local?.bowlingStyle || 'Right-arm Medium',
-                age: r.age || local?.age || 28,
-                cricHeroesProfileUrl: r.cric_heroes_profile_url || local?.cricHeroesProfileUrl || ''
+                captainName: capPlayer?.name || r.captain_name || tm?.captainName || local?.captainName || '',
+                captainPhoto: capPlayer?.image || r.captain_photo || tm?.captainPhoto || local?.captainPhoto || '',
+                captainPlayerId: capPlayer?._id || r.captain_player_id || tm?.captainPlayerId || local?.captainPlayerId || null,
+                captainPrice: capPlayer?.soldPrice ?? capPlayer?.basePrice ?? r.captain_price ?? tm?.captainPrice ?? local?.captainPrice ?? 0,
+                category: capPlayer?.category || r.category || local?.category || 'All-Rounder',
+                battingStyle: capPlayer?.battingStyle || r.batting_style || local?.battingStyle || 'Right Handed',
+                bowlingStyle: capPlayer?.bowlingStyle || r.bowling_style || local?.bowlingStyle || 'Right-arm Medium',
+                mobile: capPlayer?.mobile || r.mobile || local?.mobile || '',
+                age: capPlayer?.age ?? r.age ?? local?.age ?? 28,
+                city: capPlayer?.city || capPlayer?.stats?.city || r.city || local?.city || '',
+                cricHeroesProfileUrl: capPlayer?.cricHeroesProfileUrl || r.cric_heroes_profile_url || local?.cricHeroesProfileUrl || '',
+                stats: capPlayer?.stats || local?.stats || null
             };
         });
 
@@ -832,6 +841,11 @@ const db = {
 
         const allCredentials = users.map(u => {
             const tm = teams.find(t => t._id === (u.teamId?._id || u.teamId));
+            const tId = tm?._id || (u.teamId?._id || u.teamId);
+            const capPlayer = tId ? (state.players || []).find(
+                p => (p.isCaptain || String(p._id || '').startsWith('pl_cap_')) &&
+                    (p.soldToTeamId === tId || p.teamId === tId || p._id === u.captainPlayerId)
+            ) : null;
             return {
                 _id: u._id,
                 username: u.username,
@@ -842,18 +856,18 @@ const db = {
                 teamName: tm ? tm.name : (u.role === 'auctioneer' ? 'Official Auctioneer' : u.role === 'viewer' ? 'Auction Member / Viewer' : 'Unassigned Team'),
                 shortName: tm ? tm.shortName : (u.role === 'auctioneer' ? 'AUCTION' : u.role === 'viewer' ? 'MEMBER' : '-'),
                 isCaptain: !!u.isCaptain,
-                captainName: u.captainName || u.name || '',
-                captainPhoto: u.captainPhoto || tm?.captainPhoto || '',
-                captainPlayerId: u.captainPlayerId || null,
-                captainPrice: u.captainPrice || 0,
-                category: u.category || 'All-Rounder',
-                battingStyle: u.battingStyle || '',
-                bowlingStyle: u.bowlingStyle || '',
-                mobile: u.mobile || '',
-                age: u.age || '',
-                city: u.city || u.stats?.city || '',
-                cricHeroesProfileUrl: u.cricHeroesProfileUrl || '',
-                stats: u.stats || null
+                captainName: capPlayer?.name || u.captainName || tm?.captainName || u.name || '',
+                captainPhoto: capPlayer?.image || u.captainPhoto || tm?.captainPhoto || '',
+                captainPlayerId: capPlayer?._id || u.captainPlayerId || null,
+                captainPrice: capPlayer?.soldPrice ?? capPlayer?.basePrice ?? u.captainPrice ?? tm?.captainPrice ?? 0,
+                category: capPlayer?.category || u.category || 'All-Rounder',
+                battingStyle: capPlayer?.battingStyle || u.battingStyle || '',
+                bowlingStyle: capPlayer?.bowlingStyle || u.bowlingStyle || '',
+                mobile: capPlayer?.mobile || u.mobile || '',
+                age: capPlayer?.age ?? u.age ?? '',
+                city: capPlayer?.city || capPlayer?.stats?.city || u.city || u.stats?.city || '',
+                cricHeroesProfileUrl: capPlayer?.cricHeroesProfileUrl || u.cricHeroesProfileUrl || '',
+                stats: capPlayer?.stats || u.stats || null
             };
         });
 
@@ -996,24 +1010,55 @@ const db = {
                     if (finalCaptainPhoto) team.captainPhoto = finalCaptainPhoto;
                 }
                 await supaSync.updatePlayer(existingCapPlayer._id, existingCapPlayer);
-            } else if (team && team.isOwnerCaptain) {
-                // Captain already configured during team creation -> reuse team's captain cleanly (no duplicate row, no double purse deduction)
-                const existingCapPrice = Number(team.captainPrice) || 0;
-                const resolvedPrice = hasCaptainPrice ? parsedPrice : existingCapPrice;
-                const diff = resolvedPrice - existingCapPrice;
-                if (captainName && captainName.trim()) team.captainName = captainName.trim();
-                if (finalCaptainPhoto) team.captainPhoto = finalCaptainPhoto;
-                if (hasCaptainPrice && diff !== 0) {
-                    team.captainPrice = resolvedPrice;
-                    team.spent = Math.max(0, Number(((team.spent || 0) + (diff / 100)).toFixed(2)));
-                }
             } else if (team) {
-                // Team did not have a captain yet -> configure on team object cleanly
-                team.isOwnerCaptain = true;
-                team.captainName = finalCaptainName;
-                team.captainPrice = parsedPrice;
-                team.captainPhoto = finalCaptainPhoto;
-                team.spent = Math.max(0, Number(((team.spent || 0) + (parsedPrice / 100)).toFixed(2)));
+                if (team.isOwnerCaptain) {
+                    const existingCapPrice = Number(team.captainPrice) || 0;
+                    const resolvedPrice = hasCaptainPrice ? parsedPrice : existingCapPrice;
+                    const diff = resolvedPrice - existingCapPrice;
+                    if (captainName && captainName.trim()) team.captainName = captainName.trim();
+                    if (finalCaptainPhoto) team.captainPhoto = finalCaptainPhoto;
+                    if (hasCaptainPrice && diff !== 0) {
+                        team.captainPrice = resolvedPrice;
+                        team.spent = Math.max(0, Number(((team.spent || 0) + (diff / 100)).toFixed(2)));
+                    }
+                } else {
+                    team.isOwnerCaptain = true;
+                    team.captainName = finalCaptainName;
+                    team.captainPrice = parsedPrice;
+                    team.captainPhoto = finalCaptainPhoto;
+                    team.spent = Math.max(0, Number(((team.spent || 0) + (parsedPrice / 100)).toFixed(2)));
+                }
+
+                // Ensure canonical captain player record exists in players & Supabase for full cricket metadata persistence
+                const capPriceFinal = Number(team.captainPrice ?? parsedPrice) || 0;
+                const newCapPlayer = {
+                    _id: `pl_cap_${teamId}`,
+                    tournamentId,
+                    slotId: null,
+                    name: team.captainName || finalCaptainName,
+                    category,
+                    battingStyle,
+                    bowlingStyle,
+                    basePrice: capPriceFinal,
+                    soldPrice: capPriceFinal,
+                    currentBid: capPriceFinal,
+                    status: 'sold',
+                    isCaptain: true,
+                    soldToTeamId: teamId,
+                    teamId,
+                    currentLeadTeamId: teamId,
+                    image: team.captainPhoto || finalCaptainPhoto,
+                    mobile: (mobile || '').trim(),
+                    age: Number(age) || 28,
+                    city: (city || '').trim(),
+                    cricHeroesProfileUrl: (cricHeroesProfileUrl || '').trim(),
+                    stats: { ...(stats || {}), city: (city || '').trim() }
+                };
+                if (!Array.isArray(state.players)) state.players = [];
+                state.players.push(newCapPlayer);
+                captainPlayerId = newCapPlayer._id;
+                team.captainPlayerId = newCapPlayer._id;
+                await supaSync.insertPlayer(newCapPlayer);
             }
         }
 
@@ -1112,6 +1157,7 @@ const db = {
         if (age !== undefined) user.age = age;
         if (city !== undefined) user.city = (city || '').trim();
         if (cricHeroesProfileUrl !== undefined) user.cricHeroesProfileUrl = cricHeroesProfileUrl;
+        if (data.stats !== undefined) user.stats = { ...(user.stats || {}), ...(data.stats || {}), city: (city !== undefined ? (city || '').trim() : (user.city || '')) };
 
         // Also update team captainPhoto and details if user has a team
         const targetTeamId = typeof user.teamId === 'object' ? user.teamId?._id : (user.teamId || data.teamId);
@@ -1142,6 +1188,42 @@ const db = {
             );
         }
 
+        let capPlayerIsNew = false;
+        if (!capPlayer && targetTeamId && user.role === 'team_owner') {
+            const team = state.teams.find(t => t._id === targetTeamId);
+            const initPrice = captainPrice !== undefined ? (Number(captainPrice) || 0) : Number(team?.captainPrice ?? user.captainPrice ?? 0);
+            capPlayer = {
+                _id: `pl_cap_${targetTeamId}`,
+                tournamentId,
+                slotId: null,
+                name: (captainName || team?.captainName || user.captainName || user.username).trim(),
+                category: category || user.category || 'All-Rounder',
+                battingStyle: battingStyle || user.battingStyle || 'Right Handed',
+                bowlingStyle: bowlingStyle || user.bowlingStyle || 'Right-arm Medium',
+                basePrice: initPrice,
+                soldPrice: initPrice,
+                currentBid: initPrice,
+                status: 'sold',
+                isCaptain: true,
+                soldToTeamId: targetTeamId,
+                teamId: targetTeamId,
+                currentLeadTeamId: targetTeamId,
+                image: (data.captainPhoto !== undefined ? user.captainPhoto : (user.captainPhoto || team?.captainPhoto || '')).trim(),
+                mobile: mobile !== undefined ? mobile : (user.mobile || ''),
+                age: age !== undefined ? Number(age) : (Number(user.age) || 28),
+                city: city !== undefined ? (city || '').trim() : (user.city || ''),
+                cricHeroesProfileUrl: cricHeroesProfileUrl !== undefined ? cricHeroesProfileUrl : (user.cricHeroesProfileUrl || ''),
+                stats: { ...(user.stats || {}), ...(data.stats || {}), city: (city !== undefined ? (city || '').trim() : (user.city || '')) }
+            };
+            if (!Array.isArray(state.players)) state.players = [];
+            state.players.push(capPlayer);
+            capPlayerIsNew = true;
+            if (team) {
+                team.isOwnerCaptain = true;
+                team.captainPlayerId = capPlayer._id;
+            }
+        }
+
         if (capPlayer) {
             capPlayer.isCaptain = true;
             if (targetTeamId) {
@@ -1157,6 +1239,9 @@ const db = {
             if (bowlingStyle) capPlayer.bowlingStyle = bowlingStyle;
             if (mobile !== undefined) capPlayer.mobile = mobile;
             if (age !== undefined) capPlayer.age = Number(age);
+            if (data.stats !== undefined) {
+                capPlayer.stats = { ...(capPlayer.stats || {}), ...(data.stats || {}) };
+            }
             if (city !== undefined) {
                 capPlayer.city = (city || '').trim();
                 capPlayer.stats = { ...(capPlayer.stats || {}), city: (city || '').trim() };
@@ -1165,7 +1250,7 @@ const db = {
 
             if (captainPrice !== undefined) {
                 const newPrice = Number(captainPrice) || 0;
-                const diff = newPrice - (capPlayer.soldPrice || 0);
+                const diff = capPlayerIsNew ? 0 : (newPrice - (capPlayer.soldPrice || 0));
                 capPlayer.basePrice = newPrice;
                 capPlayer.soldPrice = newPrice;
                 capPlayer.currentBid = newPrice;
@@ -1174,17 +1259,10 @@ const db = {
                 const team = state.teams.find(t => t._id === targetTeamId);
                 if (team) {
                     team.captainPrice = newPrice;
-                    team.spent = Math.max(0, Number(((team.spent || 0) + (diff / 100)).toFixed(2)));
+                    if (diff !== 0) {
+                        team.spent = Math.max(0, Number(((team.spent || 0) + (diff / 100)).toFixed(2)));
+                    }
                 }
-            }
-        } else if (targetTeamId && user.role === 'team_owner') {
-            // Keep captain info synced directly on the team & user without inserting a duplicate player row
-            const team = state.teams.find(t => t._id === targetTeamId);
-            if (team) {
-                team.isOwnerCaptain = true;
-                if (captainName) team.captainName = captainName.trim();
-                if (captainPrice !== undefined) team.captainPrice = Number(captainPrice) || 0;
-                if (data.captainPhoto !== undefined) team.captainPhoto = user.captainPhoto;
             }
         }
 
@@ -1195,7 +1273,8 @@ const db = {
             if (team) await supaSync.updateTeam(targetTeamId, team);
         }
         if (capPlayer) {
-            await supaSync.updatePlayer(capPlayer._id, capPlayer);
+            if (capPlayerIsNew) await supaSync.insertPlayer(capPlayer);
+            else await supaSync.updatePlayer(capPlayer._id, capPlayer);
         }
         return state.users[idx];
     },
