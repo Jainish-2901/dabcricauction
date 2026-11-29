@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /owner
+Disallow: /auctioneer
+Disallow: /profile
+
+Sitemap: https://dabcricauction.vercel.app/sitemap.xml
