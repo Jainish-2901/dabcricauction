@@ -285,6 +285,116 @@ const exportTournamentSummaryCSV = async (req, res) => {
     }
 };
 
+const exportService = require('../services/exportService');
+
+const exportTournamentTeamsCSV = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const csv = await exportService.exportTeamsCSV(id);
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', `attachment; filename=teams_report_${id}.csv`);
+        res.send(csv);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const exportTournamentSlotsCSV = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const csv = await exportService.exportSlotsCSV(id);
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', `attachment; filename=slots_report_${id}.csv`);
+        res.send(csv);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const sendExcel = (res, filename, buffer) => {
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename=${filename}`);
+    res.send(Buffer.from(buffer));
+};
+
+const sendPDF = (res, filename, buffer) => {
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename=${filename}`);
+    res.send(Buffer.from(buffer));
+};
+
+const exportTournamentSummaryExcel = async (req, res) => {
+    try {
+        const { id } = req.params;
+        sendExcel(res, `auction_summary_${id}.xlsx`, await exportService.generateSummaryExcelBuffer(id));
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const exportTournamentPlayersExcel = async (req, res) => {
+    try {
+        const { id } = req.params;
+        sendExcel(res, `players_report_${id}.xlsx`, await exportService.generatePlayersExcelBuffer(id));
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const exportTournamentTeamsExcel = async (req, res) => {
+    try {
+        const { id } = req.params;
+        sendExcel(res, `teams_report_${id}.xlsx`, await exportService.generateTeamsExcelBuffer(id));
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const exportTournamentSlotsExcel = async (req, res) => {
+    try {
+        const { id } = req.params;
+        sendExcel(res, `slots_report_${id}.xlsx`, await exportService.generateSlotsExcelBuffer(id));
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const exportTournamentSummaryPDF = async (req, res) => {
+    try {
+        const { id } = req.params;
+        sendPDF(res, `auction_summary_${id}.pdf`, await exportService.generateSummaryPDFBuffer(id));
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const exportTournamentPlayersPDF = async (req, res) => {
+    try {
+        const { id } = req.params;
+        sendPDF(res, `players_report_${id}.pdf`, await exportService.generatePlayersPDFBuffer(id));
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const exportTournamentTeamsPDF = async (req, res) => {
+    try {
+        const { id } = req.params;
+        sendPDF(res, `teams_report_${id}.pdf`, await exportService.generateTeamsPDFBuffer(id));
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const exportTournamentSlotsPDF = async (req, res) => {
+    try {
+        const { id } = req.params;
+        sendPDF(res, `slots_report_${id}.pdf`, await exportService.generateSlotsPDFBuffer(id));
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 const getTournamentBids = async (req, res) => {
     try {
         const { id } = req.params;
@@ -380,6 +490,16 @@ module.exports = {
     reopenUnsoldPlayersToSlot,
     exportTournamentPlayersCSV,
     exportTournamentSummaryCSV,
+    exportTournamentTeamsCSV,
+    exportTournamentSlotsCSV,
+    exportTournamentSummaryExcel,
+    exportTournamentPlayersExcel,
+    exportTournamentTeamsExcel,
+    exportTournamentSlotsExcel,
+    exportTournamentSummaryPDF,
+    exportTournamentPlayersPDF,
+    exportTournamentTeamsPDF,
+    exportTournamentSlotsPDF,
     getTournamentBids,
     replaceInjuredPlayer,
     tradePlayers,

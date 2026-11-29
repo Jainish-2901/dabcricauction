@@ -16,12 +16,22 @@ import TournamentHubModal from '../components/TournamentHubModal';
 import ManageCredentialsModal from '../components/ManageCredentialsModal';
 import ReplaceInjuredModal from '../components/ReplaceInjuredModal';
 import TradePlayersModal from '../components/TradePlayersModal';
+import ExportReportModal from '../components/ExportReportModal';
 import { useAuth } from '../context/AuthContext';
 import { getBudgetUnits } from '../utils/currency';
 import toast from '../lib/toast';
 import SafeImage from '../components/SafeImage';
 import { supabase } from '../lib/supabase';
 import { exportTournamentSummaryCSVClient, exportTournamentPlayersCSVClient } from '../utils/csvExport';
+import {
+    exportTournamentSummaryExcel,
+    exportTournamentSummaryPDF,
+    exportPlayersExcel,
+    exportPlayersPDF,
+    exportTeamsExcel,
+    exportTeamsPDF,
+    exportTeamsCSVClient
+} from '../utils/reportExporter';
 
 const normalizeTransfer = (t) => ({
     _id: t._id || t.id,
@@ -364,6 +374,45 @@ const SuperAdminDashboard = () => {
             if (success) toast.success('Auction Teams Summary CSV downloaded successfully!');
         } catch (err) {
             toast.error('Failed to export Summary CSV: ' + err.message);
+        }
+    };
+
+    const [exportModalState, setExportModalState] = useState({ open: false, type: 'summary' });
+
+    const loadExportContext = async (tournamentId) => {
+        const tObj = selectedTournament?._id === tournamentId
+            ? selectedTournament
+            : tournaments.find(t => t._id === tournamentId);
+        const [tRes, pRes, cRes, sRes] = await Promise.all([
+            selectedTournament?._id === tournamentId ? Promise.resolve({ data: teams }) : axios.get(`/api/teams/${tournamentId}`),
+            selectedTournament?._id === tournamentId ? Promise.resolve({ data: players }) : axios.get(`/api/players/${tournamentId}`),
+            axios.get(`/api/tournaments/${tournamentId}/credentials`).catch(() => ({ data: { credentials: [] } })),
+            axios.get(`/api/tournaments/${tournamentId}/slots`).catch(() => ({ data: [] }))
+        ]);
+        return {
+            tournament: tObj,
+            teams: tRes.data || [],
+            players: pRes.data || [],
+            users: cRes.data?.credentials || [],
+            slots: sRes.data || []
+        };
+    };
+
+    const handleExportReport = async (type, format) => {
+        if (!selectedTournament?._id) return;
+        try {
+            toast.info(`Preparing ${type} ${format.toUpperCase()}...`);
+            const ctx = await loadExportContext(selectedTournament._id);
+            if (type === 'summary' && format === 'excel') await exportTournamentSummaryExcel(ctx);
+            else if (type === 'summary' && format === 'pdf') exportTournamentSummaryPDF(ctx);
+            else if (type === 'players' && format === 'excel') await exportPlayersExcel(ctx);
+            else if (type === 'players' && format === 'pdf') exportPlayersPDF(ctx);
+            else if (type === 'teams' && format === 'excel') await exportTeamsExcel(ctx);
+            else if (type === 'teams' && format === 'pdf') exportTeamsPDF(ctx);
+            else if (type === 'teams' && format === 'csv') exportTeamsCSVClient(ctx);
+            toast.success(`${type.charAt(0).toUpperCase() + type.slice(1)} ${format.toUpperCase()} downloaded!`);
+        } catch (err) {
+            toast.error(`Export failed: ${err.message}`);
         }
     };
 
@@ -1334,11 +1383,11 @@ const SuperAdminDashboard = () => {
                                         ))}
                                     </select>
                                     <button
-                                        onClick={() => handleExportCSV(selectedTournament._id)}
-                                        className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all"
-                                        title="Download complete players feed in CSV"
+                                        onClick={() => setExportModalState({ open: true, type: 'players' })}
+                                        className="px-3.5 py-2 bg-gradient-to-r from-slate-900 to-indigo-900 hover:from-slate-800 hover:to-indigo-800 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                                        title="Open Interactive Export Center (Excel, PDF, CSV)"
                                     >
-                                        <FileText className="w-3.5 h-3.5 text-slate-500" /> Export CSV
+                                        <Download className="w-3.5 h-3.5 text-amber-300" /> Export Reports
                                     </button>
                                     <button
                                         onClick={() => setShowSlotModal(true)}
@@ -1506,7 +1555,9 @@ const SuperAdminDashboard = () => {
                                                                 </span>
                                                             ) : `Base: ${formatPrice(p.basePrice)}`}
                                                         </div>
-                                                        <div className="text-[11px] text-slate-400 font-medium mt-0.5">{p.battingStyle || 'Right-Hand Bat'}</div>
+                                                        <div className="text-[11px] text-slate-400 font-medium mt-0.5">
+                                                            {p.battingStyle || 'Right-Hand Bat'}{(p.city || p.stats?.city) ? ` • 📍 ${p.city || p.stats?.city}` : ''}
+                                                        </div>
                                                         {p.stats && (
                                                             <div className="text-[10px] text-slate-500 font-bold mt-1 flex flex-wrap items-center gap-1.5">
                                                                 <span>M: {p.stats.matches || 0}</span>
@@ -1904,13 +1955,12 @@ const SuperAdminDashboard = () => {
                                         ))}
                                     </select>
 
-                                    {/* Export Summary CSV button */}
                                     <button
-                                        onClick={() => handleExportSummaryCSV(selectedTournament._id)}
-                                        className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all"
-                                        title="Export Teams, Sold Prices & Unsold Players Summary to CSV"
+                                        onClick={() => setExportModalState({ open: true, type: 'summary' })}
+                                        className="px-3.5 py-2 bg-gradient-to-r from-slate-900 to-indigo-900 hover:from-slate-800 hover:to-indigo-800 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                                        title="Open Interactive Export Center (Summary / Teams Excel, PDF, CSV)"
                                     >
-                                        <FileText className="w-3.5 h-3.5" /> Export Auction Summary CSV
+                                        <Download className="w-3.5 h-3.5 text-amber-300" /> Export Reports
                                     </button>
 
                                     <button
@@ -2328,6 +2378,17 @@ const SuperAdminDashboard = () => {
                     fetchTeams();
                     fetchTransfers();
                 }}
+            />
+
+            {/* Interactive Export Center Modal */}
+            <ExportReportModal
+                isOpen={exportModalState.open}
+                onClose={() => setExportModalState(prev => ({ ...prev, open: false }))}
+                initialType={exportModalState.type}
+                tournament={selectedTournament}
+                teams={teams}
+                players={players}
+                onLoadContext={loadExportContext}
             />
 
             {/* Direct Sell Player to Team Modal */}

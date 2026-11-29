@@ -561,6 +561,11 @@ const PublicAuctionView = () => {
                                                     <div className="text-xs font-bold text-slate-800">{currentPlayer.bowlingStyle || 'None'}</div>
                                                 </div>
                                             </div>
+                                            {(currentPlayer.city || currentPlayer.stats?.city) && (
+                                                <div className="mb-3 inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-50 border border-indigo-200 rounded-xl text-xs font-bold text-indigo-700">
+                                                    <span>📍 City: {currentPlayer.city || currentPlayer.stats?.city}</span>
+                                                </div>
+                                            )}
 
                                             {/* Cricket Career Stats Bar */}
                                             {currentPlayer.stats && (

@@ -28,6 +28,32 @@ export const toBaseBidUnit = (value, unit, budgetScale = 'L_TO_CR') => {
     }
 };
 
+/**
+ * Parse human-friendly BasePrice values from CSV like "5 L", "5L", "500 K", "1.5 Cr", or plain "20".
+ * Returns null if blank/invalid so callers can fallback to slot default.
+ */
+export const parseSmartBasePrice = (rawVal, budgetScale = 'L_TO_CR', explicitUnit = '') => {
+    if (rawVal === null || rawVal === undefined) return null;
+    const str = String(rawVal).trim();
+    if (!str) return null;
+    const numMatch = str.replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+    if (!numMatch) return null;
+    const num = Number(numMatch[0]);
+    if (!Number.isFinite(num) || num < 0) return null;
+
+    const unitSource = `${str} ${explicitUnit || ''}`.toLowerCase();
+    let detectedUnit = budgetScale === 'K_TO_L' ? 'K' : 'L';
+    if (/\b(cr|crore|crores)\b|\d\s*cr/i.test(unitSource)) {
+        detectedUnit = 'Cr';
+    } else if (/\b(l|lac|lakh|lakhs)\b|\d\s*l\b/i.test(unitSource)) {
+        detectedUnit = 'L';
+    } else if (/\b(k|thousand|thousands)\b|\d\s*k\b/i.test(unitSource)) {
+        detectedUnit = 'K';
+    }
+
+    return toBaseBidUnit(num, detectedUnit, budgetScale);
+};
+
 export const getBidIncrement = (currentBid, rules, budgetScale = 'L_TO_CR') => {
     const isKtoL = budgetScale === 'K_TO_L';
     const defaultSmallUnit = isKtoL ? 'K' : 'L';

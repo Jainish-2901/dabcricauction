@@ -27,7 +27,7 @@ import {
     Crown
 } from 'lucide-react-native';
 import { apiFetch } from '../lib/api';
-import { getBudgetUnits } from '../lib/currency';
+import { getBudgetUnits, parseSmartBasePrice } from '../lib/currency';
 import { toast, ToastOverlay } from '../lib/toast';
 import SafeImage from './SafeImage';
 
@@ -76,10 +76,10 @@ const normalizeCategory = (raw: string): string => {
 };
 
 const TEMPLATE_CSV =
-    'Name,Category,BattingStyle,BowlingStyle,BasePrice,Age,CricHeroesURL,Matches,Runs,Wickets,Economy\n' +
-    'Virat Kohli,Batsman,Right Handed,Right-arm Medium,200,35,https://cricheroes.in/player/1,250,8500,4,6.20\n' +
-    'Jasprit Bumrah,Bowler,Right Handed,Right-arm Fast,200,30,https://cricheroes.in/player/2,120,250,165,0.001\n' +
-    'Hardik Pandya,All-Rounder,Right Handed,Right-arm Fast Medium,150,30,https://cricheroes.in/player/3,140,2400,65,7.45';
+    'Name,Category,BattingStyle,BowlingStyle,BasePrice,Age,City,CricHeroesURL,Matches,Runs,Wickets,Economy\n' +
+    'Virat Kohli,Batsman,Right Handed,Right-arm Medium,200,35,Delhi,https://cricheroes.in/player/1,250,8500,4,6.20\n' +
+    'Jasprit Bumrah,Bowler,Right Handed,Right-arm Fast,200,30,Ahmedabad,https://cricheroes.in/player/2,120,250,165,0.001\n' +
+    'Hardik Pandya,All-Rounder,Right Handed,Right-arm Fast Medium,150,30,Surat,https://cricheroes.in/player/3,140,2400,65,7.45';
 
 export default function AddPlayerModal({
     visible,
@@ -102,6 +102,7 @@ export default function AddPlayerModal({
     const [bowlingStyle, setBowlingStyle] = useState('Right-arm Fast');
     const [basePrice, setBasePrice] = useState(defaultBase);
     const [age, setAge] = useState('');
+    const [city, setCity] = useState('');
     const [cricHeroesUrl, setCricHeroesUrl] = useState('');
     const [image, setImage] = useState('');
     const [matches, setMatches] = useState('0');
@@ -122,6 +123,7 @@ export default function AddPlayerModal({
                 setBowlingStyle(initialData.bowlingStyle || 'Right-arm Fast');
                 setBasePrice(String(initialData.basePrice ?? defaultBase));
                 setAge(initialData.age ? String(initialData.age) : '');
+                setCity(initialData.city || initialData.stats?.city || '');
                 setCricHeroesUrl(initialData.cricHeroesProfileUrl || '');
                 setImage(initialData.image || '');
                 setMatches(String(initialData.stats?.matches ?? 0));
@@ -137,6 +139,7 @@ export default function AddPlayerModal({
                 setBowlingStyle('Right-arm Fast');
                 setBasePrice(defaultBase);
                 setAge('');
+                setCity('');
                 setCricHeroesUrl('');
                 setImage('');
                 setMatches('0');
@@ -191,12 +194,14 @@ export default function AddPlayerModal({
                 bowlingStyle: bowlingStyle.trim(),
                 basePrice: Number(basePrice) || 0,
                 age: age ? Number(age) : undefined,
+                city: city.trim(),
                 cricHeroesProfileUrl: cricHeroesUrl.trim(),
                 stats: {
                     matches: Number(matches) || 0,
                     runs: Number(runs) || 0,
                     wickets: Number(wickets) || 0,
-                    economy: economy.trim()
+                    economy: economy.trim(),
+                    city: city.trim()
                 },
                 image: image ?? '',
                 tournamentId
@@ -338,6 +343,7 @@ export default function AddPlayerModal({
                 basePrice: headerRow.findIndex(h => h.includes('base') || h.includes('price')),
                 mobile: headerRow.findIndex(h => h.includes('mobile') || h.includes('phone')),
                 age: headerRow.findIndex(h => h.includes('age')),
+                city: headerRow.findIndex(h => h.includes('city') || h.includes('town') || h.includes('village')),
                 cricHeroesURL: headerRow.findIndex(h => h.includes('crich') || h.includes('url')),
                 matches: headerRow.findIndex(h => h.includes('match')),
                 runs: headerRow.findIndex(h => h.includes('run')),
@@ -353,8 +359,8 @@ export default function AddPlayerModal({
                 if (!pName) continue;
 
                 const rawPrice = colIndex.basePrice !== -1 ? cols[colIndex.basePrice] : cols[2];
-                const parsedBase = Number(String(rawPrice ?? '').replace(/[^0-9.]/g, ''));
-                const basePriceVal = (rawPrice !== '' && rawPrice !== undefined && Number.isFinite(parsedBase) && parsedBase >= 0) ? parsedBase : 0;
+                const smartPrice = parseSmartBasePrice(rawPrice, tournament?.budgetScale || 'L_TO_CR');
+                const basePriceVal = smartPrice !== null ? smartPrice : 0;
 
                 newPlayers.push({
                     name: pName,
@@ -364,12 +370,14 @@ export default function AddPlayerModal({
                     bowlingStyle: (colIndex.bowlingStyle !== -1 ? cols[colIndex.bowlingStyle] : '') || 'Right-arm Fast',
                     mobile: colIndex.mobile !== -1 ? (cols[colIndex.mobile] || '') : '',
                     age: colIndex.age !== -1 && cols[colIndex.age] ? Number(cols[colIndex.age]) : undefined,
+                    city: colIndex.city !== -1 ? (cols[colIndex.city] || '').trim() : '',
                     cricHeroesProfileUrl: colIndex.cricHeroesURL !== -1 ? (cols[colIndex.cricHeroesURL] || '') : '',
                     stats: {
                         matches: colIndex.matches !== -1 && cols[colIndex.matches] ? Number(cols[colIndex.matches]) || 0 : 0,
                         runs: colIndex.runs !== -1 && cols[colIndex.runs] ? Number(cols[colIndex.runs]) || 0 : 0,
                         wickets: colIndex.wickets !== -1 && cols[colIndex.wickets] ? Number(cols[colIndex.wickets]) || 0 : 0,
-                        economy: colIndex.economy !== -1 ? (cols[colIndex.economy] || '') : ''
+                        economy: colIndex.economy !== -1 ? (cols[colIndex.economy] || '') : '',
+                        city: colIndex.city !== -1 ? (cols[colIndex.city] || '').trim() : ''
                     },
                     tournamentId
                 });
@@ -581,6 +589,15 @@ export default function AddPlayerModal({
                                                 />
                                             </View>
                                         </View>
+
+                                        <Text style={styles.label}>CITY / TOWN</Text>
+                                        <TextInput
+                                            style={[styles.input, { backgroundColor: '#ffffff' }]}
+                                            placeholder="e.g. Mumbai / Ahmedabad"
+                                            placeholderTextColor="#94a3b8"
+                                            value={city}
+                                            onChangeText={setCity}
+                                        />
 
                                         <Text style={styles.label}>CRICHEROES PROFILE URL</Text>
                                         <TextInput

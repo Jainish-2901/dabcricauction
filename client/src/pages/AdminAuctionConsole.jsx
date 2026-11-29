@@ -3,13 +3,14 @@ import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { 
     Gavel, ArrowRight, User, Users, CheckCircle2, AlertCircle, 
-    Pause, Play, RotateCcw, Shuffle, Undo2, ArrowLeft, Timer, Coffee, Sparkles, TrendingUp, Layers, X, Flag, Trophy, Crown, FileText, Search
+    Pause, Play, RotateCcw, Shuffle, Undo2, ArrowLeft, Timer, Coffee, Sparkles, TrendingUp, Layers, X, Flag, Trophy, Crown, FileText, Search, Download
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import socket from '../socket';
 import { getBudgetUnits, getBidIncrement } from '../utils/currency';
 import SafeImage from '../components/SafeImage';
 import { exportTournamentSummaryCSVClient, exportTournamentPlayersCSVClient } from '../utils/csvExport';
+import { exportTournamentSummaryExcel, exportTournamentSummaryPDF } from '../utils/reportExporter';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from '../components/voice/VoiceChatPanel';
 
@@ -1035,12 +1036,24 @@ const AdminAuctionConsole = () => {
                             All auction bidding rounds have concluded. You can review squads, download the complete summary CSV, or reopen if additional bidding is required.
                         </p>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        <button
+                            onClick={() => exportTournamentSummaryExcel({ tournament, teams, players })}
+                            className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                            <Download className="w-4 h-4" /> Summary Excel
+                        </button>
+                        <button
+                            onClick={() => exportTournamentSummaryPDF({ tournament, teams, players })}
+                            className="px-3.5 py-2.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-black rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                            <FileText className="w-4 h-4" /> Summary PDF
+                        </button>
                         <button
                             onClick={() => exportTournamentSummaryCSVClient(tournamentId, { tournament, teams, players })}
-                            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                            className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs font-black rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer border border-white/20"
                         >
-                            <FileText className="w-4 h-4" /> Download Summary CSV
+                            <FileText className="w-4 h-4" /> Summary CSV
                         </button>
                         <button
                             onClick={handleReopenAuction}
@@ -1230,6 +1243,11 @@ const AdminAuctionConsole = () => {
                                     <span className="px-3 py-1 bg-slate-50 rounded-xl text-xs font-semibold text-slate-600 border border-slate-200">
                                         ⚾ {currentPlayer.bowlingStyle || 'Right-Arm'}
                                     </span>
+                                    {(currentPlayer.city || currentPlayer.stats?.city) && (
+                                        <span className="px-3 py-1 bg-indigo-50 rounded-xl text-xs font-bold text-indigo-700 border border-indigo-200">
+                                            📍 {currentPlayer.city || currentPlayer.stats?.city}
+                                        </span>
+                                    )}
                                 </div>
 
                                 {/* Cricket Career Stats Bar */}

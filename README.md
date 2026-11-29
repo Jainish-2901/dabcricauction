@@ -31,7 +31,13 @@
 - **Dynamic Bid Increment Slabs**: Per-slab `from`, `to`, `increment`, and independent unit selection pills (`K`, `L`, `Cr`). Supports adding, removing, and reordering slabs with seamless parity between Web and Mobile.
 - **Tournament Logo Full CRUD & Lightbox**: Upload, 1:1 square crop, view, change, and remove tournament logos at creation and edit time. Click-to-open high-resolution lightbox modal preview across tournament cards, modals, and hub.
 - **Interactive Date & Time Pickers**: Native-feeling date pickers and time pickers on both Web (`WebDatePickerModal`, `WebTimePickerModal`) and Mobile (`DatePickerModal`, `TimePickerModal`) for tournament scheduling.
-- **Bulk CSV Player Import**: Intelligent CSV ingestion with auto-mapped columns, category normalization, and configurable base prices (defaulting cleanly to `0` when empty).
+- **Bulk CSV & Smart Excel Slot Sync (`VLOOKUP` Dropdowns + City + Economy)**:
+  - **Players & Captains City Field**: Full `City / Town` tracking across self-registration, player/owner modals, live auction consoles, public spectator portal, and CSV/Excel/PDF exports.
+  - **Career Stats with Economy**: Clean `Matches`, `Runs`, `Wickets`, and `Economy` (supporting decimal values like `0.001`) across all forms, cards, and exports.
+  - **Decimal Bid Increments**: Supports float/decimal bid increments (e.g. `7.5 K`) alongside `K`, `L`, and `Cr` unit slabs.
+  - **2-in-1 Slot Excel & CSV Manager**: Download a `.xlsx` Slot Assignment template with live Excel dropdowns (`SlotName` with manual creation + `PlayerName` with `VLOOKUP` auto-fetch for City, Role & Stats), enter unit-aware BasePrice (`5 L`, `20 K`, `1.5 Cr`), and re-import to move existing players, create new slots, and sync player edits in one shot.
+- **Interactive Export Center (Multi-Tab Excel `.xlsx`, Formatted PDF `.pdf` & CSV)**:
+  - **Tournament Summary, Teams, Players & Slots Reports**: Styled multi-tab `.xlsx` workbooks (separate sheet per team with Base Price, Sold Price, Squad Total, Main Purse deduction, Remaining Balance, plus Unsold & Pending pools) and matching print-ready `.pdf` reports across both Web and Mobile.
 
 ### ⚡ Live Auction Engine & Gavel Controls
 - **Real-Time Live Bidding Engine**: Sub-100ms WebSocket auctions with instant leader updates, timer sync, and dynamic bid increments.

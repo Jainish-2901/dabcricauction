@@ -1598,6 +1598,11 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                 <View style={styles.baseBadge}>
                                     <Text style={styles.baseText}>Base: {formatPrice(currentPlayer.basePrice)}</Text>
                                 </View>
+                                {(currentPlayer.city || currentPlayer.stats?.city) ? (
+                                    <View style={styles.baseBadge}>
+                                        <Text style={styles.baseText}>📍 {currentPlayer.city || currentPlayer.stats?.city}</Text>
+                                    </View>
+                                ) : null}
                             </View>
 
                             {/* Career Stats Grid */}

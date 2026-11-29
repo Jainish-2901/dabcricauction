@@ -61,6 +61,7 @@ const PlayerRegistrationPage = () => {
         bowlingStyle: 'Right-Arm Medium',
         basePrice: 20,
         age: '',
+        city: '',
         cricHeroesProfileUrl: '',
         image: '',
         matches: '',
@@ -177,13 +178,15 @@ const PlayerRegistrationPage = () => {
             battingStyle: formData.battingStyle,
             bowlingStyle: formData.bowlingStyle,
             age: Number(formData.age) || null,
+            city: formData.city?.trim() || '',
             cricHeroesProfileUrl: formData.cricHeroesProfileUrl.trim(),
             image: formData.image,
             stats: {
                 matches: Number(formData.matches) || 0,
                 runs: Number(formData.runs) || 0,
                 wickets: Number(formData.wickets) || 0,
-                economy: String(formData.economy ?? '').trim()
+                economy: String(formData.economy ?? '').trim(),
+                city: formData.city?.trim() || ''
             }
         };
 
@@ -337,6 +340,7 @@ const PlayerRegistrationPage = () => {
                                     bowlingStyle: 'Right-Arm Medium',
                                     basePrice: 20,
                                     age: '',
+                                    city: '',
                                     cricHeroesProfileUrl: '',
                                     image: '',
                                     matches: '',
@@ -509,8 +513,8 @@ const PlayerRegistrationPage = () => {
                             </div>
                         </div>
 
-                        {/* Full Name & Age */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                        {/* Full Name, Age & City */}
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
                             <div className="sm:col-span-2">
                                 <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">
                                     Full Name <span className="text-rose-500">*</span>
@@ -540,6 +544,19 @@ const PlayerRegistrationPage = () => {
                                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-sm font-semibold focus:border-blue-600 focus:bg-white focus:outline-none transition-all placeholder:text-slate-400"
                                     value={formData.age}
                                     onChange={e => setFormData({ ...formData, age: e.target.value })}
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">
+                                    City / Town
+                                </label>
+                                <input
+                                    type="text"
+                                    placeholder="e.g. Ahmedabad"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-sm font-semibold focus:border-blue-600 focus:bg-white focus:outline-none transition-all placeholder:text-slate-400"
+                                    value={formData.city}
+                                    onChange={e => setFormData({ ...formData, city: e.target.value })}
                                 />
                             </div>
                         </div>

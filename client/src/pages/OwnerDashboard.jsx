@@ -700,6 +700,11 @@ const OwnerDashboard = () => {
                                             ⚾ {currentPlayer.bowlingStyle}
                                         </span>
                                     )}
+                                    {(currentPlayer.city || currentPlayer.stats?.city) && (
+                                        <span className="px-3 py-1 bg-indigo-50 rounded-lg text-xs font-bold border border-indigo-200 text-indigo-700">
+                                            📍 {currentPlayer.city || currentPlayer.stats?.city}
+                                        </span>
+                                    )}
                                 </div>
 
                                 {/* Cricket Career Stats Bar */}

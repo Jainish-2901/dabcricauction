@@ -4,7 +4,7 @@ import { X, Upload, FileText, Download, ChevronDown, ChevronUp, User, Trash2, Ca
 import ImageCropModal from './ImageCropModal';
 import toast from '../lib/toast';
 import SafeImage from './SafeImage';
-import { getBudgetUnits } from '../utils/currency';
+import { getBudgetUnits, parseSmartBasePrice } from '../utils/currency';
 
 const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, initialData = null, isEdit = false }) => {
     const { smallUnit, smallName, isKtoL } = getBudgetUnits(tournament);
@@ -19,6 +19,7 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
         basePrice: defaultBase,
         mobile: '',
         age: '',
+        city: '',
         cricHeroesProfileUrl: '',
         image: '',
         matches: 0,
@@ -42,6 +43,7 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
                     bowlingStyle: initialData.bowlingStyle || 'Right-arm Fast',
                     basePrice: initialData.basePrice ?? defaultBase,
                     age: initialData.age || '',
+                    city: initialData.city || initialData.stats?.city || '',
                     cricHeroesProfileUrl: initialData.cricHeroesProfileUrl || '',
                     image: initialData.image || '',
                     matches: initialData.stats?.matches || 0,
@@ -60,6 +62,7 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
                     basePrice: defaultBase,
                     mobile: '',
                     age: '',
+                    city: '',
                     cricHeroesProfileUrl: '',
                     image: '',
                     matches: 0,
@@ -114,12 +117,14 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
                 bowlingStyle: formData.bowlingStyle,
                 basePrice: Number(formData.basePrice) || 0,
                 age: Number(formData.age) || undefined,
+                city: formData.city?.trim() || '',
                 cricHeroesProfileUrl: formData.cricHeroesProfileUrl,
                 stats: {
                     matches: Number(formData.matches) || 0,
                     runs: Number(formData.runs) || 0,
                     wickets: Number(formData.wickets) || 0,
-                    economy: String(formData.economy ?? '').trim()
+                    economy: String(formData.economy ?? '').trim(),
+                    city: formData.city?.trim() || ''
                 },
                 image: formData.image ?? '',
                 tournamentId
@@ -214,6 +219,7 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
                 basePrice: headerRow.findIndex(h => h.includes('base') || h.includes('price')),
                 mobile: headerRow.findIndex(h => h.includes('mobile') || h.includes('phone')),
                 age: headerRow.findIndex(h => h.includes('age')),
+                city: headerRow.findIndex(h => h.includes('city') || h.includes('town') || h.includes('village')),
                 cricHeroesURL: headerRow.findIndex(h => h.includes('crich') || h.includes('url')),
                 matches: headerRow.findIndex(h => h.includes('match')),
                 runs: headerRow.findIndex(h => h.includes('run')),
@@ -229,8 +235,8 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
                 const rawCat = (colIndex.category !== -1 ? cols[colIndex.category] : cols[1]) || '';
                 const category = normalizeCategory(rawCat);
                 const rawPrice = colIndex.basePrice !== -1 ? cols[colIndex.basePrice] : cols[2];
-                const parsedBase = Number(String(rawPrice ?? '').replace(/[^0-9.]/g, ''));
-                const basePrice = (rawPrice !== '' && rawPrice !== undefined && Number.isFinite(parsedBase) && parsedBase >= 0) ? parsedBase : 0;
+                const smartPrice = parseSmartBasePrice(rawPrice, tournament?.budgetScale || 'L_TO_CR');
+                const basePrice = smartPrice !== null ? smartPrice : 0;
 
                 if (!name) continue;
 
@@ -242,12 +248,14 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
                     bowlingStyle: (colIndex.bowlingStyle !== -1 ? cols[colIndex.bowlingStyle] : '') || 'Right-arm Fast',
                     mobile: colIndex.mobile !== -1 ? (cols[colIndex.mobile] || '') : '',
                     age: colIndex.age !== -1 && cols[colIndex.age] ? Number(cols[colIndex.age]) : undefined,
+                    city: colIndex.city !== -1 ? (cols[colIndex.city] || '').trim() : '',
                     cricHeroesProfileUrl: colIndex.cricHeroesURL !== -1 ? (cols[colIndex.cricHeroesURL] || '') : '',
                     stats: {
                         matches: colIndex.matches !== -1 && cols[colIndex.matches] ? Number(cols[colIndex.matches]) || 0 : 0,
                         runs: colIndex.runs !== -1 && cols[colIndex.runs] ? Number(cols[colIndex.runs]) || 0 : 0,
                         wickets: colIndex.wickets !== -1 && cols[colIndex.wickets] ? Number(cols[colIndex.wickets]) || 0 : 0,
-                        economy: colIndex.economy !== -1 ? (cols[colIndex.economy] || '') : ''
+                        economy: colIndex.economy !== -1 ? (cols[colIndex.economy] || '') : '',
+                        city: colIndex.city !== -1 ? (cols[colIndex.city] || '').trim() : ''
                     },
                     tournamentId
                 };
@@ -285,10 +293,10 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
     };
 
     const downloadTemplate = () => {
-        const headers = 'Name,Category,BattingStyle,BowlingStyle,BasePrice,Age,CricHeroesURL,Matches,Runs,Wickets,Economy\n';
-        const sample = 'Virat Kohli,Batsman,Right Handed,Right-arm Medium,200,35,https://cricheroes.in/player/1,250,8500,4,6.20\n' +
-            'Jasprit Bumrah,Bowler,Right Handed,Right-arm Fast,200,30,https://cricheroes.in/player/2,120,250,165,0.001\n' +
-            'Hardik Pandya,All-Rounder,Right Handed,Right-arm Fast Medium,150,30,https://cricheroes.in/player/3,140,2400,65,7.45';
+        const headers = 'Name,Category,BattingStyle,BowlingStyle,BasePrice,Age,City,CricHeroesURL,Matches,Runs,Wickets,Economy\n';
+        const sample = 'Virat Kohli,Batsman,Right Handed,Right-arm Medium,200,35,Delhi,https://cricheroes.in/player/1,250,8500,4,6.20\n' +
+            'Jasprit Bumrah,Bowler,Right Handed,Right-arm Fast,200,30,Ahmedabad,https://cricheroes.in/player/2,120,250,165,0.001\n' +
+            'Hardik Pandya,All-Rounder,Right Handed,Right-arm Fast Medium,150,30,Vadodara,https://cricheroes.in/player/3,140,2400,65,7.45';
         const csvContent = "data:text/csv;charset=utf-8," + encodeURIComponent(headers + sample);
         const link = document.createElement("a");
         link.setAttribute("href", csvContent);
@@ -454,15 +462,27 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
                                         </div>
                                     </div>
 
-                                    <div>
-                                        <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Age</label>
-                                        <input
-                                            type="number"
-                                            placeholder="e.g. 24"
-                                            className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 text-xs"
-                                            value={formData.age}
-                                            onChange={e => setFormData({ ...formData, age: e.target.value })}
-                                        />
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Age</label>
+                                            <input
+                                                type="number"
+                                                placeholder="e.g. 24"
+                                                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 text-xs"
+                                                value={formData.age}
+                                                onChange={e => setFormData({ ...formData, age: e.target.value })}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">City</label>
+                                            <input
+                                                type="text"
+                                                placeholder="e.g. Ahmedabad"
+                                                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 text-xs"
+                                                value={formData.city}
+                                                onChange={e => setFormData({ ...formData, city: e.target.value })}
+                                            />
+                                        </div>
                                     </div>
 
                                     <div>

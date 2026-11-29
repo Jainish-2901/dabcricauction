@@ -167,9 +167,9 @@ export default function AboutPage() {
                                 <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center mb-3">
                                     <Layers className="w-4 h-4" />
                                 </div>
-                                <h3 className="text-sm font-black text-slate-900 mb-1">Smart CSV Bulk Ingestion</h3>
+                                <h3 className="text-sm font-black text-slate-900 mb-1">Smart Excel/CSV Sync & Multi-Tab Reports</h3>
                                 <p className="text-xs text-slate-800 leading-relaxed font-medium">
-                                    Rapid player pool import from Excel/CSV files with auto-detected columns, role normalization, and configurable base pricing defaulting cleanly to ₹0.
+                                    Excel dropdown slot assignment with VLOOKUP auto-fetch, unit-aware BasePrice (`5 L`, `20 K`, `1.5 Cr`), City & Economy tracking, plus 1-click Multi-Tab Excel (`.xlsx`), Formatted PDF, and CSV exports.
                                 </p>
                             </div>
                         </div>

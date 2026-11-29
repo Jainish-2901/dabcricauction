@@ -60,21 +60,24 @@ import {
     ArrowLeftRight,
     Calendar,
     Clock,
-    Gavel
+    Gavel,
+    Download
 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as ExpoClipboard from 'expo-clipboard';
 import TournamentHubModal from './TournamentHubModal';
 import ManageCredentialsModal from './ManageCredentialsModal';
 import AddTeamModal from './AddTeamModal';
 import AddPlayerModal from './AddPlayerModal';
 import ReplaceInjuredModal from './ReplaceInjuredModal';
 import TradePlayersModal from './TradePlayersModal';
+import ExportReportModal, { ExportModuleType } from './ExportReportModal';
 import { DatePickerModal, TimePickerModal } from './DateTimePickerModal';
 import { apiFetch, getApiUrl } from '../lib/api';
-import { getBudgetUnits } from '../lib/currency';
+import { getBudgetUnits, parseSmartBasePrice } from '../lib/currency';
 import { checkForAppUpdates } from '../lib/updateManager';
 import { toast, ToastOverlay } from '../lib/toast';
-import { handleExportCSVAction } from '../lib/csvExport';
+import { handleExportCSVAction, SLOTS_TEMPLATE_CSV, buildSlotsAssignmentTemplateCSV, parseSlotImportCSV } from '../lib/csvExport';
 
 const DEFAULT_SLABS_L_CR = [
     { from: 0, fromUnit: 'L', upTo: 1, toUnit: 'Cr', increment: 10, incrementUnit: 'L', label: 'Up to ₹1 Cr (100 L)' },
@@ -169,6 +172,10 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     const [replaceTeam, setReplaceTeam] = useState<any>(null);
     const [replacePlayer, setReplacePlayer] = useState<any>(null);
     const [tradeModalVisible, setTradeModalVisible] = useState(false);
+    const [exportModalState, setExportModalState] = useState<{ visible: boolean; type: ExportModuleType }>({
+        visible: false,
+        type: 'summary'
+    });
     const [directSellModalVisible, setDirectSellModalVisible] = useState(false);
     const [directSellPlayer, setDirectSellPlayer] = useState<any>(null);
     const [directSellTeamId, setDirectSellTeamId] = useState<string>('');
@@ -226,6 +233,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     const [editPlayerBowlingStyle, setEditPlayerBowlingStyle] = useState('Right-Arm Medium');
     const [editPlayerBasePrice, setEditPlayerBasePrice] = useState('20');
     const [editPlayerAge, setEditPlayerAge] = useState('');
+    const [editPlayerCity, setEditPlayerCity] = useState('');
     const [editPlayerCricHeroes, setEditPlayerCricHeroes] = useState('');
     const [editPlayerImage, setEditPlayerImage] = useState('');
     const [editPlayerMatches, setEditPlayerMatches] = useState('0');
@@ -968,6 +976,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
         setEditPlayerBowlingStyle(p.bowlingStyle || 'Right-Arm Medium');
         setEditPlayerBasePrice(String(p.basePrice ?? 20));
         setEditPlayerAge(p.age ? String(p.age) : '');
+        setEditPlayerCity(p.city || p.stats?.city || '');
         setEditPlayerCricHeroes(p.cricHeroesProfileUrl || '');
         setEditPlayerImage(p.image || '');
         setEditPlayerMatches(String(p.stats?.matches ?? 0));
@@ -992,13 +1001,15 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                 bowlingStyle: editPlayerBowlingStyle,
                 basePrice: Number(editPlayerBasePrice) || 0,
                 age: editPlayerAge ? Number(editPlayerAge) : undefined,
+                city: editPlayerCity.trim(),
                 cricHeroesProfileUrl: editPlayerCricHeroes.trim(),
                 image: editPlayerImage.trim(),
                 stats: {
                     matches: Number(editPlayerMatches) || 0,
                     runs: Number(editPlayerRuns) || 0,
                     wickets: Number(editPlayerWickets) || 0,
-                    economy: editPlayerEconomy.trim()
+                    economy: editPlayerEconomy.trim(),
+                    city: editPlayerCity.trim()
                 }
             };
 
@@ -1057,11 +1068,14 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
 
         setSavingSlot(true);
         try {
+            const parsedBasePrice = parseSmartBasePrice(newSlotBasePrice, selectedTournament?.budgetScale || 'L_TO_CR');
+            const finalSlotBase = parsedBasePrice !== null ? parsedBasePrice : (isKtoL ? 20 : 100);
+
             if (editingSlot) {
                 const payload = {
                     name: newSlotName.trim(),
                     role: newSlotRole,
-                    basePrice: Number(newSlotBasePrice) || (isKtoL ? 20 : 100)
+                    basePrice: finalSlotBase
                 };
 
                 const res = await apiFetch(`/api/tournaments/${selectedTournament._id}/slots/${editingSlot._id}`, {
@@ -1089,7 +1103,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                 const payload = {
                     name: newSlotName.trim(),
                     role: newSlotRole,
-                    basePrice: Number(newSlotBasePrice) || (isKtoL ? 20 : 100),
+                    basePrice: finalSlotBase,
                     order: slots.length + 1
                 };
 
@@ -1189,12 +1203,12 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
             const res = await apiFetch(`/api/players/${player._id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ slotId: null })
+                body: JSON.stringify({ slotId: null, basePrice: 0, currentBid: 0 })
             });
 
             if (res.ok) {
-                setPlayers(prev => prev.map(p => p._id === player._id ? { ...p, slotId: null } : p));
-                toast.info('Unslotted', `Removed "${player.name}" from slot.`);
+                setPlayers(prev => prev.map(p => p._id === player._id ? { ...p, slotId: null, basePrice: 0, currentBid: 0 } : p));
+                toast.info('Unslotted', `Removed "${player.name}" from slot (Base Price reset to 0).`);
             } else {
                 toast.error('Error', 'Failed to unslot player');
             }
@@ -1805,16 +1819,11 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                     <Text style={styles.listHint}>Tap any team card to inspect Squad</Text>
                                 </View>
                                 <TouchableOpacity
-                                    style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#059669', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 }}
-                                    onPress={() => handleExportCSVAction({
-                                        type: 'summary',
-                                        tournament: selectedTournament,
-                                        teams,
-                                        players: allDisplayPlayers
-                                    })}
+                                    style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#0f172a', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 10 }}
+                                    onPress={() => setExportModalState({ visible: true, type: 'summary' })}
                                 >
-                                    <FileText size={13} color="#ffffff" />
-                                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#ffffff' }}>Summary CSV</Text>
+                                    <Download size={13} color="#fbbf24" />
+                                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#ffffff' }}>Export</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                     style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#4f46e5', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 }}
@@ -2184,16 +2193,11 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 6, flexWrap: 'wrap' }}>
                                 <Text style={[styles.listTitle, { marginBottom: 0, flex: 1 }]}>Auction Players ({filteredPlayers.length})</Text>
                                 <TouchableOpacity
-                                    onPress={() => handleExportCSVAction({
-                                        type: 'players',
-                                        tournament: selectedTournament,
-                                        teams,
-                                        players: allDisplayPlayers
-                                    })}
-                                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#f1f5f9', borderWidth: 1, borderColor: '#cbd5e1', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8 }}
+                                    onPress={() => setExportModalState({ visible: true, type: 'players' })}
+                                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#0f172a', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
                                 >
-                                    <FileText size={12} color="#475569" />
-                                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>CSV</Text>
+                                    <Download size={12} color="#fbbf24" />
+                                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#ffffff' }}>Export</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity
                                     onPress={() => onOpenPlayerRegistration(selectedTournament?._id)}
@@ -2243,7 +2247,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                         )}
                                                     </View>
                                                     <Text style={styles.cardSub}>
-                                                        Role: {p.category} • {isCap ? `Fee: ${formatPrice(p.soldPrice || p.sold_price || p.basePrice)}` : p.status === 'sold' ? `Sold: ${formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice)} (Base: ${formatPrice(p.basePrice)})` : `Base: ${formatPrice(p.basePrice)}`}
+                                                        Role: {p.category}{(p.city || p.stats?.city) ? ` • 📍 ${p.city || p.stats?.city}` : ''} • {isCap ? `Fee: ${formatPrice(p.soldPrice || p.sold_price || p.basePrice)}` : p.status === 'sold' ? `Sold: ${formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice)} (Base: ${formatPrice(p.basePrice)})` : `Base: ${formatPrice(p.basePrice)}`}
                                                     </Text>
                                                     {p.stats && (
                                                         <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2, fontWeight: '500' }}>
@@ -2377,12 +2381,12 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                         </TouchableOpacity>
                                     ))}
                                 </View>
-                                <Text style={styles.inputLabel}>SLOT BASE PRICE (₹ {smallName.toUpperCase()} / {smallUnit})</Text>
+                                <Text style={styles.inputLabel}>SLOT BASE PRICE (E.G. 5 L, 20 K, 1.5 CR)</Text>
                                 <TextInput
                                     style={styles.input}
-                                    placeholder={`Base Price in ${smallUnit} (e.g. ${isKtoL ? '20' : '100'})`}
+                                    placeholder={isKtoL ? 'e.g. 20 K or 5 L' : 'e.g. 100 L or 2 Cr'}
                                     placeholderTextColor="#94a3b8"
-                                    keyboardType="numeric"
+                                    keyboardType="default"
                                     value={newSlotBasePrice}
                                     onChangeText={setNewSlotBasePrice}
                                 />
@@ -2401,6 +2405,180 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                             </Text>
                                         </>
                                     )}
+                                </TouchableOpacity>
+                            </View>
+
+                            {/* Slots CSV Import / Demo / Export Bar */}
+                            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                                <TouchableOpacity
+                                    style={{ flex: 1, minWidth: 95, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: '#f5f3ff', borderWidth: 1, borderColor: '#ddd6fe', paddingVertical: 9, paddingHorizontal: 10, borderRadius: 10 }}
+                                    onPress={async () => {
+                                        if (!selectedTournament?._id) return;
+                                        try {
+                                            const DocumentPicker = require('expo-document-picker');
+                                            let csvContent = '';
+                                            if (DocumentPicker?.getDocumentAsync) {
+                                                const res = await DocumentPicker.getDocumentAsync({
+                                                    type: ['text/csv', 'text/comma-separated-values', 'application/csv', 'text/plain', '*/*'],
+                                                    copyToCacheDirectory: true
+                                                });
+                                                if (!res.canceled && res.assets?.length) {
+                                                    const asset = res.assets[0];
+                                                    try {
+                                                        const FSLegacy = require('expo-file-system/legacy');
+                                                        if (FSLegacy?.readAsStringAsync) csvContent = await FSLegacy.readAsStringAsync(asset.uri);
+                                                    } catch {}
+                                                    if (!csvContent && asset.uri) {
+                                                        const resp = await fetch(asset.uri);
+                                                        csvContent = await resp.text();
+                                                    }
+                                                }
+                                            }
+                                            if (!csvContent) {
+                                                csvContent = await ExpoClipboard.getStringAsync();
+                                            }
+                                            const parsed = parseSlotImportCSV(csvContent, selectedTournament?.budgetScale || 'L_TO_CR');
+                                            if (parsed.mode === 'empty') {
+                                                toast.warning('No Rows Found', 'Select a .csv file or copy Demo CSV rows to clipboard first.');
+                                                return;
+                                            }
+                                            if (parsed.mode === 'slots') {
+                                                for (const s of parsed.slots) {
+                                                    await apiFetch(`/api/tournaments/${selectedTournament._id}/slots`, {
+                                                        method: 'POST',
+                                                        headers: { 'Content-Type': 'application/json' },
+                                                        body: JSON.stringify(s)
+                                                    });
+                                                }
+                                                toast.success('Slots Imported', `Imported ${parsed.slots.length} slots successfully!`);
+                                            } else {
+                                                const slotMap = new Map<string, any>(
+                                                    slots.map(s => [String(s.name || '').trim().toLowerCase(), s])
+                                                );
+                                                const playerMap = new Map<string, any>(
+                                                    players.map(p => [String(p.name || '').trim().toLowerCase(), p])
+                                                );
+                                                let createdSlotsCount = 0;
+                                                let movedPlayersCount = 0;
+                                                let createdPlayersCount = 0;
+                                                const fallbackSlot = selectedSlot && !selectedSlot.isDefaultUnsold && selectedSlot.slotType !== 'unsold'
+                                                    ? selectedSlot
+                                                    : null;
+
+                                                for (const row of parsed.players) {
+                                                    let targetSlot = fallbackSlot;
+                                                    if (row.slotName) {
+                                                        const key = row.slotName.toLowerCase();
+                                                        targetSlot = slotMap.get(key) || null;
+                                                        if (!targetSlot) {
+                                                            const sRes = await apiFetch(`/api/tournaments/${selectedTournament._id}/slots`, {
+                                                                method: 'POST',
+                                                                headers: { 'Content-Type': 'application/json' },
+                                                                body: JSON.stringify({
+                                                                    name: row.slotName,
+                                                                    role: row.category || 'All-Rounder',
+                                                                    basePrice: row.basePrice ?? 20,
+                                                                    order: slots.length + createdSlotsCount + 1
+                                                                })
+                                                            });
+                                                            if (sRes.ok) {
+                                                                targetSlot = await sRes.json();
+                                                                if (targetSlot) {
+                                                                    slotMap.set(key, targetSlot);
+                                                                    createdSlotsCount++;
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+
+                                                    if (!targetSlot) continue;
+
+                                                    const existingPlayer = playerMap.get(String(row.name || '').trim().toLowerCase());
+                                                    const finalBasePrice = row.basePrice !== null
+                                                        ? row.basePrice
+                                                        : Number(existingPlayer?.basePrice ?? targetSlot?.basePrice ?? (isKtoL ? 20 : 100));
+
+                                                    if (existingPlayer) {
+                                                        const existingStats = existingPlayer.stats || {};
+                                                        const nextCity = row.city || existingPlayer.city || existingStats.city || '';
+                                                        await apiFetch(`/api/players/${existingPlayer._id}`, {
+                                                            method: 'PUT',
+                                                            headers: { 'Content-Type': 'application/json' },
+                                                            body: JSON.stringify({
+                                                                slotId: targetSlot._id,
+                                                                basePrice: finalBasePrice,
+                                                                ...(row.category ? { category: row.category } : {}),
+                                                                ...(row.age ? { age: row.age } : {}),
+                                                                ...(row.battingStyle ? { battingStyle: row.battingStyle } : {}),
+                                                                ...(row.bowlingStyle ? { bowlingStyle: row.bowlingStyle } : {}),
+                                                                ...(row.mobile ? { mobile: row.mobile } : {}),
+                                                                ...(row.cricHeroesProfileUrl ? { cricHeroesProfileUrl: row.cricHeroesProfileUrl } : {}),
+                                                                ...(nextCity ? { city: nextCity } : {}),
+                                                                stats: {
+                                                                    matches: row.stats?.matches !== undefined ? row.stats.matches : (existingStats.matches || 0),
+                                                                    runs: row.stats?.runs !== undefined ? row.stats.runs : (existingStats.runs || 0),
+                                                                    wickets: row.stats?.wickets !== undefined ? row.stats.wickets : (existingStats.wickets || 0),
+                                                                    economy: row.stats?.economy !== undefined ? row.stats.economy : (existingStats.economy || ''),
+                                                                    city: nextCity
+                                                                }
+                                                            })
+                                                        });
+                                                        movedPlayersCount++;
+                                                    } else {
+                                                        await apiFetch('/api/players', {
+                                                            method: 'POST',
+                                                            headers: { 'Content-Type': 'application/json' },
+                                                            body: JSON.stringify({
+                                                                name: row.name,
+                                                                category: row.category,
+                                                                battingStyle: row.battingStyle,
+                                                                bowlingStyle: row.bowlingStyle,
+                                                                basePrice: finalBasePrice,
+                                                                age: row.age,
+                                                                city: row.city,
+                                                                mobile: row.mobile,
+                                                                cricHeroesProfileUrl: row.cricHeroesProfileUrl,
+                                                                stats: row.stats,
+                                                                slotId: targetSlot._id,
+                                                                tournamentId: selectedTournament._id
+                                                            })
+                                                        });
+                                                        createdPlayersCount++;
+                                                    }
+                                                }
+                                                toast.success(
+                                                    'Slot Import Complete',
+                                                    `Moved ${movedPlayersCount}, added ${createdPlayersCount} player(s)!`
+                                                );
+                                            }
+                                            fetchTournamentDetails(selectedTournament._id);
+                                        } catch (err: any) {
+                                            toast.error('Import Failed', err?.message || 'Could not import slots CSV.');
+                                        }
+                                    }}
+                                >
+                                    <Upload size={13} color="#6d28d9" />
+                                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#6d28d9' }}>Import CSV</Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', paddingVertical: 9, paddingHorizontal: 10, borderRadius: 10 }}
+                                    onPress={async () => {
+                                        const csv = buildSlotsAssignmentTemplateCSV(slots, allDisplayPlayers);
+                                        await ExpoClipboard.setStringAsync(csv);
+                                        toast.success('Demo CSV Copied', 'Tournament players & slot template copied to clipboard!');
+                                    }}
+                                >
+                                    <FileText size={13} color="#475569" />
+                                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>Demo CSV</Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: '#0f172a', paddingVertical: 9, paddingHorizontal: 12, borderRadius: 10 }}
+                                    onPress={() => setExportModalState({ visible: true, type: 'slots' })}
+                                >
+                                    <Download size={13} color="#fbbf24" />
+                                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#ffffff' }}>Export</Text>
                                 </TouchableOpacity>
                             </View>
 
@@ -2428,7 +2606,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                 <View style={styles.slotMetaRow}>
                                                     <View style={[styles.slotPriceBadge, (slot.isDefaultUnsold || slot.slotType === 'unsold' || slot.basePrice == null) && { backgroundColor: '#fef3c7' }]}>
                                                         <Text style={[styles.slotPriceText, (slot.isDefaultUnsold || slot.slotType === 'unsold' || slot.basePrice == null) && { color: '#b45309' }]}>
-                                                            {(slot.isDefaultUnsold || slot.slotType === 'unsold' || slot.basePrice == null) ? 'Per Player Base' : `₹${slot.basePrice} ${smallUnit} Base`}
+                                                            {(slot.isDefaultUnsold || slot.slotType === 'unsold' || slot.basePrice == null) ? 'Per Player Base' : `${formatPrice(slot.basePrice)} Base`}
                                                         </Text>
                                                     </View>
                                                     <Text style={styles.slotSub}>{slot.role} • {count} Players</Text>
@@ -2473,7 +2651,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                             <Text style={styles.slotTargetSub}>
                                                 {(selectedSlot.isDefaultUnsold || selectedSlot.slotType === 'unsold' || selectedSlot.basePrice == null)
                                                     ? 'Base price is NOT auto-set — each player keeps their own base price'
-                                                    : `Shifting players here auto-sets base price to ₹${selectedSlot.basePrice} ${smallUnit}`}
+                                                    : `Shifting players here auto-sets base price to ${formatPrice(selectedSlot.basePrice)}`}
                                             </Text>
                                         </View>
                                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -2492,10 +2670,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                         <Text style={[styles.slotTargetPriceUnit, { color: '#b45309' }]}>Player</Text>
                                                     </>
                                                 ) : (
-                                                    <>
-                                                        <Text style={styles.slotTargetPriceVal}>₹{selectedSlot.basePrice}</Text>
-                                                        <Text style={styles.slotTargetPriceUnit}>{smallUnit}</Text>
-                                                    </>
+                                                    <Text style={styles.slotTargetPriceVal}>{formatPrice(selectedSlot.basePrice)}</Text>
                                                 )}
                                             </View>
                                         </View>
@@ -2514,7 +2689,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                             <View key={p._id} style={styles.assignedPlayerRow}>
                                                 <View style={{ flex: 1 }}>
                                                     <Text style={styles.assignedPlayerName}>{p.name}</Text>
-                                                    <Text style={styles.assignedPlayerMeta}>{p.category} • Base: ₹{p.basePrice} {smallUnit}</Text>
+                                                    <Text style={styles.assignedPlayerMeta}>{p.category} • Base: {formatPrice(p.basePrice)}</Text>
                                                 </View>
                                                 <TouchableOpacity
                                                     onPress={() => handleRemovePlayerFromSlot(p)}
@@ -3245,6 +3420,17 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                 }}
             />
 
+            {/* Interactive Export Center Modal */}
+            <ExportReportModal
+                visible={exportModalState.visible}
+                onClose={() => setExportModalState(prev => ({ ...prev, visible: false }))}
+                initialType={exportModalState.type}
+                tournament={selectedTournament}
+                teams={teams}
+                players={allDisplayPlayers}
+                slots={slots}
+            />
+
             {/* Direct Sell Player to Team Modal */}
             <Modal
                 visible={directSellModalVisible}
@@ -3943,6 +4129,15 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                 onChangeText={setEditPlayerAge}
                                 keyboardType="numeric"
                                 placeholder="e.g. 24"
+                                placeholderTextColor="#94a3b8"
+                            />
+
+                            <Text style={styles.fieldLabel}>CITY / TOWN</Text>
+                            <TextInput
+                                style={styles.modalInput}
+                                value={editPlayerCity}
+                                onChangeText={setEditPlayerCity}
+                                placeholder="e.g. Mumbai / Ahmedabad"
                                 placeholderTextColor="#94a3b8"
                             />
 

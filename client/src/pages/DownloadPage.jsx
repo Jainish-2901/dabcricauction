@@ -28,6 +28,7 @@ export default function DownloadPage() {
 
     const handleCopyUrl = () => {
         navigator.clipboard.writeText(APK_URL);
+        navigator.clipboard.writeText(APK_URL);
         setCopied(true);
         setTimeout(() => setCopied(false), 2500);
     };
@@ -141,7 +142,7 @@ export default function DownloadPage() {
                                     </div>
                                 </div>
                                 <p className="text-[11px] text-slate-100 leading-relaxed font-medium">
-                                    SuperAdmin tournament configuration, Auctioneer master gavel and countdown timer, Team Owner live bidding, squad viewer, and projector broadcast.
+                                    SuperAdmin tournament configuration, interactive Multi-Tab Excel & PDF Export Center, Excel dropdown Slot Assignment, Live Voice Room moderation, Auctioneer master gavel, and projector broadcast.
                                 </p>
                             </div>
 

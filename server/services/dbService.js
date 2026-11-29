@@ -246,7 +246,7 @@ const supaSync = {
                 cric_heroes_profile_url: p.cricHeroesProfileUrl || null,
                 mobile: p.mobile || null,
                 age: Number(p.age) || null,
-                stats: p.stats || {},
+                stats: { ...(p.stats || {}), city: (p.city || p.stats?.city || '').trim() },
                 is_re_auction: Boolean(p.isReAuction),
                 updated_at: new Date().toISOString()
             };
@@ -276,7 +276,10 @@ const supaSync = {
             if (update.image !== undefined) row.image = update.image;
             if (update.cricHeroesProfileUrl !== undefined) row.cric_heroes_profile_url = update.cricHeroesProfileUrl;
             if (update.age !== undefined) row.age = Number(update.age);
-            if (update.stats !== undefined) row.stats = update.stats;
+            if (update.stats !== undefined || update.city !== undefined) {
+                const baseStats = update.stats || {};
+                row.stats = update.city !== undefined ? { ...baseStats, city: String(update.city || '').trim() } : baseStats;
+            }
             if (update.isReAuction !== undefined) row.is_re_auction = Boolean(update.isReAuction);
 
             const { error } = await supabase.from('players').update(row).eq('_id', id);
@@ -557,6 +560,7 @@ const hydrateFromSupabase = async () => {
                 cricHeroesProfileUrl: r.cric_heroes_profile_url,
                 mobile: r.mobile,
                 age: r.age,
+                city: r.city || r.stats?.city || '',
                 stats: r.stats || {},
                 isReAuction: r.is_re_auction,
                 isCaptain: Boolean(r.is_captain) || String(r._id || '').startsWith('pl_cap_')
@@ -846,6 +850,7 @@ const db = {
                 bowlingStyle: u.bowlingStyle || '',
                 mobile: u.mobile || '',
                 age: u.age || '',
+                city: u.city || local?.city || '',
                 cricHeroesProfileUrl: u.cricHeroesProfileUrl || '',
                 stats: u.stats || null
             };
@@ -925,6 +930,7 @@ const db = {
             bowlingStyle = 'Right-arm Medium',
             mobile = '',
             age,
+            city = '',
             cricHeroesProfileUrl = '',
             captainPrice = 0,
             image = '',
@@ -965,6 +971,10 @@ const db = {
                 if (bowlingStyle) existingCapPlayer.bowlingStyle = bowlingStyle;
                 if (mobile !== undefined) existingCapPlayer.mobile = (mobile || '').trim();
                 if (age) existingCapPlayer.age = Number(age);
+                if (city !== undefined) {
+                    existingCapPlayer.city = (city || '').trim();
+                    existingCapPlayer.stats = { ...(existingCapPlayer.stats || {}), city: (city || '').trim() };
+                }
                 if (cricHeroesProfileUrl) existingCapPlayer.cricHeroesProfileUrl = cricHeroesProfileUrl.trim();
 
                 if (hasCaptainPrice) {
@@ -1029,6 +1039,7 @@ const db = {
             bowlingStyle,
             mobile,
             age,
+            city: (city || '').trim(),
             cricHeroesProfileUrl
         };
 
@@ -1054,6 +1065,7 @@ const db = {
             bowlingStyle,
             mobile,
             age,
+            city,
             cricHeroesProfileUrl,
             captainPrice
         } = data;
@@ -1093,6 +1105,7 @@ const db = {
         if (bowlingStyle) user.bowlingStyle = bowlingStyle;
         if (mobile !== undefined) user.mobile = mobile;
         if (age !== undefined) user.age = age;
+        if (city !== undefined) user.city = (city || '').trim();
         if (cricHeroesProfileUrl !== undefined) user.cricHeroesProfileUrl = cricHeroesProfileUrl;
 
         // Also update team captainPhoto and details if user has a team
@@ -1139,6 +1152,10 @@ const db = {
             if (bowlingStyle) capPlayer.bowlingStyle = bowlingStyle;
             if (mobile !== undefined) capPlayer.mobile = mobile;
             if (age !== undefined) capPlayer.age = Number(age);
+            if (city !== undefined) {
+                capPlayer.city = (city || '').trim();
+                capPlayer.stats = { ...(capPlayer.stats || {}), city: (city || '').trim() };
+            }
             if (cricHeroesProfileUrl !== undefined) capPlayer.cricHeroesProfileUrl = cricHeroesProfileUrl;
 
             if (captainPrice !== undefined) {
@@ -1654,6 +1671,7 @@ const db = {
                         cricHeroesProfileUrl: data.cric_heroes_profile_url,
                         mobile: data.mobile,
                         age: data.age,
+                        city: data.city || data.stats?.city || '',
                         stats: data.stats || {},
                         isReAuction: data.is_re_auction,
                         isCaptain: Boolean(data.is_captain) || String(data._id || '').startsWith('pl_cap_')
@@ -1691,7 +1709,8 @@ const db = {
             cricHeroesProfileUrl: data.cricHeroesProfileUrl || '',
             mobile: data.mobile || '',
             age: data.age || null,
-            stats: data.stats || { matches: 0, runs: 0, wickets: 0, economy: '' },
+            city: (data.city || data.stats?.city || '').trim(),
+            stats: { ...(data.stats || { matches: 0, runs: 0, wickets: 0, economy: '' }), city: (data.city || data.stats?.city || '').trim() },
             tournamentId: data.tournamentId
         };
         state.players.push(newPlayer);
@@ -1752,6 +1771,7 @@ const db = {
                     if (update.battingStyle !== undefined) user.battingStyle = update.battingStyle;
                     if (update.bowlingStyle !== undefined) user.bowlingStyle = update.bowlingStyle;
                     if (update.age !== undefined) user.age = Number(update.age);
+                    if (update.city !== undefined) user.city = (update.city || '').trim();
                     if (update.cricHeroesProfileUrl !== undefined) user.cricHeroesProfileUrl = update.cricHeroesProfileUrl;
                     if (hasNewPrice) user.captainPrice = newPrice;
                 }
@@ -1778,6 +1798,7 @@ const db = {
                     teamCode: team?.shortName,
                     image: team?.captainPhoto || user?.captainPhoto || '',
                     age: Number(user?.age) || 28,
+                    city: user?.city || '',
                     cricHeroesProfileUrl: user?.cricHeroesProfileUrl || ''
                 };
             }
@@ -2165,6 +2186,7 @@ const db = {
             'Status',
             'IsCaptain',
             'Age',
+            'City',
             'CricHeroesURL',
             'Matches',
             'Runs',
@@ -2185,6 +2207,7 @@ const db = {
                 p.status || 'pending',
                 p.isCaptain ? 'Yes' : 'No',
                 p.age || '',
+                `"${(p.city || p.stats?.city || '').replace(/"/g, '""')}"`,
                 `"${p.cricHeroesProfileUrl || ''}"`,
                 p.stats?.matches || 0,
                 p.stats?.runs || 0,
@@ -2224,19 +2247,22 @@ const db = {
 
         // SECTION 2: ACQUIRED SQUAD BY TEAM
         csv += `ACQUIRED SQUAD PLAYERS & SOLD PRICES\n`;
-        csv += `Team,Player Name,Category,Batting Style,Bowling Style,Base Price (${smallUnit}),Sold Price (${smallUnit}),Status\n`;
+        csv += `Team,Player Name,Category,City,Batting Style,Bowling Style,Matches,Runs,Wickets,Economy,Base Price (${smallUnit}),Sold Price (${smallUnit}),Status\n`;
         teams.forEach(t => {
             const ownerUser = (state.users || []).find(u => u.teamId === t._id && u.role === 'team_owner');
             const capName = t.captainName || ownerUser?.captainName || ownerUser?.name || ownerUser?.username || (t.isOwnerCaptain ? 'Captain' : '-');
 
             // Retained Owner-Captain entry
             if (t.isOwnerCaptain) {
-                csv += `"${t.name}","${capName} (👑 OWNER & CAPTAIN)","${ownerUser?.category || 'Captain (All-Rounder)'}","${ownerUser?.battingStyle || 'Right-Hand Bat'}","${ownerUser?.bowlingStyle || 'Right-Arm Medium'}",${t.captainPrice || 0},${t.captainPrice || 0},"DIRECT RETAINED SQUAD"\n`;
+                const capCity = (ownerUser?.city || ownerUser?.stats?.city || '').replace(/"/g, '""');
+                const capStats = ownerUser?.stats || {};
+                csv += `"${t.name}","${capName} (👑 OWNER & CAPTAIN)","${ownerUser?.category || 'Captain (All-Rounder)'}","${capCity}","${ownerUser?.battingStyle || 'Right-Hand Bat'}","${ownerUser?.bowlingStyle || 'Right-Arm Medium'}",${capStats.matches || 0},${capStats.runs || 0},${capStats.wickets || 0},"${capStats.economy || ''}",${t.captainPrice || 0},${t.captainPrice || 0},"DIRECT RETAINED SQUAD"\n`;
             }
 
             const tPlayers = players.filter(p => (p.soldToTeamId === t._id || p.soldToTeamId === t.id) && !p.isCaptain);
             tPlayers.forEach(p => {
-                csv += `"${t.name}","${p.name}","${p.category || ''}","${p.battingStyle || ''}","${p.bowlingStyle || ''}",${p.basePrice || 0},${p.soldPrice || p.currentBid || 0},"${p.status || 'sold'}"\n`;
+                const pCity = (p.city || p.stats?.city || '').replace(/"/g, '""');
+                csv += `"${t.name}","${p.name}","${p.category || ''}","${pCity}","${p.battingStyle || ''}","${p.bowlingStyle || ''}",${p.stats?.matches || 0},${p.stats?.runs || 0},${p.stats?.wickets || 0},"${p.stats?.economy || ''}",${p.basePrice || 0},${p.soldPrice || p.currentBid || 0},"${p.status || 'sold'}"\n`;
             });
         });
         csv += `\n`;
@@ -2244,9 +2270,10 @@ const db = {
         // SECTION 3: UNSOLD PLAYERS LIST
         const unsold = players.filter(p => p.status === 'unsold');
         csv += `UNSOLD PLAYERS LIST (${unsold.length})\n`;
-        csv += `Player Name,Category,Batting Style,Bowling Style,Base Price (${smallUnit}),Age,Status\n`;
+        csv += `Player Name,Category,City,Batting Style,Bowling Style,Matches,Runs,Wickets,Economy,Base Price (${smallUnit}),Age,Status\n`;
         unsold.forEach(p => {
-            csv += `"${p.name}","${p.category || ''}","${p.battingStyle || ''}","${p.bowlingStyle || ''}",${p.basePrice || 0},"${p.age || ''}","UNSOLD"\n`;
+            const pCity = (p.city || p.stats?.city || '').replace(/"/g, '""');
+            csv += `"${p.name}","${p.category || ''}","${pCity}","${p.battingStyle || ''}","${p.bowlingStyle || ''}",${p.stats?.matches || 0},${p.stats?.runs || 0},${p.stats?.wickets || 0},"${p.stats?.economy || ''}",${p.basePrice || 0},"${p.age || ''}","UNSOLD"\n`;
         });
 
         return csv;

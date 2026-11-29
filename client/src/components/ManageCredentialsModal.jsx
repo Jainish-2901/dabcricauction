@@ -46,6 +46,7 @@ const ManageCredentialsModal = ({
     const [bowlingStyle, setBowlingStyle] = useState('Right-arm Medium');
     const [captainPrice, setCaptainPrice] = useState('15');
     const [age, setAge] = useState('28');
+    const [city, setCity] = useState('');
     const [cricHeroesProfileUrl, setCricHeroesProfileUrl] = useState('');
     const [matches, setMatches] = useState('0');
     const [runs, setRuns] = useState('0');
@@ -140,6 +141,7 @@ const ManageCredentialsModal = ({
         setBattingStyle('Right Handed');
         setBowlingStyle('Right-arm Medium');
         setAge('28');
+        setCity('');
         setCricHeroesProfileUrl('');
         setMatches('0');
         setRuns('0');
@@ -165,6 +167,7 @@ const ManageCredentialsModal = ({
         setBowlingStyle(cred.bowlingStyle || 'Right-arm Medium');
         setCaptainPrice((cred.captainPrice || 15).toString());
         setAge((cred.age || 28).toString());
+        setCity(cred.city || cred.stats?.city || '');
         setCricHeroesProfileUrl(cred.cricHeroesProfileUrl || '');
         setMatches(cred.stats?.matches?.toString() || '0');
         setRuns(cred.stats?.runs?.toString() || '0');
@@ -245,12 +248,14 @@ const ManageCredentialsModal = ({
             bowlingStyle: formRole === 'team_owner' ? bowlingStyle : undefined,
             captainPrice: formRole === 'team_owner' ? (Number(captainPrice) || 0) : 0,
             age: formRole === 'team_owner' ? (Number(age) || 28) : undefined,
+            city: formRole === 'team_owner' ? city.trim() : undefined,
             cricHeroesProfileUrl: formRole === 'team_owner' ? cricHeroesProfileUrl.trim() : undefined,
             stats: formRole === 'team_owner' ? {
                 matches: Number(matches) || 0,
                 runs: Number(runs) || 0,
                 wickets: Number(wickets) || 0,
-                economy: String(economy ?? '').trim()
+                economy: String(economy ?? '').trim(),
+                city: city.trim()
             } : undefined
         };
 
@@ -459,6 +464,11 @@ const ManageCredentialsModal = ({
                                                             {!isAuc && (
                                                                 <span className="inline-flex items-center gap-1 text-[10px] bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.5 rounded font-bold">
                                                                     <Crown className="w-3 h-3 text-amber-600" /> Captain ({cred.captainName || cred.username})
+                                                                </span>
+                                                            )}
+                                                            {(cred.city || cred.stats?.city) && (
+                                                                <span className="inline-flex items-center gap-1 text-[10px] bg-indigo-50 text-indigo-800 border border-indigo-200 px-1.5 py-0.5 rounded font-bold">
+                                                                    📍 {cred.city || cred.stats?.city}
                                                                 </span>
                                                             )}
                                                         </div>
@@ -741,7 +751,7 @@ const ManageCredentialsModal = ({
                                             </div>
                                         </div>
 
-                                        <div className="grid grid-cols-2 gap-2.5">
+                                        <div className="grid grid-cols-3 gap-2.5">
                                             <div>
                                                 <label className="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Age</label>
                                                 <input
@@ -749,6 +759,16 @@ const ManageCredentialsModal = ({
                                                     value={age}
                                                     onChange={(e) => setAge(e.target.value)}
                                                     placeholder="28"
+                                                    className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">City</label>
+                                                <input
+                                                    type="text"
+                                                    value={city}
+                                                    onChange={(e) => setCity(e.target.value)}
+                                                    placeholder="e.g. Surat"
                                                     className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-900"
                                                 />
                                             </div>

@@ -98,6 +98,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
     const [bowlingStyle, setBowlingStyle] = useState('Right-arm Fast');
     const [captainPrice, setCaptainPrice] = useState('15');
     const [age, setAge] = useState('28');
+    const [city, setCity] = useState('');
     const [cricHeroesProfileUrl, setCricHeroesProfileUrl] = useState('');
 
     const [saving, setSaving] = useState(false);
@@ -167,6 +168,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
         setBowlingStyle('Right-arm Fast');
         setCaptainPrice('15');
         setAge('28');
+        setCity('');
         setCricHeroesProfileUrl('');
         setFormVisible(true);
     };
@@ -212,6 +214,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
         setBowlingStyle(cred.bowlingStyle || 'Right-arm Fast');
         setCaptainPrice((cred.captainPrice || 15).toString());
         setAge((cred.age || 28).toString());
+        setCity(cred.city || cred.stats?.city || '');
         setCricHeroesProfileUrl(cred.cricHeroesProfileUrl || '');
         setFormVisible(true);
     };
@@ -267,6 +270,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
             bowlingStyle: formRole === 'team_owner' ? bowlingStyle : undefined,
             captainPrice: formRole === 'team_owner' ? (Number(captainPrice) || 0) : 0,
             age: formRole === 'team_owner' ? (Number(age) || 28) : undefined,
+            city: formRole === 'team_owner' ? city.trim() : undefined,
             cricHeroesProfileUrl: formRole === 'team_owner' ? cricHeroesProfileUrl.trim() : undefined
         };
 
@@ -454,7 +458,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
                                                     <View style={styles.capStrip}>
                                                         <Crown size={11} color="#d97706" />
                                                         <Text style={styles.capStripText}>
-                                                            Captain: {cred.captainName || cred.username} (₹{cred.captainPrice || 0} Cr)
+                                                            Captain: {cred.captainName || cred.username} (₹{cred.captainPrice || 0} Cr){(cred.city || cred.stats?.city) ? ` • 📍 ${cred.city || cred.stats?.city}` : ''}
                                                         </Text>
                                                     </View>
                                                 )}
@@ -743,6 +747,15 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
                                                 </View>
 
 
+
+                                                <Text style={styles.inputLabel}>CITY / TOWN</Text>
+                                                <TextInput
+                                                    style={styles.input}
+                                                    value={city}
+                                                    onChangeText={setCity}
+                                                    placeholder="e.g. Mumbai / Ahmedabad"
+                                                    placeholderTextColor="#94a3b8"
+                                                />
 
                                                 <Text style={styles.inputLabel}>CRICHEROES PROFILE URL</Text>
                                                 <TextInput

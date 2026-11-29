@@ -51,6 +51,7 @@ export const PlayerRegistrationScreen: React.FC<PlayerRegistrationScreenProps> =
 }) => {
     const [name, setName] = useState('');
     const [age, setAge] = useState('');
+    const [city, setCity] = useState('');
     const [category, setCategory] = useState<'Batsman' | 'Bowler' | 'All-Rounder' | 'Wicket Keeper'>('Batsman');
     const [battingStyle, setBattingStyle] = useState('Right-Hand Bat');
     const [bowlingStyle, setBowlingStyle] = useState('Right-Arm Medium');
@@ -98,6 +99,7 @@ export const PlayerRegistrationScreen: React.FC<PlayerRegistrationScreenProps> =
         const payload = {
             name: name.trim(),
             age: Number(age) || 24,
+            city: city.trim(),
             category,
             battingStyle,
             bowlingStyle,
@@ -107,7 +109,8 @@ export const PlayerRegistrationScreen: React.FC<PlayerRegistrationScreenProps> =
                 matches: Number(matches) || 0,
                 runs: Number(runs) || 0,
                 wickets: Number(wickets) || 0,
-                economy: economy.trim()
+                economy: economy.trim(),
+                city: city.trim()
             }
         };
 
@@ -298,6 +301,17 @@ export const PlayerRegistrationScreen: React.FC<PlayerRegistrationScreenProps> =
                             keyboardType="numeric"
                             value={age}
                             onChangeText={setAge}
+                        />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                        <Text style={styles.inputLabel}>City / Town</Text>
+                        <TextInput
+                            style={styles.input}
+                            placeholder="e.g. Mumbai / Ahmedabad"
+                            placeholderTextColor="#94a3b8"
+                            value={city}
+                            onChangeText={setCity}
                         />
                     </View>
                 </View>

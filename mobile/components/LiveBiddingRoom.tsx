@@ -37,6 +37,7 @@ export interface Player {
     soldToTeamName?: string;
     battingStyle?: string;
     bowlingStyle?: string;
+    city?: string;
     status?: string;
     slotId?: string;
     isCaptain?: boolean;
@@ -46,6 +47,7 @@ export interface Player {
         runs: number;
         wickets: number;
         economy?: string | number;
+        city?: string;
     };
     [key: string]: any;
 }
@@ -755,6 +757,11 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                                     <View style={styles.basePriceBadge}>
                                         <Text style={styles.basePriceText}>Base: {formatPrice(currentPlayer.basePrice)}</Text>
                                     </View>
+                                    {(currentPlayer.city || currentPlayer.stats?.city) ? (
+                                        <View style={styles.basePriceBadge}>
+                                            <Text style={styles.basePriceText}>📍 {currentPlayer.city || currentPlayer.stats?.city}</Text>
+                                        </View>
+                                    ) : null}
                                 </View>
 
                                 {/* Cricket Stats */}

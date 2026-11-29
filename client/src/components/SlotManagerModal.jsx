@@ -1,8 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { X, Plus, Trash2, Edit2, Layers, Check, ArrowRight, UserCheck, Shield, Sparkles, Search, Filter } from 'lucide-react';
-import { getBudgetUnits } from '../utils/currency';
+import { X, Plus, Trash2, Edit2, Layers, Check, ArrowRight, UserCheck, Shield, Sparkles, Search, Filter, Download, Upload, FileText } from 'lucide-react';
+import { getBudgetUnits, parseSmartBasePrice, formatCurrencyPrice, formatCurrencyPriceParts } from '../utils/currency';
 import toast from '../lib/toast';
+import ExportReportModal from './ExportReportModal';
+import {
+    downloadSlotsAssignmentExcel,
+    parseSlotImportExcel,
+    parseSlotImportCSV
+} from '../utils/reportExporter';
 
 const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamentName, onUpdated }) => {
     const { smallUnit, isKtoL } = getBudgetUnits(tournament);
@@ -22,7 +28,10 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
 
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [importingCsv, setImportingCsv] = useState(false);
+    const [showExportModal, setShowExportModal] = useState(false);
     const [feedback, setFeedback] = useState('');
+    const slotCsvInputRef = useRef(null);
 
     useEffect(() => {
         if (isOpen && tournamentId) {
@@ -64,6 +73,132 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
         }
     };
 
+    const handleImportSlotsCsv = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file || !tournamentId) return;
+        setImportingCsv(true);
+        try {
+            const isExcel = /\.(xlsx|xls)$/i.test(file.name || '');
+            const parsed = isExcel
+                ? await parseSlotImportExcel(await file.arrayBuffer(), tournament?.budgetScale || 'L_TO_CR')
+                : parseSlotImportCSV(await file.text(), tournament?.budgetScale || 'L_TO_CR');
+            if (parsed.mode === 'empty') {
+                toast.warning('No valid rows found in file.');
+                return;
+            }
+            if (parsed.mode === 'slots') {
+                for (const s of parsed.slots) {
+                    await axios.post(`/api/tournaments/${tournamentId}/slots`, s);
+                }
+                toast.success(`Imported ${parsed.slots.length} slots!`);
+                setFeedback(`Imported ${parsed.slots.length} slots.`);
+            } else {
+                const slotMap = new Map(
+                    slots.map(s => [String(s.name || '').trim().toLowerCase(), s])
+                );
+                const playerMap = new Map(
+                    players.map(p => [String(p.name || '').trim().toLowerCase(), p])
+                );
+                let createdSlotsCount = 0;
+                let movedPlayersCount = 0;
+                let createdPlayersCount = 0;
+                const fallbackSlot = selectedSlot && !selectedSlot.isDefaultUnsold && selectedSlot.slotType !== 'unsold'
+                    ? selectedSlot
+                    : null;
+
+                for (const row of parsed.players) {
+                    let targetSlot = fallbackSlot;
+                    if (row.slotName) {
+                        const key = row.slotName.toLowerCase();
+                        targetSlot = slotMap.get(key) || null;
+                        if (!targetSlot) {
+                            const sRes = await axios.post(`/api/tournaments/${tournamentId}/slots`, {
+                                name: row.slotName,
+                                role: row.category || 'All-Rounder',
+                                basePrice: row.basePrice ?? 20,
+                                order: slots.length + createdSlotsCount + 1
+                            });
+                            targetSlot = sRes.data;
+                            if (targetSlot) {
+                                slotMap.set(key, targetSlot);
+                                createdSlotsCount++;
+                            }
+                        }
+                    }
+
+                    if (!targetSlot) continue;
+
+                    const existingPlayer = playerMap.get(String(row.name || '').trim().toLowerCase());
+                    const finalBasePrice = row.basePrice !== null
+                        ? row.basePrice
+                        : Number(existingPlayer?.basePrice ?? targetSlot?.basePrice ?? (isKtoL ? 20 : 100));
+
+                    if (existingPlayer) {
+                        const existingStats = existingPlayer.stats || {};
+                        const nextCity = row.city || existingPlayer.city || existingStats.city || '';
+                        const updatePayload = {
+                            slotId: targetSlot._id,
+                            basePrice: finalBasePrice,
+                            ...(row.category ? { category: row.category } : {}),
+                            ...(row.age ? { age: row.age } : {}),
+                            ...(row.battingStyle ? { battingStyle: row.battingStyle } : {}),
+                            ...(row.bowlingStyle ? { bowlingStyle: row.bowlingStyle } : {}),
+                            ...(row.mobile ? { mobile: row.mobile } : {}),
+                            ...(row.cricHeroesProfileUrl ? { cricHeroesProfileUrl: row.cricHeroesProfileUrl } : {}),
+                            ...(nextCity ? { city: nextCity } : {}),
+                            stats: {
+                                matches: row.stats?.matches !== undefined ? row.stats.matches : (existingStats.matches || 0),
+                                runs: row.stats?.runs !== undefined ? row.stats.runs : (existingStats.runs || 0),
+                                wickets: row.stats?.wickets !== undefined ? row.stats.wickets : (existingStats.wickets || 0),
+                                economy: row.stats?.economy !== undefined ? row.stats.economy : (existingStats.economy || ''),
+                                city: nextCity
+                            }
+                        };
+                        await axios.put(`/api/players/${existingPlayer._id}`, updatePayload);
+                        movedPlayersCount++;
+                    } else {
+                        await axios.post('/api/players', {
+                            name: row.name,
+                            category: row.category || 'All-Rounder',
+                            battingStyle: row.battingStyle || 'Right Handed',
+                            bowlingStyle: row.bowlingStyle || 'Right-arm Fast',
+                            basePrice: finalBasePrice,
+                            age: row.age,
+                            city: row.city || '',
+                            mobile: row.mobile || '',
+                            cricHeroesProfileUrl: row.cricHeroesProfileUrl || '',
+                            stats: {
+                                matches: row.stats?.matches || 0,
+                                runs: row.stats?.runs || 0,
+                                wickets: row.stats?.wickets || 0,
+                                economy: row.stats?.economy || '',
+                                city: row.city || ''
+                            },
+                            slotId: targetSlot._id,
+                            tournamentId
+                        });
+                        createdPlayersCount++;
+                    }
+                }
+
+                const parts = [];
+                if (movedPlayersCount) parts.push(`moved ${movedPlayersCount} existing player(s)`);
+                if (createdPlayersCount) parts.push(`added ${createdPlayersCount} new player(s)`);
+                if (createdSlotsCount) parts.push(`created ${createdSlotsCount} new slot(s)`);
+                const msg = parts.length ? `Successfully ${parts.join(', ')}!` : 'No matching slots/players updated.';
+                toast.success(msg);
+                setFeedback(msg);
+            }
+            await fetchData();
+            if (onUpdated) onUpdated();
+        } catch (err) {
+            toast.error('Failed to import file: ' + (err.response?.data?.message || err.message));
+        } finally {
+            setImportingCsv(false);
+            if (slotCsvInputRef.current) slotCsvInputRef.current.value = '';
+        }
+    };
+
     const handleStartEditSlot = (slot) => {
         if (!slot || slot.isDefaultUnsold || slot.slotType === 'unsold') return;
         setEditingSlot(slot);
@@ -85,11 +220,14 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
 
         setSaving(true);
         try {
+            const parsedBasePrice = parseSmartBasePrice(newSlotBasePrice, tournament?.budgetScale || 'L_TO_CR');
+            const finalSlotBase = parsedBasePrice !== null ? parsedBasePrice : (isKtoL ? 20 : 100);
+
             if (editingSlot) {
                 const payload = {
                     name: newSlotName.trim(),
                     role: newSlotRole,
-                    basePrice: Number(newSlotBasePrice) || (isKtoL ? 20 : 100)
+                    basePrice: finalSlotBase
                 };
                 const res = await axios.put(`/api/tournaments/${tournamentId}/slots/${editingSlot._id}`, payload);
                 const updated = res.data.slot;
@@ -107,7 +245,7 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                 const payload = {
                     name: newSlotName.trim(),
                     role: newSlotRole,
-                    basePrice: Number(newSlotBasePrice) || (isKtoL ? 20 : 100),
+                    basePrice: finalSlotBase,
                     order: slots.length + 1
                 };
 
@@ -175,9 +313,9 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
 
     const handleRemoveFromSlot = async (player) => {
         try {
-            await axios.put(`/api/players/${player._id}`, { slotId: null });
-            setPlayers(prev => prev.map(p => p._id === player._id ? { ...p, slotId: null } : p));
-            showNotice(`Removed ${player.name} from slot`);
+            await axios.put(`/api/players/${player._id}`, { slotId: null, basePrice: 0, currentBid: 0 });
+            setPlayers(prev => prev.map(p => p._id === player._id ? { ...p, slotId: null, basePrice: 0, currentBid: 0 } : p));
+            showNotice(`Removed ${player.name} from slot (Base Price reset to 0)`);
             if (onUpdated) onUpdated();
         } catch (err) {
             toast.error('Failed to unslot player');
@@ -207,31 +345,68 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
             <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-4xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
                 
                 {/* Header */}
-                <div className="p-6 border-b border-slate-100 bg-slate-50 flex justify-between items-center shrink-0">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600">
-                            <Layers className="w-5 h-5" />
-                        </div>
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <h2 className="text-lg font-black text-slate-900">Auction Slots & Tier Sets</h2>
-                                {tournamentName && (
-                                    <span className="px-2 py-0.5 bg-blue-100 text-blue-800 text-[10px] font-black rounded uppercase">
-                                        {tournamentName}
-                                    </span>
-                                )}
-                                <span className="px-2 py-0.5 bg-purple-100 text-purple-800 text-[10px] font-black rounded uppercase">
-                                    Per-Tournament
-                                </span>
+                <div className="px-6 pt-5 pb-4 border-b border-slate-100 bg-slate-50 shrink-0 space-y-3">
+                    <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-purple-100/80 border border-purple-200 flex items-center justify-center text-purple-600 shrink-0">
+                                <Layers className="w-5 h-5" />
                             </div>
-                            <p className="text-xs text-slate-500 font-medium">
-                                Configure player slots strictly for {tournamentName || 'this tournament'}.
-                            </p>
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <h2 className="text-lg font-black text-slate-900 whitespace-nowrap">Auction Slots & Tier Sets</h2>
+                                    {tournamentName && (
+                                        <span className="px-2 py-0.5 bg-blue-100 text-blue-800 text-[10px] font-black rounded uppercase whitespace-nowrap">
+                                            {tournamentName}
+                                        </span>
+                                    )}
+                                    <span className="px-2 py-0.5 bg-purple-100 text-purple-800 text-[10px] font-black rounded uppercase whitespace-nowrap">
+                                        Per-Tournament
+                                    </span>
+                                </div>
+                                <p className="text-xs text-slate-500 font-medium mt-0.5">
+                                    Configure player slots strictly for {tournamentName || 'this tournament'}.
+                                </p>
+                            </div>
                         </div>
+                        <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl shrink-0 transition-colors">
+                            <X className="w-5 h-5" />
+                        </button>
                     </div>
-                    <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-700 rounded-xl">
-                        <X className="w-5 h-5" />
-                    </button>
+
+                    <div className="flex items-center justify-end gap-2 flex-wrap pt-1 border-t border-slate-200/70">
+                        <input
+                            ref={slotCsvInputRef}
+                            type="file"
+                            accept=".xlsx,.xls,.csv"
+                            className="hidden"
+                            onChange={handleImportSlotsCsv}
+                        />
+                        <button
+                            type="button"
+                            onClick={() => slotCsvInputRef.current?.click()}
+                            disabled={importingCsv}
+                            className="px-3 py-1.5 bg-white hover:bg-purple-50 border border-purple-200 text-purple-800 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs transition-colors cursor-pointer"
+                            title="Import Slot Assignments from Excel (.xlsx) or CSV"
+                        >
+                            <Upload className="w-3.5 h-3.5 text-purple-600" /> {importingCsv ? 'Importing...' : 'Import Excel / CSV'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => downloadSlotsAssignmentExcel({ tournament, slots, players })}
+                            className="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs transition-colors cursor-pointer"
+                            title="Download Excel Template with Slot & Player Dropdowns"
+                        >
+                            <Download className="w-3.5 h-3.5 text-slate-500" /> Demo Excel (Dropdowns)
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setShowExportModal(true)}
+                            className="px-3.5 py-1.5 bg-gradient-to-r from-slate-900 to-indigo-900 hover:from-slate-800 hover:to-indigo-800 text-white rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs cursor-pointer"
+                            title="Export Slots (Excel, PDF, CSV)"
+                        >
+                            <Download className="w-3.5 h-3.5 text-amber-300" /> Export Reports
+                        </button>
+                    </div>
                 </div>
 
                 {/* Feedback Strip */}
@@ -290,12 +465,11 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Slot Base Price ({smallUnit})</label>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Slot Base Price ({smallUnit} / 5 L / 1 Cr)</label>
                                     <input
-                                        type="number"
+                                        type="text"
                                         required
-                                        min="1"
-                                        placeholder={isKtoL ? "20" : "100"}
+                                        placeholder={isKtoL ? "e.g. 20 K or 5 L" : "e.g. 100 L or 2 Cr"}
                                         className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-blue-600"
                                         value={newSlotBasePrice}
                                         onChange={e => setNewSlotBasePrice(e.target.value)}
@@ -339,7 +513,7 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                                                 <h4 className="font-black text-xs text-slate-900">{slot.name}</h4>
                                                 <div className="flex items-center gap-2 mt-0.5">
                                                     <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${(slot.isDefaultUnsold || slot.slotType === 'unsold' || slot.basePrice == null) ? 'text-amber-700 bg-amber-100/80' : 'text-purple-700 bg-purple-100/70'}`}>
-                                                        {(slot.isDefaultUnsold || slot.slotType === 'unsold' || slot.basePrice == null) ? 'Per Player Base' : `₹${slot.basePrice} ${smallUnit} Base`}
+                                                        {(slot.isDefaultUnsold || slot.slotType === 'unsold' || slot.basePrice == null) ? 'Per Player Base' : `${formatCurrencyPrice(slot.basePrice, tournament?.budgetScale)} Base`}
                                                     </span>
                                                     <span className="text-[10px] text-slate-500 font-semibold">
                                                         {slot.role} • {count} Players
@@ -384,27 +558,30 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                     <div className="md:col-span-7 flex flex-col space-y-4">
                         {selectedSlot ? (
                             <>
-                                <div className="p-4 bg-purple-50 border border-purple-200 rounded-2xl flex items-center justify-between">
-                                    <div>
+                                <div className="p-4 bg-purple-50 border border-purple-200 rounded-2xl flex items-center justify-between gap-4">
+                                    <div className="min-w-0 flex-1">
                                         <span className="text-[10px] font-black uppercase text-purple-700 tracking-wider">
                                             ACTIVE SLOT TARGET
                                         </span>
                                         <h3 className="font-black text-slate-900 text-sm">{selectedSlot.name}</h3>
-                                        <p className="text-xs text-slate-600 mt-0.5">
+                                        <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
                                             {(selectedSlot.isDefaultUnsold || selectedSlot.slotType === 'unsold' || selectedSlot.basePrice == null)
                                                 ? 'Base price is NOT auto-set — each player keeps their own base price.'
-                                                : <>Shifting players here auto-sets their base price to <strong className="text-purple-800 font-black">₹{selectedSlot.basePrice} {smallUnit}</strong>.</>}
+                                                : <>Shifting players here auto-sets their base price to <strong className="text-purple-800 font-black">{formatCurrencyPrice(selectedSlot.basePrice, tournament?.budgetScale)}</strong>.</>}
                                         </p>
                                     </div>
-                                    <div className="text-right">
+                                    <div className="text-right shrink-0">
                                         {(selectedSlot.isDefaultUnsold || selectedSlot.slotType === 'unsold' || selectedSlot.basePrice == null) ? (
-                                            <span className="text-xs font-black text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-lg">Per Player</span>
-                                        ) : (
-                                            <>
-                                                <span className="text-2xl font-black text-purple-900">₹{selectedSlot.basePrice}</span>
-                                                <span className="text-xs font-bold text-purple-700"> {smallUnit}</span>
-                                            </>
-                                        )}
+                                            <span className="inline-flex items-center whitespace-nowrap text-xs font-black text-amber-800 bg-amber-100 border border-amber-300 px-3 py-1 rounded-lg">Per Player</span>
+                                        ) : (() => {
+                                            const parts = formatCurrencyPriceParts(selectedSlot.basePrice, tournament?.budgetScale);
+                                            return (
+                                                <div className="whitespace-nowrap">
+                                                    <span className="text-2xl font-black text-purple-900">₹{parts.amount}</span>
+                                                    {parts.unit ? <span className="text-xs font-bold text-purple-700"> {parts.unit}</span> : null}
+                                                </div>
+                                            );
+                                        })()}
                                     </div>
                                 </div>
 
@@ -427,7 +604,7 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                                                         <span className="text-slate-400">({p.category})</span>
                                                     </div>
                                                     <div className="flex items-center gap-2">
-                                                        <span className="font-mono font-black text-purple-700">₹{p.basePrice} {smallUnit}</span>
+                                                        <span className="font-mono font-black text-purple-700">{formatCurrencyPrice(p.basePrice, tournament?.budgetScale)}</span>
                                                         <button
                                                             onClick={() => handleRemoveFromSlot(p)}
                                                             className="text-slate-400 hover:text-rose-600 text-[11px] font-bold"
@@ -495,7 +672,7 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                                                     <div>
                                                         <span className="font-bold text-slate-900">{p.name}</span>
                                                         <span className="text-slate-400 text-[11px] ml-1.5">• {p.category}</span>
-                                                        <span className="text-slate-400 text-[11px] ml-1.5">• Current: ₹{p.basePrice || 0} {smallUnit}</span>
+                                                        <span className="text-slate-400 text-[11px] ml-1.5">• Current: {formatCurrencyPrice(p.basePrice || 0, tournament?.budgetScale)}</span>
                                                     </div>
                                                     <button
                                                         onClick={() => handleShiftPlayerToSlot(p, selectedSlot)}
@@ -528,6 +705,14 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                     </div>
                 </div>
             </div>
+            <ExportReportModal
+                isOpen={showExportModal}
+                onClose={() => setShowExportModal(false)}
+                initialType="slots"
+                tournament={tournament}
+                players={players}
+                slots={slots}
+            />
         </div>
     );
 };

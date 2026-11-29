@@ -20,6 +20,16 @@ const {
     reopenUnsoldPlayersToSlot,
     exportTournamentPlayersCSV,
     exportTournamentSummaryCSV,
+    exportTournamentTeamsCSV,
+    exportTournamentSlotsCSV,
+    exportTournamentSummaryExcel,
+    exportTournamentPlayersExcel,
+    exportTournamentTeamsExcel,
+    exportTournamentSlotsExcel,
+    exportTournamentSummaryPDF,
+    exportTournamentPlayersPDF,
+    exportTournamentTeamsPDF,
+    exportTournamentSlotsPDF,
     getTournamentBids,
     replaceInjuredPlayer,
     tradePlayers,
@@ -52,9 +62,21 @@ router.post('/:id/slots/:slotId/assign-players', assignPlayersToTournamentSlot);
 // Player Self-Registration Form Submission
 router.post('/:id/register-player', registerPlayerSelf);
 
-// Export Players Feed & Teams Summary to CSV
+// Export Players, Teams, Slots & Summary (CSV / Multi-Tab Excel / PDF)
 router.get('/:id/export-players-csv', exportTournamentPlayersCSV);
 router.get('/:id/export-teams-summary-csv', exportTournamentSummaryCSV);
+router.get('/:id/export-teams-csv', exportTournamentTeamsCSV);
+router.get('/:id/export-slots-csv', exportTournamentSlotsCSV);
+
+router.get('/:id/export-summary-excel', exportTournamentSummaryExcel);
+router.get('/:id/export-players-excel', exportTournamentPlayersExcel);
+router.get('/:id/export-teams-excel', exportTournamentTeamsExcel);
+router.get('/:id/export-slots-excel', exportTournamentSlotsExcel);
+
+router.get('/:id/export-summary-pdf', exportTournamentSummaryPDF);
+router.get('/:id/export-players-pdf', exportTournamentPlayersPDF);
+router.get('/:id/export-teams-pdf', exportTournamentTeamsPDF);
+router.get('/:id/export-slots-pdf', exportTournamentSlotsPDF);
 
 // Bid Logs & Audit Trail
 router.get('/:id/bids', getTournamentBids);

@@ -216,9 +216,9 @@ const LandingPage = () => {
                         {
                             icon: Layers,
                             color: 'bg-indigo-50 text-indigo-600 border-indigo-100',
-                            title: 'Category Slots & Pool Management',
-                            subtitle: 'Budget & Squad Governance',
-                            desc: 'Dual currency scales (L→Cr & K→L), smart CSV bulk player import with auto-formatting, dedicated Pending Players pool, 1-click squad release to Unsold pool, and direct manual player allocation.'
+                            title: 'Smart Slots, Excel Sync & Reports',
+                            subtitle: 'Budget, Squads & Multi-Tab Exports',
+                            desc: 'Dual currency scales (L→Cr & K→L) with decimal increments, Excel dropdown Slot Assignment (auto-fetch City & stats + unit-aware 5 L / 20 K pricing), and 1-click Multi-Tab Excel (.xlsx), Formatted PDF & CSV exports.'
                         },
                         {
                             icon: RotateCcw,

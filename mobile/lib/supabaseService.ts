@@ -595,6 +595,7 @@ const mapPlayer = (r: any) => ({
     cricHeroesProfileUrl: r.cric_heroes_profile_url || '',
     mobile: r.mobile || '',
     age: Number(r.age) || 24,
+    city: r.city || r.stats?.city || '',
     stats: r.stats || { matches: 0, runs: 0, wickets: 0, economy: '' },
     isReAuction: r.is_re_auction || false,
     isCaptain: Boolean(r.is_captain) || String(r._id || '').startsWith('pl_cap_')
@@ -629,7 +630,10 @@ export const directCreatePlayer = async (payload: any) => {
         cric_heroes_profile_url: payload.cricHeroesProfileUrl || '',
         mobile: payload.mobile || '',
         age: Number(payload.age) || 24,
-        stats: payload.stats || { matches: 0, runs: 0, wickets: 0, economy: '' },
+        stats: {
+            ...(payload.stats || { matches: 0, runs: 0, wickets: 0, economy: '' }),
+            city: String(payload.city || payload.stats?.city || '').trim()
+        },
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
     };
@@ -692,7 +696,12 @@ export const directUpdatePlayer = async (id: string, payload: any) => {
     if (payload.cricHeroesProfileUrl !== undefined) updateRecord.cric_heroes_profile_url = payload.cricHeroesProfileUrl;
     if (payload.mobile !== undefined) updateRecord.mobile = payload.mobile;
     if (payload.age !== undefined) updateRecord.age = Number(payload.age);
-    if (payload.stats !== undefined) updateRecord.stats = payload.stats;
+    if (payload.stats !== undefined || payload.city !== undefined) {
+        updateRecord.stats = {
+            ...(payload.stats || {}),
+            ...(payload.city !== undefined ? { city: String(payload.city || '').trim() } : {})
+        };
+    }
     if (payload.isReAuction !== undefined) updateRecord.is_re_auction = payload.isReAuction;
 
     const { data, error } = await supabase

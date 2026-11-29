@@ -512,6 +512,11 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                                     <View style={styles.baseBadge}>
                                         <Text style={styles.baseBadgeTxt}>Base: {formatPrice(currentPlayer.basePrice)}</Text>
                                     </View>
+                                    {(currentPlayer.city || currentPlayer.stats?.city) ? (
+                                        <View style={styles.baseBadge}>
+                                            <Text style={styles.baseBadgeTxt}>📍 {currentPlayer.city || currentPlayer.stats?.city}</Text>
+                                        </View>
+                                    ) : null}
                                 </View>
 
                                 {/* Career Stats */}
