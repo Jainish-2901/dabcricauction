@@ -408,11 +408,25 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
         const userId = resolvedUser?._id || resolvedUser?.id;
         const authToken = storedToken || (userId ? `sb_auth_token_${userId}` : null);
 
+        // Ensure socket is actually connected before emitting voice:join
         if (!socket.connected) {
             socket.connect();
+            await new Promise<void>((resolve) => {
+                if (socket.connected) return resolve();
+                const onConnect = () => {
+                    socket.off('connect', onConnect);
+                    resolve();
+                };
+                socket.on('connect', onConnect);
+                // 4-second connection timeout fallback
+                setTimeout(() => {
+                    socket.off('connect', onConnect);
+                    resolve();
+                }, 4000);
+            });
         }
 
-        // Safety timeout: if server doesn't respond in 12s (e.g. Metered TURN fetch hangs), show error
+        // Safety timeout: if server doesn't respond in 15s, show error
         let joinAckReceived = false;
         const joinTimeout = setTimeout(() => {
             if (!joinAckReceived) {
@@ -420,7 +434,7 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
                 setVoiceError('Could not connect to voice room (server timeout). Please try again.');
                 cleanupAllMediaAndPeers();
             }
-        }, 12000);
+        }, 15000);
 
         socket.emit(
             'voice:join',
