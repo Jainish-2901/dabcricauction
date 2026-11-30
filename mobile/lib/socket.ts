@@ -5,10 +5,15 @@ import { getApiUrl } from './api';
 const getSocketUrl = (): string => {
     const envSocket = process.env.EXPO_PUBLIC_SOCKET_URL;
     if (envSocket) return envSocket.replace(/\/$/, '');
-    return getApiUrl();
+    const apiUrl = getApiUrl();
+    if (apiUrl) return apiUrl.replace(/\/$/, '');
+    return 'https://dabcricauction.onrender.com';
 };
 
-export const socket = io(getSocketUrl(), {
+export const socketTargetUrl = getSocketUrl();
+console.log('[Socket] Initializing Socket.IO with target:', socketTargetUrl);
+
+export const socket = io(socketTargetUrl, {
     autoConnect: false,
     transports: ['websocket', 'polling'],
     reconnection: true,
@@ -16,6 +21,18 @@ export const socket = io(getSocketUrl(), {
     reconnectionDelay: 1000,
     reconnectionDelayMax: 5000,
     timeout: 20000
+});
+
+socket.on('connect', () => {
+    console.log('[Socket] Successfully connected with ID:', socket.id);
+});
+
+socket.on('connect_error', (err: any) => {
+    console.warn('[Socket] Connection error:', err?.message || err);
+});
+
+socket.on('disconnect', (reason: string) => {
+    console.log('[Socket] Disconnected. Reason:', reason);
 });
 
 // Smart Keep-Alive: Only ping backend if socket is actively connected (during active bidding room)

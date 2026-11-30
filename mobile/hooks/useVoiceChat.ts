@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Platform, PermissionsAndroid, NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { safeStorage } from '../lib/storage';
-import socket from '../lib/socket';
+import socket, { socketTargetUrl } from '../lib/socket';
 
 // Safely load native WebRTC module so Expo Go doesn't crash on import
 let webrtc: any = null;
@@ -410,21 +410,30 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
 
         // Ensure socket is actually connected before emitting voice:join
         if (!socket.connected) {
+            console.log('[Voice] Socket disconnected, initiating connection to:', socketTargetUrl);
             socket.connect();
             await new Promise<void>((resolve) => {
                 if (socket.connected) return resolve();
                 const onConnect = () => {
                     socket.off('connect', onConnect);
+                    socket.off('connect_error', onError);
                     resolve();
                 };
+                const onError = (e: any) => {
+                    console.warn('[Voice] Socket connect failed:', e?.message || e);
+                };
                 socket.on('connect', onConnect);
-                // 4-second connection timeout fallback
+                socket.on('connect_error', onError);
+                // 5-second connection timeout fallback
                 setTimeout(() => {
                     socket.off('connect', onConnect);
+                    socket.off('connect_error', onError);
                     resolve();
-                }, 4000);
+                }, 5000);
             });
         }
+
+        console.log('[Voice] Emitting voice:join. Socket connected status:', socket.connected, 'ID:', socket.id);
 
         // Safety timeout: if server doesn't respond in 15s, show error
         let joinAckReceived = false;

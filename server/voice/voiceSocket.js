@@ -14,10 +14,12 @@ module.exports = function registerVoiceHandlers(io, socket) {
     // 1. Join Voice Room
     socket.on(EVENTS.JOIN, async (payload = {}, callback) => {
         try {
+            console.log(`[Voice] Incoming JOIN request on socket ${socket.id}:`, payload);
             const { tournamentId, token, userId, isMicOn, platform } = payload;
             const authResult = await authenticateVoiceUser({ token, userId, tournamentId });
 
             if (!authResult.ok) {
+                console.warn(`[Voice] Auth failed for socket ${socket.id}:`, authResult.error);
                 socket.emit(EVENTS.ERROR, { message: authResult.error });
                 if (typeof callback === 'function') callback({ ok: false, error: authResult.error });
                 return;
@@ -77,6 +79,7 @@ module.exports = function registerVoiceHandlers(io, socket) {
             });
 
             if (typeof callback === 'function') {
+                console.log(`[Voice] Successfully joined user ${joinResult.participant.name} (${socket.id}) to tournament ${tournamentId}`);
                 callback({
                     ok: true,
                     selfSocketId: socket.id,
