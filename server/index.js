@@ -60,13 +60,9 @@ app.use(helmet({
 
 // CORS Configuration — permissive to prevent any client or preview domain blocking during live auctions
 app.use(cors({
-    origin: (origin, callback) => {
-        // Always allow in production/preview: web browsers, Vercel preview URLs, mobile webviews
-        callback(null, true);
-    },
+    origin: true,
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin']
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
 }));
 
 app.use(express.json({ limit: '50mb' }));

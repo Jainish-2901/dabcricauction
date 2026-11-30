@@ -143,3 +143,11 @@ async function getIceServers() {
 async function getIceServersForRoom() {
     return DEFAULT_STUN_SERVERS;
 }
+
+module.exports = {
+    MODERATOR_ROLES,
+    getRoleLabel,
+    authenticateVoiceUser,
+    getIceServers,
+    getIceServersForRoom
+};
