@@ -19,7 +19,9 @@ import {
     Crown,
     Wifi,
     WifiOff,
-    AlertCircle
+    AlertCircle,
+    Smartphone,
+    Laptop
 } from 'lucide-react-native';
 import SafeImage from '../SafeImage';
 import { VoiceParticipant } from '../../hooks/useVoiceChat';
@@ -250,6 +252,18 @@ export const VoiceChatPanel: React.FC<VoiceChatPanelProps> = ({
                                             {isSelf && (
                                                 <View style={styles.youBadge}>
                                                     <Text style={styles.youBadgeText}>YOU</Text>
+                                                </View>
+                                            )}
+                                            {/* Platform Badge: App vs Web */}
+                                            {p.platform === 'android' || p.platform === 'ios' ? (
+                                                <View style={styles.appBadge}>
+                                                    <Smartphone size={9} color="#7e22ce" />
+                                                    <Text style={styles.appBadgeText}>App</Text>
+                                                </View>
+                                            ) : (
+                                                <View style={styles.webBadge}>
+                                                    <Laptop size={9} color="#0369a1" />
+                                                    <Text style={styles.webBadgeText}>Web</Text>
                                                 </View>
                                             )}
                                         </View>
@@ -731,6 +745,38 @@ const styles = StyleSheet.create({
         color: '#92400e',
         fontSize: 8,
         fontWeight: '900'
+    },
+    appBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 2,
+        backgroundColor: '#faf5ff',
+        borderColor: '#e9d5ff',
+        borderWidth: 1,
+        paddingHorizontal: 4,
+        paddingVertical: 1,
+        borderRadius: 4
+    },
+    appBadgeText: {
+        color: '#7e22ce',
+        fontSize: 8,
+        fontWeight: '700'
+    },
+    webBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 2,
+        backgroundColor: '#f0f9ff',
+        borderColor: '#bae6fd',
+        borderWidth: 1,
+        paddingHorizontal: 4,
+        paddingVertical: 1,
+        borderRadius: 4
+    },
+    webBadgeText: {
+        color: '#0369a1',
+        fontSize: 8,
+        fontWeight: '700'
     },
     cardRole: {
         color: '#64748b',

@@ -1,6 +1,6 @@
 const EVENTS = require('./voiceEvents');
 const voiceService = require('./voiceService');
-const { authenticateVoiceUser, getIceServers } = require('./voiceUtils');
+const { authenticateVoiceUser, getIceServersForRoom } = require('./voiceUtils');
 
 function voiceRoomChannel(tournamentId) {
     return `voice_room_${tournamentId}`;
@@ -14,7 +14,7 @@ module.exports = function registerVoiceHandlers(io, socket) {
     // 1. Join Voice Room
     socket.on(EVENTS.JOIN, async (payload = {}, callback) => {
         try {
-            const { tournamentId, token, userId, isMicOn } = payload;
+            const { tournamentId, token, userId, isMicOn, platform } = payload;
             const authResult = await authenticateVoiceUser({ token, userId, tournamentId });
 
             if (!authResult.ok) {
@@ -23,7 +23,10 @@ module.exports = function registerVoiceHandlers(io, socket) {
                 return;
             }
 
-            const joinResult = voiceService.joinRoom(tournamentId, socket.id, authResult.user, Boolean(isMicOn));
+            // Was room homogeneous before this join?
+            const wasMixedBefore = voiceService.isMixedPlatformRoom(tournamentId);
+
+            const joinResult = voiceService.joinRoom(tournamentId, socket.id, authResult.user, Boolean(isMicOn), platform || 'web');
             if (!joinResult.ok) {
                 socket.emit(EVENTS.ERROR, { message: joinResult.error });
                 if (typeof callback === 'function') callback({ ok: false, error: joinResult.error });
@@ -46,7 +49,18 @@ module.exports = function registerVoiceHandlers(io, socket) {
 
             socket.join(channel);
 
-            const iceServers = await getIceServers();
+            // Smart ICE: use TURN only when room has both Android and Web participants
+            const isMixedNow = voiceService.isMixedPlatformRoom(tournamentId);
+            const iceServers = await getIceServersForRoom(isMixedNow);
+
+            // If room just became mixed (this join caused it), tell existing participants to upgrade to TURN
+            if (isMixedNow && !wasMixedBefore) {
+                socket.to(channel).emit('voice:ice-upgrade', { iceServers });
+            }
+            // If room was mixed but this join made it homogeneous (shouldn't happen on join, but safe)
+            if (!isMixedNow && wasMixedBefore) {
+                socket.to(channel).emit('voice:ice-downgrade', { iceServers: [...(iceServers)] });
+            }
 
             // Send full participants list to the newly joined user
             socket.emit(EVENTS.PARTICIPANTS, {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mic, MicOff, Hand, ShieldAlert, Crown } from 'lucide-react';
+import { Mic, MicOff, Hand, ShieldAlert, Crown, Laptop, Smartphone } from 'lucide-react';
 import SafeImage from '../SafeImage';
 
 const VoiceParticipantsList = ({
@@ -51,6 +51,18 @@ const VoiceParticipantsList = ({
                                     {isSelf && (
                                         <span className="px-1.5 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-800 text-[9px] font-black uppercase tracking-wider shrink-0">
                                             You
+                                        </span>
+                                    )}
+                                    {/* Platform Badge: App (Mobile) vs Web (Laptop/PC) */}
+                                    {p.platform === 'android' || p.platform === 'ios' ? (
+                                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-purple-50 border border-purple-200 text-purple-700 text-[9px] font-bold shrink-0" title="Joined from Mobile App">
+                                            <Smartphone className="w-2.5 h-2.5 shrink-0" />
+                                            App
+                                        </span>
+                                    ) : (
+                                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-sky-700 text-[9px] font-bold shrink-0" title="Joined from Website">
+                                            <Laptop className="w-2.5 h-2.5 shrink-0" />
+                                            Web
                                         </span>
                                     )}
                                 </div>

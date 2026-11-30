@@ -152,8 +152,18 @@ async function getIceServers() {
     if (meteredApiKey && meteredDomain) {
         try {
             const host = meteredDomain.includes('.') ? meteredDomain : `${meteredDomain}.metered.live`;
-            const resp = await fetch(`https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredApiKey)}`);
-            if (resp.ok) {
+            // 4-second timeout — prevents hanging the voice:join callback if Metered is slow/down
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 4000);
+            let resp;
+            try {
+                resp = await fetch(`https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredApiKey)}`, {
+                    signal: controller.signal
+                });
+            } finally {
+                clearTimeout(timeoutId);
+            }
+            if (resp && resp.ok) {
                 const meteredServers = await resp.json();
                 if (Array.isArray(meteredServers) && meteredServers.length > 0) {
                     const combined = [...DEFAULT_STUN_SERVERS, ...meteredServers];
@@ -163,7 +173,7 @@ async function getIceServers() {
                 }
             }
         } catch (err) {
-            console.warn('[Voice] Metered TURN fetch failed, using fallback env:', err.message);
+            console.warn('[Voice] Metered TURN fetch failed (timeout or error), using STUN fallback:', err.message);
         }
     }
 
@@ -216,5 +226,23 @@ module.exports = {
     MODERATOR_ROLES,
     getRoleLabel,
     authenticateVoiceUser,
-    getIceServers
+    getIceServers,
+    getIceServersForRoom
 };
+
+/**
+ * Returns ICE servers appropriate for the room's platform composition.
+ *  - All Android/iOS only → STUN only (direct P2P, no relay needed)
+ *  - All Web only         → STUN only (direct P2P, no relay needed)
+ *  - Android + Web mix    → STUN + TURN relay (cross-platform NAT traversal)
+ *
+ * @param {boolean} isMixed - true if room has both mobile and web participants
+ */
+async function getIceServersForRoom(isMixed) {
+    if (!isMixed) {
+        // Homogeneous room: STUN only, fastest direct P2P
+        return [...DEFAULT_STUN_SERVERS];
+    }
+    // Mixed room: needs TURN relay for cross-platform ICE
+    return getIceServers();
+}

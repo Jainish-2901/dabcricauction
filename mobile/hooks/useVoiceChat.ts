@@ -27,6 +27,7 @@ export interface VoiceParticipant {
     isModerator: boolean;
     teamName?: string;
     avatar?: string;
+    platform?: 'android' | 'ios' | 'web';   // Device type for badge display
     isMicOn: boolean;
     isAdminMuted: boolean;
     isEffectiveMicOn: boolean;
@@ -411,15 +412,28 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
             socket.connect();
         }
 
+        // Safety timeout: if server doesn't respond in 12s (e.g. Metered TURN fetch hangs), show error
+        let joinAckReceived = false;
+        const joinTimeout = setTimeout(() => {
+            if (!joinAckReceived) {
+                setVoiceStatus('error');
+                setVoiceError('Could not connect to voice room (server timeout). Please try again.');
+                cleanupAllMediaAndPeers();
+            }
+        }, 12000);
+
         socket.emit(
             'voice:join',
             {
                 tournamentId: resolvedTournamentId,
                 token: authToken,
                 userId,
-                isMicOn: micGranted
+                isMicOn: micGranted,
+                platform: Platform.OS === 'ios' ? 'ios' : 'android'   // 'android' | 'ios'
             },
             async (ack: any) => {
+                joinAckReceived = true;
+                clearTimeout(joinTimeout);
                 if (!ack || !ack.ok) {
                     setVoiceStatus('error');
                     setVoiceError(ack?.error || 'Could not join the voice room.');
@@ -698,6 +712,14 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
             if (message) setVoiceError(message);
         };
 
+        // ICE upgrade: server tells us room is now mixed (Android + Web), upgrade to TURN
+        const onIceUpgrade = ({ iceServers: newIce }: any) => {
+            if (Array.isArray(newIce) && newIce.length > 0) {
+                iceServersRef.current = newIce;
+                console.log('[Voice] ICE upgraded to TURN relay (mixed platform room)');
+            }
+        };
+
         const onSocketReconnect = () => {
             if (isJoinedRef.current) {
                 joinVoiceRoom();
@@ -715,6 +737,7 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
         socket.on('voice:moderation-state', onModerationState);
         socket.on('voice:hand-state', onHandState);
         socket.on('voice:error', onVoiceError);
+        socket.on('voice:ice-upgrade', onIceUpgrade);
         socket.on('connect', onSocketReconnect);
 
         return () => {
@@ -729,6 +752,7 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
             socket.off('voice:moderation-state', onModerationState);
             socket.off('voice:hand-state', onHandState);
             socket.off('voice:error', onVoiceError);
+            socket.off('voice:ice-upgrade', onIceUpgrade);
             socket.off('connect', onSocketReconnect);
         };
     }, [closePeerConnection, createPeerConnection, flushPendingCandidates, joinVoiceRoom, syncLocalTrackEnabled]);

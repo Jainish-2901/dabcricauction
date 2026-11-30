@@ -299,7 +299,8 @@ export function useVoiceChat({ tournamentId, user }) {
                 tournamentId,
                 token,
                 userId,
-                isMicOn: micGranted
+                isMicOn: micGranted,
+                platform: 'web'       // Always 'web' for browser clients
             },
             async (ack) => {
                 if (!ack || !ack.ok) {
@@ -581,6 +582,15 @@ export function useVoiceChat({ tournamentId, user }) {
             if (message) setVoiceError(message);
         };
 
+        // ICE upgrade: server tells us room is now mixed (Android + Web), upgrade to TURN
+        const onIceUpgrade = ({ iceServers: newIce }) => {
+            if (Array.isArray(newIce) && newIce.length > 0) {
+                iceServersRef.current = newIce;
+                // Existing peer connections cannot hot-swap ICE servers; renegotiate on next new peer
+                console.log('[Voice] ICE upgraded to TURN relay (mixed platform room)');
+            }
+        };
+
         const onSocketReconnect = () => {
             if (isJoinedRef.current) {
                 // Re-join cleanly after socket reconnect
@@ -599,6 +609,7 @@ export function useVoiceChat({ tournamentId, user }) {
         socket.on('voice:moderation-state', onModerationState);
         socket.on('voice:hand-state', onHandState);
         socket.on('voice:error', onVoiceError);
+        socket.on('voice:ice-upgrade', onIceUpgrade);
         socket.on('connect', onSocketReconnect);
 
         return () => {
@@ -613,6 +624,7 @@ export function useVoiceChat({ tournamentId, user }) {
             socket.off('voice:moderation-state', onModerationState);
             socket.off('voice:hand-state', onHandState);
             socket.off('voice:error', onVoiceError);
+            socket.off('voice:ice-upgrade', onIceUpgrade);
             socket.off('connect', onSocketReconnect);
         };
     }, [closePeerConnection, createPeerConnection, flushPendingCandidates, joinVoiceRoom, syncLocalTrackEnabled]);

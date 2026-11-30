@@ -37,7 +37,18 @@ function getRoomIdBySocket(socketId) {
  * Adds a participant to a tournament voice room.
  * Automatically removes any stale socket entry for the same userId in the same room.
  */
-function joinRoom(tournamentId, socketId, userInfo, initialMicOn = false) {
+/**
+ * Returns true if the room contains both 'android' and 'web' platform participants.
+ * Used to decide whether TURN relay is needed.
+ */
+function isMixedPlatformRoom(tournamentId) {
+    const room = rooms.get(tournamentId);
+    if (!room || room.size === 0) return false;
+    const platforms = new Set(Array.from(room.values()).map(p => p.platform || 'web'));
+    return platforms.has('android') && platforms.has('web');
+}
+
+function joinRoom(tournamentId, socketId, userInfo, initialMicOn = false, platform = 'web') {
     // If socket was previously in another room, remove it first
     const prevRoomId = socketToRoom.get(socketId);
     if (prevRoomId && prevRoomId !== tournamentId) {
@@ -65,6 +76,7 @@ function joinRoom(tournamentId, socketId, userInfo, initialMicOn = false) {
 
     // Preserve any existing admin mute if they just reconnected? Actually, fresh join starts clean unless reconnected,
     // or we can default isAdminMuted to false on fresh join.
+    const resolvedPlatform = ['android', 'ios', 'web'].includes(platform) ? platform : 'web';
     const participant = {
         socketId,
         userId: userInfo.userId,
@@ -74,6 +86,7 @@ function joinRoom(tournamentId, socketId, userInfo, initialMicOn = false) {
         isModerator: Boolean(userInfo.isModerator),
         teamName: userInfo.teamName || '',
         avatar: userInfo.avatar || '',
+        platform: resolvedPlatform,          // 'android' | 'ios' | 'web'
         isMicOn: Boolean(initialMicOn),
         isAdminMuted: false,
         isEffectiveMicOn: Boolean(initialMicOn),
@@ -267,6 +280,7 @@ module.exports = {
     getRoomIdBySocket,
     joinRoom,
     leaveRoom,
+    isMixedPlatformRoom,
     setPersonalMicStatus,
     setSpeakingStatus,
     setAdminMuteParticipant,
