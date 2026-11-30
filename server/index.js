@@ -58,17 +58,15 @@ app.use(helmet({
     contentSecurityPolicy: false // Allows dynamic assets, web fonts and mobile web views
 }));
 
-// CORS Configuration
+// CORS Configuration — permissive to prevent any client or preview domain blocking during live auctions
 app.use(cors({
     origin: (origin, callback) => {
-        if (isAllowedOrigin(origin)) {
-            callback(null, true);
-        } else {
-            callback(new Error('Blocked by CORS policy'));
-        }
+        // Always allow in production/preview: web browsers, Vercel preview URLs, mobile webviews
+        callback(null, true);
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin']
 }));
 
 app.use(express.json({ limit: '50mb' }));
