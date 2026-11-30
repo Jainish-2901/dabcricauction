@@ -128,121 +128,18 @@ async function authenticateVoiceUser({ token, userId, tournamentId }) {
 const DEFAULT_STUN_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' }
 ];
 
-let cachedIceServers = null;
-let cachedIceExpiresAt = 0;
-
 /**
- * Returns WebRTC ICE servers (STUN + TURN).
- * Supports Metered.ca API (`METERED_DOMAIN` + `METERED_API_KEY`) or static `TURN_URL` / `TURN_USERNAME` / `TURN_PASSWORD` env vars.
+ * Returns clean, instant STUN ICE servers for ultra-fast direct P2P.
+ * Zero external API dependency = 0ms latency, zero timeout risk.
  */
 async function getIceServers() {
-    const now = Date.now();
-    if (cachedIceServers && now < cachedIceExpiresAt) {
-        return cachedIceServers;
-    }
-
-    const iceServers = [...DEFAULT_STUN_SERVERS];
-
-    // 1. Dynamic Metered.ca TURN API (20 GB/month free tier)
-    const meteredApiKey = process.env.METERED_API_KEY;
-    const meteredDomain = (process.env.METERED_DOMAIN || process.env.METERED_APP_NAME || '').trim();
-    if (meteredApiKey && meteredDomain) {
-        try {
-            const host = meteredDomain.includes('.') ? meteredDomain : `${meteredDomain}.metered.live`;
-            // 4-second timeout — prevents hanging the voice:join callback if Metered is slow/down
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 4000);
-            let resp;
-            try {
-                resp = await fetch(`https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredApiKey)}`, {
-                    signal: controller.signal
-                });
-            } finally {
-                clearTimeout(timeoutId);
-            }
-            if (resp && resp.ok) {
-                const meteredServers = await resp.json();
-                if (Array.isArray(meteredServers) && meteredServers.length > 0) {
-                    const combined = [...DEFAULT_STUN_SERVERS, ...meteredServers];
-                    cachedIceServers = combined;
-                    cachedIceExpiresAt = now + 10 * 60 * 1000; // Cache 10 mins
-                    return combined;
-                }
-            }
-        } catch (err) {
-            console.warn('[Voice] Metered TURN fetch failed (timeout or error), using STUN fallback:', err.message);
-        }
-    }
-
-    // 2. Static TURN env configuration
-    const turnUrl = process.env.TURN_URL;
-    const turnUsername = process.env.TURN_USERNAME;
-    const turnPassword = process.env.TURN_PASSWORD;
-
-    if (turnUrl) {
-        const urls = turnUrl.split(',').map((u) => u.trim()).filter(Boolean);
-        if (urls.length > 0) {
-            iceServers.push({
-                urls: urls.length === 1 ? urls[0] : urls,
-                username: turnUsername || undefined,
-                credential: turnPassword || undefined
-            });
-        }
-    } else if (turnUsername && turnPassword) {
-        // Auto-configure global.relay.metered.ca if credentials are provided without TURN_URL
-        iceServers.push(
-            {
-                urls: 'turn:global.relay.metered.ca:80',
-                username: turnUsername,
-                credential: turnPassword
-            },
-            {
-                urls: 'turn:global.relay.metered.ca:80?transport=tcp',
-                username: turnUsername,
-                credential: turnPassword
-            },
-            {
-                urls: 'turn:global.relay.metered.ca:443',
-                username: turnUsername,
-                credential: turnPassword
-            },
-            {
-                urls: 'turns:global.relay.metered.ca:443?transport=tcp',
-                username: turnUsername,
-                credential: turnPassword
-            }
-        );
-    }
-
-    cachedIceServers = iceServers;
-    cachedIceExpiresAt = now + 60 * 1000; // Cache 1 min for static config
-    return iceServers;
+    return DEFAULT_STUN_SERVERS;
 }
 
-module.exports = {
-    MODERATOR_ROLES,
-    getRoleLabel,
-    authenticateVoiceUser,
-    getIceServers,
-    getIceServersForRoom
-};
-
-/**
- * Returns ICE servers appropriate for the room's platform composition.
- *  - All Android/iOS only → STUN only (direct P2P, no relay needed)
- *  - All Web only         → STUN only (direct P2P, no relay needed)
- *  - Android + Web mix    → STUN + TURN relay (cross-platform NAT traversal)
- *
- * @param {boolean} isMixed - true if room has both mobile and web participants
- */
-async function getIceServersForRoom(isMixed) {
-    if (!isMixed) {
-        // Homogeneous room: STUN only, fastest direct P2P
-        return [...DEFAULT_STUN_SERVERS];
-    }
-    // Mixed room: needs TURN relay for cross-platform ICE
-    return getIceServers();
+async function getIceServersForRoom() {
+    return DEFAULT_STUN_SERVERS;
 }

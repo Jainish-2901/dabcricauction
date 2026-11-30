@@ -408,42 +408,9 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
         const userId = resolvedUser?._id || resolvedUser?.id;
         const authToken = storedToken || (userId ? `sb_auth_token_${userId}` : null);
 
-        // Ensure socket is actually connected before emitting voice:join
         if (!socket.connected) {
-            console.log('[Voice] Socket disconnected, initiating connection to:', socketTargetUrl);
             socket.connect();
-            await new Promise<void>((resolve) => {
-                if (socket.connected) return resolve();
-                const onConnect = () => {
-                    socket.off('connect', onConnect);
-                    socket.off('connect_error', onError);
-                    resolve();
-                };
-                const onError = (e: any) => {
-                    console.warn('[Voice] Socket connect failed:', e?.message || e);
-                };
-                socket.on('connect', onConnect);
-                socket.on('connect_error', onError);
-                // 5-second connection timeout fallback
-                setTimeout(() => {
-                    socket.off('connect', onConnect);
-                    socket.off('connect_error', onError);
-                    resolve();
-                }, 5000);
-            });
         }
-
-        console.log('[Voice] Emitting voice:join. Socket connected status:', socket.connected, 'ID:', socket.id);
-
-        // Safety timeout: if server doesn't respond in 15s, show error
-        let joinAckReceived = false;
-        const joinTimeout = setTimeout(() => {
-            if (!joinAckReceived) {
-                setVoiceStatus('error');
-                setVoiceError('Could not connect to voice room (server timeout). Please try again.');
-                cleanupAllMediaAndPeers();
-            }
-        }, 15000);
 
         socket.emit(
             'voice:join',
@@ -452,11 +419,9 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
                 token: authToken,
                 userId,
                 isMicOn: micGranted,
-                platform: Platform.OS === 'ios' ? 'ios' : 'android'   // 'android' | 'ios'
+                platform: Platform.OS === 'ios' ? 'ios' : 'android'
             },
             async (ack: any) => {
-                joinAckReceived = true;
-                clearTimeout(joinTimeout);
                 if (!ack || !ack.ok) {
                     setVoiceStatus('error');
                     setVoiceError(ack?.error || 'Could not join the voice room.');

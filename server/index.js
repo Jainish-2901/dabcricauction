@@ -42,13 +42,10 @@ const isAllowedOrigin = (origin) => {
 
 const io = new Server(httpServer, {
     cors: {
-        origin: (origin, callback) => {
-            if (isAllowedOrigin(origin)) return callback(null, true);
-            return callback(new Error('Not allowed by Socket CORS'));
-        },
+        origin: "*",
         methods: ["GET", "POST"]
     },
-    maxHttpBufferSize: 1e6, // 1 MB max socket payload to prevent memory DoS
+    maxHttpBufferSize: 5e6, // 5 MB max payload for WebRTC SDP & ICE
     pingInterval: 20000,
     pingTimeout: 25000,
     transports: ['websocket', 'polling']
