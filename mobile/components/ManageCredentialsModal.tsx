@@ -212,8 +212,8 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
         setCategory(cred.category || 'All-Rounder');
         setBattingStyle(cred.battingStyle || 'Right Handed');
         setBowlingStyle(cred.bowlingStyle || 'Right-arm Fast');
-        setCaptainPrice((cred.captainPrice || 15).toString());
-        setAge((cred.age || 28).toString());
+        setCaptainPrice((cred.captainPrice ?? 0).toString());
+        setAge((cred.age ?? 28).toString());
         setCity(cred.city || cred.stats?.city || '');
         setCricHeroesProfileUrl(cred.cricHeroesProfileUrl || '');
         setFormVisible(true);

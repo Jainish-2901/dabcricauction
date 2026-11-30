@@ -12,6 +12,7 @@ const registerVoiceHandlers = require('./voice/voiceSocket');
 dotenv.config();
 
 const app = express();
+app.set('trust proxy', 1); // Required behind Render/Vercel reverse proxies so rate-limiting uses real client IP
 const httpServer = createServer(app);
 
 // Trusted origins for CORS
@@ -24,11 +25,30 @@ const allowedOrigins = [
     process.env.APP_URL
 ].filter(Boolean);
 
+const isAllowedOrigin = (origin) => {
+    if (!origin) return true; // Mobile apps (React Native / Expo) & curl/server-to-server
+    if (allowedOrigins.includes(origin)) return true;
+    if (/^https:\/\/dabcricauction[a-z0-9-]*\.vercel\.app$/i.test(origin)) return true;
+    if (
+        origin.startsWith('http://localhost:') ||
+        origin.startsWith('http://127.0.0.1:') ||
+        origin.startsWith('http://192.168.') ||
+        origin.startsWith('http://10.')
+    ) {
+        return true;
+    }
+    return false;
+};
+
 const io = new Server(httpServer, {
     cors: {
-        origin: "*",
+        origin: (origin, callback) => {
+            if (isAllowedOrigin(origin)) return callback(null, true);
+            return callback(new Error('Not allowed by Socket CORS'));
+        },
         methods: ["GET", "POST"]
     },
+    maxHttpBufferSize: 1e6, // 1 MB max socket payload to prevent memory DoS
     pingInterval: 20000,
     pingTimeout: 25000,
     transports: ['websocket', 'polling']
@@ -44,10 +64,10 @@ app.use(helmet({
 // CORS Configuration
 app.use(cors({
     origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin) || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:') || origin.startsWith('http://192.168.') || origin.startsWith('http://10.')) {
+        if (isAllowedOrigin(origin)) {
             callback(null, true);
         } else {
-            callback(null, true); // Allow during transition but validated
+            callback(new Error('Blocked by CORS policy'));
         }
     },
     credentials: true,
@@ -57,13 +77,19 @@ app.use(cors({
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Input sanitization middleware: strip dangerous <script> tags from string fields
+// Input sanitization & prototype-pollution protection middleware
 app.use((req, res, next) => {
     if (req.body && typeof req.body === 'object') {
         const sanitizeObj = (obj) => {
             for (const key of Object.keys(obj)) {
+                if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+                    delete obj[key];
+                    continue;
+                }
                 if (typeof obj[key] === 'string') {
-                    obj[key] = obj[key].replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+                    obj[key] = obj[key]
+                        .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+                        .replace(/javascript:/gi, '');
                 } else if (obj[key] && typeof obj[key] === 'object') {
                     sanitizeObj(obj[key]);
                 }
@@ -74,12 +100,13 @@ app.use((req, res, next) => {
     next();
 });
 
-// Rate Limiting Layers
+// Rate Limiting Layers (per real IP via trust proxy)
 const generalApiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 600, // 600 requests per 15 minutes per IP
     standardHeaders: true,
     legacyHeaders: false,
+    skip: (req) => req.path === '/health',
     message: { error: 'Too many requests from this network. Please try again after 15 minutes.' }
 });
 
@@ -99,11 +126,38 @@ const playerRegLimiter = rateLimit({
     message: { error: 'Registration submission limit reached for this network. Please try again later.' }
 });
 
+const heavyExportLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 40, // 40 Excel/PDF exports per 15 minutes per IP
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many export downloads. Please wait a few minutes before exporting again.' }
+});
+
+const uploadLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 60, // 60 uploads/scrapes per 15 minutes per IP
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Upload rate limit reached. Please wait a few minutes.' }
+});
+
 app.use('/api', generalApiLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/reset-password', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
 app.use('/api/tournaments/:id/register-player', playerRegLimiter);
+app.use('/api/tournaments/:id/export-summary-excel', heavyExportLimiter);
+app.use('/api/tournaments/:id/export-summary-pdf', heavyExportLimiter);
+app.use('/api/tournaments/:id/export-teams-excel', heavyExportLimiter);
+app.use('/api/tournaments/:id/export-teams-pdf', heavyExportLimiter);
+app.use('/api/tournaments/:id/export-players-excel', heavyExportLimiter);
+app.use('/api/tournaments/:id/export-players-pdf', heavyExportLimiter);
+app.use('/api/tournaments/:id/export-slots-excel', heavyExportLimiter);
+app.use('/api/tournaments/:id/export-slots-pdf', heavyExportLimiter);
+app.use('/api/upload', uploadLimiter);
+app.use('/api/players/scrape', uploadLimiter);
 
 // Root Health Check Route
 app.get('/', (req, res) => {

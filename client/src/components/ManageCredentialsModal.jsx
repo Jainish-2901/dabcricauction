@@ -157,7 +157,7 @@ const ManageCredentialsModal = ({
         setFormMode('edit');
         setActiveCredId(cred._id);
         setFormRole(cred.role);
-        setFormTeamId(cred.teamId || '');
+        setFormTeamId(cred.teamId?._id || cred.teamId || '');
         setFormUsername(cred.username);
         setFormPassword(cred.plainPassword || '');
         setCaptainName(cred.captainName || cred.username || '');
@@ -165,8 +165,8 @@ const ManageCredentialsModal = ({
         setCategory(cred.category || 'All-Rounder');
         setBattingStyle(cred.battingStyle || 'Right Handed');
         setBowlingStyle(cred.bowlingStyle || 'Right-arm Medium');
-        setCaptainPrice((cred.captainPrice || 15).toString());
-        setAge((cred.age || 28).toString());
+        setCaptainPrice((cred.captainPrice ?? 0).toString());
+        setAge((cred.age ?? 28).toString());
         setCity(cred.city || cred.stats?.city || '');
         setCricHeroesProfileUrl(cred.cricHeroesProfileUrl || '');
         setMatches(cred.stats?.matches?.toString() || '0');

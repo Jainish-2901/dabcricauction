@@ -197,8 +197,38 @@ const loadTournamentBundle = async (tournamentId) => {
         ? credentialsData
         : (Array.isArray(credentialsData?.credentials) ? credentialsData.credentials : []);
 
+    const rawPlayers = players || [];
+    const allPlayers = [...rawPlayers];
+    (teams || []).forEach(t => {
+        const tId = t._id || t.id;
+        const hasCap = allPlayers.some(p => (p.isCaptain || String(p._id || '').startsWith('pl_cap_')) && (p.soldToTeamId === tId || p.teamId === tId));
+        if (t.isOwnerCaptain && !hasCap) {
+            const { ownerCred, captainName, city } = getTeamOwnerAndCaptainInfo(t, credentials, rawPlayers);
+            const capPrice = Number(t.captainPrice ?? ownerCred?.captainPrice ?? 0);
+            allPlayers.push({
+                _id: `owner_cap_${tId}`,
+                tournamentId,
+                name: captainName && captainName !== '-' ? captainName : `${t.name} Captain`,
+                category: ownerCred?.category || 'All-Rounder',
+                battingStyle: ownerCred?.battingStyle || 'Right Handed',
+                bowlingStyle: ownerCred?.bowlingStyle || 'Right-arm Medium',
+                basePrice: capPrice,
+                soldPrice: capPrice,
+                currentBid: capPrice,
+                status: 'sold',
+                isCaptain: true,
+                soldToTeamId: tId,
+                soldToTeamName: t.name,
+                age: ownerCred?.age || 28,
+                city: city && city !== '-' ? city : '',
+                cricHeroesProfileUrl: ownerCred?.cricHeroesProfileUrl || '',
+                stats: ownerCred?.stats || { matches: 0, runs: 0, wickets: 0, economy: '' }
+            });
+        }
+    });
+
     const organizer = tournament.organizer || tournament.adminName || tournament.createdByName || 'Tournament Admin';
-    return { tournament, teams: teams || [], players: players || [], credentials, slots: slots || [], organizer };
+    return { tournament, teams: teams || [], players: allPlayers, credentials, slots: slots || [], organizer };
 };
 
 const getTeamOwnerAndCaptainInfo = (team, credentials = [], players = []) => {

@@ -111,7 +111,33 @@ export const generateTournamentPlayersCSV = (tournament, players = [], teams = [
         'Economy'
     ];
 
-    const rows = (players || []).map(p => {
+    const mergedPlayers = [...(players || [])];
+    (teams || []).forEach(t => {
+        const tId = t._id || t.id;
+        const hasCap = mergedPlayers.some(p => (p.isCaptain || String(p._id || '').startsWith('pl_cap_')) && (p.soldToTeamId === tId || p.teamId === tId));
+        if (t.isOwnerCaptain && !hasCap) {
+            const capPrice = Number(t.captainPrice || 0);
+            mergedPlayers.push({
+                _id: `owner_cap_${tId}`,
+                name: t.captainName || `${t.name} Captain`,
+                category: 'All-Rounder',
+                battingStyle: 'Right Handed',
+                bowlingStyle: 'Right-arm Medium',
+                basePrice: capPrice,
+                soldPrice: capPrice,
+                currentBid: capPrice,
+                soldToTeamId: tId,
+                status: 'sold',
+                isCaptain: true,
+                age: 28,
+                city: '',
+                cricHeroesProfileUrl: '',
+                stats: {}
+            });
+        }
+    });
+
+    const rows = mergedPlayers.map(p => {
         const team = (teams || []).find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
         const soldVal = p.soldPrice || p.sold_price || (p.status === 'sold' ? (p.currentBid || p.basePrice || 0) : 0);
 

@@ -1331,7 +1331,34 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     const filteredPlayers = allDisplayPlayers.filter(p => {
         if (playerSearchQuery.trim()) {
             const q = playerSearchQuery.toLowerCase().trim();
-            if (!p.name?.toLowerCase().includes(q)) return false;
+            const matchedTeam = p.soldToTeamId ? teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId) : null;
+            const teamName = p.soldToTeamName || matchedTeam?.name || '';
+            const teamShort = matchedTeam?.shortName || '';
+            const slotName = p.slotId ? (slots.find(s => s._id === p.slotId)?.name || '') : '';
+            const searchableText = [
+                p.name,
+                p.category,
+                p.city,
+                p.stats?.city,
+                p.battingStyle,
+                p.bowlingStyle,
+                p.mobile,
+                p.age,
+                p.status,
+                p.isCaptain ? 'captain' : '',
+                teamName,
+                teamShort,
+                slotName,
+                p.basePrice,
+                p.soldPrice,
+                p.currentBid,
+                p.stats?.matches,
+                p.stats?.runs,
+                p.stats?.wickets,
+                p.stats?.economy,
+                p.cricHeroesProfileUrl
+            ].filter(v => v !== undefined && v !== null && v !== '').join(' ').toLowerCase();
+            if (!searchableText.includes(q)) return false;
         }
         if (playerRoleFilter !== 'ALL' && p.category !== playerRoleFilter) return false;
         if (playerStatusFilter !== 'ALL') {
@@ -2144,7 +2171,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                 <Search size={14} color="#94a3b8" />
                                 <TextInput
                                     style={styles.searchInput}
-                                    placeholder="Search player by name..."
+                                    placeholder="Search by name, city, role, team, mobile, price..."
                                     placeholderTextColor="#94a3b8"
                                     value={playerSearchQuery}
                                     onChangeText={setPlayerSearchQuery}

@@ -246,9 +246,9 @@ const supaSync = {
                 cric_heroes_profile_url: p.cricHeroesProfileUrl || null,
                 mobile: p.mobile || null,
                 age: Number(p.age) || null,
-                stats: { ...(p.stats || {}), city: (p.city || p.stats?.city || '').trim() },
+                stats: { ...(p.stats || {}), city: (p.city || p.stats?.city || '').trim(), ...(p.isCaptain ? { isCaptain: true } : {}) },
+                city: (p.city || p.stats?.city || '').trim() || null,
                 is_re_auction: Boolean(p.isReAuction),
-                is_captain: Boolean(p.isCaptain),
                 updated_at: new Date().toISOString()
             };
             const { error } = await supabase.from('players').upsert(row, { onConflict: '_id' });
@@ -276,7 +276,9 @@ const supaSync = {
             if (update.soldToTeamId !== undefined) row.sold_to_team_id = update.soldToTeamId;
             if (update.image !== undefined) row.image = update.image;
             if (update.cricHeroesProfileUrl !== undefined) row.cric_heroes_profile_url = update.cricHeroesProfileUrl;
+            if (update.mobile !== undefined) row.mobile = update.mobile;
             if (update.age !== undefined) row.age = Number(update.age);
+            if (update.city !== undefined) row.city = String(update.city || '').trim();
             if (update.stats !== undefined || update.city !== undefined) {
                 const baseStats = update.stats || {};
                 row.stats = update.city !== undefined ? { ...baseStats, city: String(update.city || '').trim() } : baseStats;
@@ -368,6 +370,7 @@ const supaSync = {
                 tournament_id: u.tournamentId || null,
                 team_id: u.teamId || null,
                 team_name: u.teamName || null,
+                city: (u.city || '').trim() || null,
                 updated_at: new Date().toISOString()
             };
             const { error } = await supabase.from('users').upsert(row, { onConflict: '_id' });
@@ -391,6 +394,7 @@ const supaSync = {
             if (update.role !== undefined) row.role = update.role;
             if (update.teamId !== undefined) row.team_id = update.teamId;
             if (update.teamName !== undefined) row.team_name = update.teamName;
+            if (update.city !== undefined) row.city = String(update.city || '').trim();
 
             const { error } = await supabase.from('users').update(row).eq('_id', id);
             if (error) console.error('❌ Supabase updateUser error:', error.message);
@@ -1860,30 +1864,49 @@ const db = {
                     if (hasNewPrice) user.captainPrice = newPrice;
                 }
 
-                writeData(state);
-                if (team) await supaSync.updateTeam(teamId, team);
-                if (user) await supaSync.updateUser(user._id, user);
-
-                return {
-                    _id: id,
+                const newCapPlayer = {
+                    _id: `pl_cap_${teamId}`,
                     tournamentId: team?.tournamentId || user?.tournamentId,
+                    slotId: null,
                     name: team?.captainName || user?.captainName || user?.name || `${team?.name || 'Team'} Captain`,
-                    category: user?.category || 'Captain (All-Rounder)',
-                    battingStyle: user?.battingStyle || 'Right-Hand Bat',
-                    bowlingStyle: user?.bowlingStyle || 'Right-Arm Medium',
+                    category: user?.category || update.category || 'All-Rounder',
+                    battingStyle: user?.battingStyle || update.battingStyle || 'Right Handed',
+                    bowlingStyle: user?.bowlingStyle || update.bowlingStyle || 'Right-arm Medium',
                     basePrice: newPrice,
                     soldPrice: newPrice,
                     currentBid: newPrice,
                     status: 'sold',
                     isCaptain: true,
-                    isDirectOwnerCaptain: true,
                     soldToTeamId: teamId,
-                    soldToTeamName: team?.name,
-                    teamCode: team?.shortName,
+                    teamId,
+                    currentLeadTeamId: teamId,
                     image: team?.captainPhoto || user?.captainPhoto || '',
-                    age: Number(user?.age) || 28,
-                    city: user?.city || '',
-                    cricHeroesProfileUrl: user?.cricHeroesProfileUrl || ''
+                    mobile: update.mobile ?? user?.mobile ?? '',
+                    age: Number(user?.age ?? update.age) || 28,
+                    city: update.city !== undefined ? (update.city || '').trim() : (user?.city || ''),
+                    cricHeroesProfileUrl: user?.cricHeroesProfileUrl || update.cricHeroesProfileUrl || '',
+                    stats: { ...(user?.stats || {}), ...(update.stats || {}), city: update.city !== undefined ? (update.city || '').trim() : (user?.city || '') }
+                };
+                if (!Array.isArray(state.players)) state.players = [];
+                state.players.push(newCapPlayer);
+                if (team) {
+                    team.isOwnerCaptain = true;
+                    team.captainPlayerId = newCapPlayer._id;
+                }
+                if (user) {
+                    user.captainPlayerId = newCapPlayer._id;
+                }
+
+                writeData(state);
+                await supaSync.insertPlayer(newCapPlayer);
+                if (team) await supaSync.updateTeam(teamId, team);
+                if (user) await supaSync.updateUser(user._id, user);
+
+                return {
+                    ...newCapPlayer,
+                    isDirectOwnerCaptain: true,
+                    soldToTeamName: team?.name,
+                    teamCode: team?.shortName
                 };
             }
         }
@@ -2256,8 +2279,36 @@ const db = {
     // --- CSV EXPORT FEED ---
     async exportPlayersCSV(tournamentId) {
         const state = readData();
-        const players = await this.getPlayersByTournament(tournamentId);
+        const rawPlayers = await this.getPlayersByTournament(tournamentId);
         const teams = (state.teams || []).filter(t => t.tournamentId === tournamentId);
+        const users = (state.users || []).filter(u => u.tournamentId === tournamentId);
+
+        const players = [...rawPlayers];
+        teams.forEach(t => {
+            const tId = t._id || t.id;
+            const hasCap = players.some(p => (p.isCaptain || String(p._id || '').startsWith('pl_cap_')) && (p.soldToTeamId === tId || p.teamId === tId));
+            if (t.isOwnerCaptain && !hasCap) {
+                const ownerCred = users.find(u => u.role === 'team_owner' && ((u.teamId?._id || u.teamId) === tId));
+                const capPrice = Number(t.captainPrice ?? ownerCred?.captainPrice ?? 0);
+                players.push({
+                    _id: `owner_cap_${tId}`,
+                    name: t.captainName || ownerCred?.captainName || ownerCred?.name || `${t.name} Captain`,
+                    category: ownerCred?.category || 'All-Rounder',
+                    battingStyle: ownerCred?.battingStyle || 'Right Handed',
+                    bowlingStyle: ownerCred?.bowlingStyle || 'Right-arm Medium',
+                    basePrice: capPrice,
+                    soldPrice: capPrice,
+                    currentBid: capPrice,
+                    soldToTeamId: tId,
+                    status: 'sold',
+                    isCaptain: true,
+                    age: ownerCred?.age || 28,
+                    city: ownerCred?.city || '',
+                    cricHeroesProfileUrl: ownerCred?.cricHeroesProfileUrl || '',
+                    stats: ownerCred?.stats || {}
+                });
+            }
+        });
 
         const headers = [
             'Name',

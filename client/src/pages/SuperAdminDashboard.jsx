@@ -151,8 +151,34 @@ const SuperAdminDashboard = () => {
         const isCap = p.isCaptain || p.isDirectOwnerCaptain;
         if (playerSearchQuery.trim()) {
             const q = playerSearchQuery.toLowerCase().trim();
-            const teamName = p.soldToTeamName || (p.soldToTeamId && teams.find(t => t._id === p.soldToTeamId)?.name) || '';
-            if (!p.name?.toLowerCase().includes(q) && !p.category?.toLowerCase().includes(q) && !teamName.toLowerCase().includes(q)) {
+            const matchedTeam = p.soldToTeamId ? teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId) : null;
+            const teamName = p.soldToTeamName || matchedTeam?.name || '';
+            const teamShort = matchedTeam?.shortName || '';
+            const slotName = p.slotId ? (slots.find(s => s._id === p.slotId)?.name || '') : '';
+            const searchableText = [
+                p.name,
+                p.category,
+                p.city,
+                p.stats?.city,
+                p.battingStyle,
+                p.bowlingStyle,
+                p.mobile,
+                p.age,
+                p.status,
+                isCap ? 'captain' : '',
+                teamName,
+                teamShort,
+                slotName,
+                p.basePrice,
+                p.soldPrice,
+                p.currentBid,
+                p.stats?.matches,
+                p.stats?.runs,
+                p.stats?.wickets,
+                p.stats?.economy,
+                p.cricHeroesProfileUrl
+            ].filter(v => v !== undefined && v !== null && v !== '').join(' ').toLowerCase();
+            if (!searchableText.includes(q)) {
                 return false;
             }
         }
@@ -1411,7 +1437,7 @@ const SuperAdminDashboard = () => {
                                     <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                                     <input
                                         type="text"
-                                        placeholder="Search player by name, role, or team..."
+                                        placeholder="Search by name, city, role, team, mobile, price, status..."
                                         value={playerSearchQuery}
                                         onChange={(e) => setPlayerSearchQuery(e.target.value)}
                                         className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-2 text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
