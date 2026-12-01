@@ -99,6 +99,7 @@ const SuperAdminDashboard = () => {
     const [players, setPlayers] = useState([]);
     const [teams, setTeams] = useState([]);
     const [users, setUsers] = useState([]);
+    const [slots, setSlots] = useState([]);
 
     const [selectedTournament, setSelectedTournament] = useState(null);
     const [hubTournament, setHubTournament] = useState(null);
@@ -154,7 +155,7 @@ const SuperAdminDashboard = () => {
             const matchedTeam = p.soldToTeamId ? teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId) : null;
             const teamName = p.soldToTeamName || matchedTeam?.name || '';
             const teamShort = matchedTeam?.shortName || '';
-            const slotName = p.slotId ? (slots.find(s => s._id === p.slotId)?.name || '') : '';
+            const slotName = p.slotId ? ((slots || []).find(s => s._id === p.slotId || s.id === p.slotId)?.name || '') : '';
             const searchableText = [
                 p.name,
                 p.category,
@@ -201,6 +202,7 @@ const SuperAdminDashboard = () => {
             fetchPlayers();
             fetchTeams();
             fetchUsers();
+            fetchSlots();
             fetchTransfers();
         }
     }, [activeTab, selectedTournament]);
@@ -290,6 +292,17 @@ const SuperAdminDashboard = () => {
             setUsers(res.data || []);
         } catch (err) {
             console.log("Fetch users error", err);
+        }
+    };
+
+    const fetchSlots = async () => {
+        if (!selectedTournament) return;
+        try {
+            const res = await axios.get(`/api/tournaments/${selectedTournament._id}/slots`);
+            setSlots(Array.isArray(res.data) ? res.data : []);
+        } catch (err) {
+            console.log("Fetch slots error", err);
+            setSlots([]);
         }
     };
 
@@ -889,7 +902,10 @@ const SuperAdminDashboard = () => {
                         tournament={selectedTournament}
                         tournamentId={selectedTournament._id}
                         tournamentName={selectedTournament?.name}
-                        onUpdated={fetchPlayers}
+                        onUpdated={() => {
+                            fetchPlayers();
+                            fetchSlots();
+                        }}
                     />
                 </>
             )}
