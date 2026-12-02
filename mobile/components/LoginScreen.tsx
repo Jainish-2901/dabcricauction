@@ -631,14 +631,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                                         <View style={styles.guidanceRow}>
                                             <Shield size={14} color="#2563eb" style={{ marginTop: 2 }} />
                                             <Text style={styles.guidanceText}>
-                                                <Text style={{ fontWeight: '800', color: '#0f172a' }}>Tournament Organizers: </Text>
+                                                <Text style={{ fontWeight: '800', color: colors.text }}>Tournament Organizers: </Text>
                                                 Log in with your registered account.
                                             </Text>
                                         </View>
-                                        <View style={[styles.guidanceRow, { borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingTop: 8 }]}>
+                                        <View style={[styles.guidanceRow, { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 }]}>
                                             <Key size={14} color="#d97706" style={{ marginTop: 2 }} />
                                             <Text style={styles.guidanceText}>
-                                                <Text style={{ fontWeight: '800', color: '#0f172a' }}>Team Owners, Auctioneers &amp; Members: </Text>
+                                                <Text style={{ fontWeight: '800', color: colors.text }}>Team Owners, Auctioneers &amp; Members: </Text>
                                                 Use credentials provided by your organizer.
                                             </Text>
                                         </View>

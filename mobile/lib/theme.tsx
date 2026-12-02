@@ -9,9 +9,12 @@ export interface ThemeColors {
     card: string;
     cardAlt: string;
     border: string;
+    borderLight: string;
     text: string;
     subText: string;
+    textSecondary: string;
     muted: string;
+    textMuted: string;
     inputBg: string;
     headerBg: string;
     tabBarBg: string;
@@ -25,9 +28,12 @@ const LIGHT_COLORS: ThemeColors = {
     card: '#ffffff',
     cardAlt: '#f1f5f9',
     border: '#e2e8f0',
+    borderLight: '#f1f5f9',
     text: '#0f172a',
     subText: '#475569',
+    textSecondary: '#64748b',
     muted: '#64748b',
+    textMuted: '#94a3b8',
     inputBg: '#f8fafc',
     headerBg: '#ffffff',
     tabBarBg: '#ffffff',
@@ -41,9 +47,12 @@ const DARK_COLORS: ThemeColors = {
     card: '#111827',
     cardAlt: '#1e293b',
     border: '#1f2937',
+    borderLight: '#1e293b',
     text: '#f8fafc',
     subText: '#cbd5e1',
+    textSecondary: '#94a3b8',
     muted: '#94a3b8',
+    textMuted: '#64748b',
     inputBg: '#1e293b',
     headerBg: '#0f172a',
     tabBarBg: '#0f172a',
@@ -116,21 +125,33 @@ const DARK_BG_MAP: Record<string, string> = {
     '#f3f4f6': '#1e293b',
     '#e2e8f0': '#334155',
     '#e5e7eb': '#334155',
-    '#eff6ff': '#1e3a8a',
+    '#eff6ff': '#172554',
+    '#fafcff': '#172554',
+    '#f8faff': '#172554',
     '#dbeafe': '#1e3a8a',
-    '#f0fdf4': '#064e3b',
-    '#ecfdf5': '#064e3b',
-    '#dcfce7': '#064e3b',
-    '#fffbeb': '#451a03',
-    '#fef3c7': '#451a03',
-    '#fef9c3': '#451a03',
-    '#fff1f2': '#4c0519',
-    '#ffe4e6': '#4c0519',
-    '#fee2e2': '#4c0519',
-    '#faf5ff': '#2e1065',
+    '#ede9fe': '#2e1065',
+    '#eef2ff': '#1e1b4b',
+    '#e0e7ff': '#1e1b4b',
+    '#f0fdf4': '#0f291e',
+    '#ecfdf5': '#0f291e',
+    '#dcfce7': '#14532d',
+    '#fffbeb': '#1c1917',
+    '#fefce8': '#1c1917',
+    '#fef3c7': '#292524',
+    '#fef9c3': '#292524',
+    '#fff7ed': '#1c1917',
+    '#ffedd5': '#292524',
+    '#fff1f2': '#1f1218',
+    '#fef2f2': '#1f1218',
+    '#ffe4e6': '#3b0d1b',
+    '#fee2e2': '#3b0d1b',
+    '#faf5ff': '#1a1429',
+    '#f5f3ff': '#1a1429',
     '#f3e8ff': '#2e1065',
-    '#f0f9ff': '#0c4a6e',
-    '#e0f2fe': '#0c4a6e'
+    '#fdf2f8': '#1f1221',
+    '#f0f9ff': '#0f2030',
+    '#e0f2fe': '#0c4a6e',
+    '#ecfeff': '#0f2429'
 };
 
 const DARK_BORDER_MAP: Record<string, string> = {
@@ -141,16 +162,18 @@ const DARK_BORDER_MAP: Record<string, string> = {
     '#d1d5db': '#334155',
     '#ffffff': '#1e293b',
     '#fff': '#1e293b',
-    '#bfdbfe': '#1d4ed8',
-    '#93c5fd': '#1d4ed8',
-    '#bbf7d0': '#047857',
-    '#a7f3d0': '#047857',
-    '#fde68a': '#b45309',
-    '#fcd34d': '#b45309',
-    '#fecdd3': '#be123c',
-    '#fecaca': '#be123c',
-    '#e9d5ff': '#6d28d9',
-    '#ddd6fe': '#6d28d9'
+    '#bfdbfe': '#2563eb',
+    '#93c5fd': '#3b82f6',
+    '#c7d2fe': '#4f46e5',
+    '#bbf7d0': '#15803d',
+    '#a7f3d0': '#059669',
+    '#fde68a': '#d97706',
+    '#fcd34d': '#d97706',
+    '#fed7aa': '#ea580c',
+    '#fecdd3': '#e11d48',
+    '#fecaca': '#e11d48',
+    '#e9d5ff': '#7c3aed',
+    '#ddd6fe': '#7c3aed'
 };
 
 const DARK_TEXT_MAP: Record<string, string> = {
@@ -165,19 +188,34 @@ const DARK_TEXT_MAP: Record<string, string> = {
     '#6b7280': '#94a3b8',
     '#2563eb': '#60a5fa',
     '#1d4ed8': '#60a5fa',
+    '#1e40af': '#93c5fd',
+    '#1e3a8a': '#93c5fd',
+    '#1e1b4b': '#c7d2fe',
+    '#312e81': '#a5b4fc',
+    '#3730a3': '#a5b4fc',
+    '#4338ca': '#a5b4fc',
     '#0369a1': '#38bdf8',
     '#059669': '#34d399',
     '#047857': '#34d399',
-    '#15803d': '#34d399',
-    '#16a34a': '#34d399',
+    '#065f46': '#6ee7b7',
+    '#15803d': '#4ade80',
+    '#166534': '#4ade80',
+    '#16a34a': '#4ade80',
     '#b45309': '#fbbf24',
-    '#92400e': '#fbbf24',
+    '#92400e': '#fcd34d',
+    '#78350f': '#fcd34d',
+    '#9a3412': '#fdba74',
+    '#7c2d12': '#fdba74',
     '#d97706': '#fbbf24',
     '#be123c': '#fb7185',
+    '#9f1239': '#fda4af',
+    '#991b1b': '#fca5a5',
     '#e11d48': '#fb7185',
-    '#dc2626': '#fb7185',
+    '#dc2626': '#f87171',
     '#7e22ce': '#c084fc',
-    '#6d28d9': '#c084fc'
+    '#6d28d9': '#c084fc',
+    '#5b21b6': '#d8b4fe',
+    '#4c1d95': '#d8b4fe'
 };
 
 const BORDER_KEYS = ['borderColor', 'borderTopColor', 'borderBottomColor', 'borderLeftColor', 'borderRightColor'] as const;

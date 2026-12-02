@@ -335,14 +335,14 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
 
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <TouchableOpacity 
-                        style={[styles.loginPill, { backgroundColor: '#f1f5f9', borderWidth: 1, borderColor: '#cbd5e1', paddingHorizontal: 10 }]} 
+                        style={[styles.loginPill, { backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 10 }]} 
                         onPress={() => {
                             fetchTournament();
                             toast.success('Updated', 'Live stream data refreshed');
                         }}
                         accessibilityLabel="Refresh data"
                     >
-                        <RotateCcw size={14} color="#334155" />
+                        <RotateCcw size={14} color={colors.textSecondary} />
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.loginPill} onPress={onGoToLogin}>
                         <LogIn size={14} color="#ffffff" />
@@ -418,34 +418,34 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                     {/* Main Stage Card */}
                     {tournament?.status === 'completed' ? (
                         <View style={[styles.card, { alignItems: 'center', paddingVertical: 28 }]}>
-                            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: '#f3e8ff', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
-                                <Trophy size={32} color="#7e22ce" />
+                            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: isDark ? '#1a1429' : '#f3e8ff', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+                                <Trophy size={32} color={isDark ? '#c084fc' : '#7e22ce'} />
                             </View>
-                            <View style={{ backgroundColor: '#f3e8ff', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, marginBottom: 8 }}>
-                                <Text style={{ fontSize: 10, fontWeight: '900', color: '#7e22ce', textTransform: 'uppercase' }}>🏆 AUCTION OFFICIALLY COMPLETED</Text>
+                            <View style={{ backgroundColor: isDark ? '#1a1429' : '#f3e8ff', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, marginBottom: 8 }}>
+                                <Text style={{ fontSize: 10, fontWeight: '900', color: isDark ? '#c084fc' : '#7e22ce', textTransform: 'uppercase' }}>🏆 AUCTION OFFICIALLY COMPLETED</Text>
                             </View>
-                            <Text style={{ fontSize: 16, fontWeight: '900', color: '#1e1b4b', textAlign: 'center', marginBottom: 4 }}>
+                            <Text style={{ fontSize: 16, fontWeight: '900', color: colors.text, textAlign: 'center', marginBottom: 4 }}>
                                 {tournament?.name || 'Tournament'} Auction Concluded!
                             </Text>
-                            <Text style={{ fontSize: 12, color: '#64748b', textAlign: 'center', paddingHorizontal: 16, marginBottom: 16, lineHeight: 18 }}>
+                            <Text style={{ fontSize: 12, color: colors.textSecondary, textAlign: 'center', paddingHorizontal: 16, marginBottom: 16, lineHeight: 18 }}>
                                 All bidding rounds have finished. Final squad rosters are locked!
                             </Text>
                             <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
-                                <View style={{ flex: 1, backgroundColor: '#f8fafc', padding: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#e2e8f0' }}>
-                                    <Text style={{ fontSize: 9, fontWeight: '900', color: '#64748b', textTransform: 'uppercase' }}>Sold</Text>
-                                    <Text style={{ fontSize: 18, fontWeight: '900', color: '#16a34a', marginTop: 2 }}>
+                                <View style={{ flex: 1, backgroundColor: colors.cardAlt, padding: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.border }}>
+                                    <Text style={{ fontSize: 9, fontWeight: '900', color: colors.textSecondary, textTransform: 'uppercase' }}>Sold</Text>
+                                    <Text style={{ fontSize: 18, fontWeight: '900', color: isDark ? '#4ade80' : '#16a34a', marginTop: 2 }}>
                                         {allPlayers.filter(p => p.status === 'sold').length}
                                     </Text>
                                 </View>
-                                <View style={{ flex: 1, backgroundColor: '#f8fafc', padding: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#e2e8f0' }}>
-                                    <Text style={{ fontSize: 9, fontWeight: '900', color: '#64748b', textTransform: 'uppercase' }}>Unsold</Text>
-                                    <Text style={{ fontSize: 18, fontWeight: '900', color: '#dc2626', marginTop: 2 }}>
+                                <View style={{ flex: 1, backgroundColor: colors.cardAlt, padding: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.border }}>
+                                    <Text style={{ fontSize: 9, fontWeight: '900', color: colors.textSecondary, textTransform: 'uppercase' }}>Unsold</Text>
+                                    <Text style={{ fontSize: 18, fontWeight: '900', color: isDark ? '#f87171' : '#dc2626', marginTop: 2 }}>
                                         {allPlayers.filter(p => p.status === 'unsold').length}
                                     </Text>
                                 </View>
-                                <View style={{ flex: 1, backgroundColor: '#f8fafc', padding: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: '#e2e8f0' }}>
-                                    <Text style={{ fontSize: 9, fontWeight: '900', color: '#64748b', textTransform: 'uppercase' }}>Teams</Text>
-                                    <Text style={{ fontSize: 18, fontWeight: '900', color: '#2563eb', marginTop: 2 }}>
+                                <View style={{ flex: 1, backgroundColor: colors.cardAlt, padding: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: colors.border }}>
+                                    <Text style={{ fontSize: 9, fontWeight: '900', color: colors.textSecondary, textTransform: 'uppercase' }}>Teams</Text>
+                                    <Text style={{ fontSize: 18, fontWeight: '900', color: isDark ? '#60a5fa' : '#2563eb', marginTop: 2 }}>
                                         {teams.length}
                                     </Text>
                                 </View>
@@ -661,14 +661,14 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                         </View>
 
                         {/* Search in Slots */}
-                        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 12 }}>
-                            <Search size={14} color="#94a3b8" />
+                        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.inputBg, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 12 }}>
+                            <Search size={14} color={colors.textMuted} />
                             <TextInput
                                 placeholder="Search players in slots..."
-                                placeholderTextColor="#94a3b8"
+                                placeholderTextColor={colors.textMuted}
                                 value={slotMobileSearch}
                                 onChangeText={setSlotMobileSearch}
-                                style={{ flex: 1, fontSize: 12, marginLeft: 6, color: '#0f172a', padding: 0 }}
+                                style={{ flex: 1, fontSize: 12, marginLeft: 6, color: colors.text, padding: 0 }}
                             />
                         </View>
 
@@ -677,9 +677,9 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
                                 <TouchableOpacity
                                     onPress={() => setSelectedSlotMobile('all')}
-                                    style={[{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: '#f1f5f9', marginRight: 6 }, selectedSlotMobile === 'all' && { backgroundColor: '#7e22ce' }]}
+                                    style={[{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.cardAlt, marginRight: 6 }, selectedSlotMobile === 'all' && { backgroundColor: '#7e22ce' }]}
                                 >
-                                    <Text style={[{ fontSize: 11, fontWeight: '800', color: '#475569' }, selectedSlotMobile === 'all' && { color: '#ffffff' }]}>
+                                    <Text style={[{ fontSize: 11, fontWeight: '800', color: colors.textSecondary }, selectedSlotMobile === 'all' && { color: '#ffffff' }]}>
                                         All Slots ({slots.length})
                                     </Text>
                                 </TouchableOpacity>
@@ -690,9 +690,9 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                                         <TouchableOpacity
                                             key={s._id}
                                             onPress={() => setSelectedSlotMobile(s._id)}
-                                            style={[{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: '#f1f5f9', marginRight: 6 }, isSel && { backgroundColor: '#7e22ce' }]}
+                                            style={[{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.cardAlt, marginRight: 6 }, isSel && { backgroundColor: '#7e22ce' }]}
                                         >
-                                            <Text style={[{ fontSize: 11, fontWeight: '800', color: '#475569' }, isSel && { color: '#ffffff' }]}>
+                                            <Text style={[{ fontSize: 11, fontWeight: '800', color: colors.textSecondary }, isSel && { color: '#ffffff' }]}>
                                                 {isActive ? '🔥 ' : ''}{s.name}
                                             </Text>
                                         </TouchableOpacity>
@@ -730,25 +730,25 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                                 const sPending = sPlayers.filter(p => p.status === 'pending' || (isUnsoldSlot && p.status === 'unsold'));
 
                                 return (
-                                    <View key={slot._id} style={{ marginBottom: 16, borderWidth: 1, borderColor: isActive ? '#c084fc' : '#e2e8f0', borderRadius: 14, overflow: 'hidden', backgroundColor: '#ffffff' }}>
+                                    <View key={slot._id} style={{ marginBottom: 16, borderWidth: 1, borderColor: isActive ? (isDark ? '#7e22ce' : '#c084fc') : colors.border, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.card }}>
                                         {/* Slot Header */}
-                                        <View style={{ padding: 10, backgroundColor: isActive ? '#f3e8ff' : '#f8fafc', borderBottomWidth: 1, borderColor: isActive ? '#d8b4fe' : '#e2e8f0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                                        <View style={{ padding: 10, backgroundColor: isActive ? (isDark ? '#1a1429' : '#f3e8ff') : colors.cardAlt, borderBottomWidth: 1, borderColor: isActive ? (isDark ? '#6b21a8' : '#d8b4fe') : colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                                             <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
-                                                <View style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: isActive ? '#7e22ce' : '#cbd5e1', justifyContent: 'center', alignItems: 'center', marginRight: 8 }}>
-                                                    <Text style={{ fontSize: 11, fontWeight: '900', color: isActive ? '#ffffff' : '#334155' }}>
+                                                <View style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: isActive ? '#7e22ce' : (isDark ? '#334155' : '#cbd5e1'), justifyContent: 'center', alignItems: 'center', marginRight: 8 }}>
+                                                    <Text style={{ fontSize: 11, fontWeight: '900', color: isActive ? '#ffffff' : colors.text }}>
                                                         {isUnsoldSlot ? '🔄' : (slot.order || slot.name?.substring(0, 2))}
                                                     </Text>
                                                 </View>
                                                 <View style={{ flex: 1 }}>
                                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                                                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f172a' }} numberOfLines={1}>{slot.name}</Text>
+                                                        <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }} numberOfLines={1}>{slot.name}</Text>
                                                         {isActive && (
                                                             <View style={{ backgroundColor: '#7e22ce', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
                                                                 <Text style={{ fontSize: 8, fontWeight: '900', color: '#ffffff' }}>ACTIVE</Text>
                                                             </View>
                                                         )}
                                                     </View>
-                                                    <Text style={{ fontSize: 10, color: '#64748b', marginTop: 1 }}>
+                                                    <Text style={{ fontSize: 10, color: colors.textSecondary, marginTop: 1 }}>
                                                         Base: ₹{slot.basePrice || 'Player Base'} • {sPlayers.length} total • {sPending.length} upcoming
                                                     </Text>
                                                 </View>
@@ -758,7 +758,7 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                                         {/* Slot Players */}
                                         {sPlayers.length === 0 ? (
                                             <View style={{ padding: 14, alignItems: 'center' }}>
-                                                <Text style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic' }}>No players found in this slot.</Text>
+                                                <Text style={{ fontSize: 11, color: colors.textMuted, fontStyle: 'italic' }}>No players found in this slot.</Text>
                                             </View>
                                         ) : (
                                             sPlayers.map((player, pIdx) => {
@@ -766,35 +766,35 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                                                 const buyer = teams.find(t => t._id === player.soldToTeamId || (t as any).id === player.soldToTeamId);
 
                                                 return (
-                                                    <View key={player._id || pIdx} style={{ flexDirection: 'row', alignItems: 'center', padding: 10, borderBottomWidth: 1, borderColor: '#f1f5f9', backgroundColor: isCur ? '#faf5ff' : '#ffffff' }}>
-                                                        <Text style={{ width: 20, fontSize: 11, color: '#94a3b8', fontWeight: 'bold' }}>{pIdx + 1}</Text>
-                                                        <View style={{ width: 34, height: 34, borderRadius: 8, overflow: 'hidden', backgroundColor: '#f1f5f9', marginRight: 8, justifyContent: 'center', alignItems: 'center' }}>
+                                                    <View key={player._id || pIdx} style={{ flexDirection: 'row', alignItems: 'center', padding: 10, borderBottomWidth: 1, borderColor: colors.borderLight, backgroundColor: isCur ? (isDark ? '#1a1429' : '#faf5ff') : colors.card }}>
+                                                        <Text style={{ width: 20, fontSize: 11, color: colors.textMuted, fontWeight: 'bold' }}>{pIdx + 1}</Text>
+                                                        <View style={{ width: 34, height: 34, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.cardAlt, marginRight: 8, justifyContent: 'center', alignItems: 'center' }}>
                                                             <SafeImage
                                                                 uri={player.image}
                                                                 style={{ width: '100%', height: '100%' }}
                                                                 previewable={true}
                                                                 previewTitle={player.name}
-                                                                fallback={<User size={16} color="#94a3b8" />}
+                                                                fallback={<User size={16} color={colors.textMuted} />}
                                                             />
                                                         </View>
                                                         <View style={{ flex: 1, marginRight: 6 }}>
-                                                            <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f172a' }} numberOfLines={1}>{player.name}</Text>
-                                                            <Text style={{ fontSize: 10, color: '#64748b' }}>
+                                                            <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }} numberOfLines={1}>{player.name}</Text>
+                                                            <Text style={{ fontSize: 10, color: colors.textSecondary }}>
                                                                 {player.category} {player.battingStyle ? `• ${player.battingStyle}` : ''}
                                                             </Text>
                                                         </View>
                                                         <View style={{ alignItems: 'flex-end' }}>
-                                                            <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569' }}>{formatPrice(player.basePrice || slot.basePrice || 0)}</Text>
+                                                            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textSecondary }}>{formatPrice(player.basePrice || slot.basePrice || 0)}</Text>
                                                             {player.status === 'sold' ? (
-                                                                <Text style={{ fontSize: 10, fontWeight: '800', color: '#16a34a' }}>
+                                                                <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#4ade80' : '#16a34a' }}>
                                                                     SOLD: {formatPrice(player.soldPrice || player.sold_price || player.currentBid || 0)} {buyer?.shortName ? `(${buyer.shortName})` : ''}
                                                                 </Text>
                                                             ) : isCur ? (
-                                                                <Text style={{ fontSize: 10, fontWeight: '900', color: '#7e22ce' }}>LIVE NOW</Text>
+                                                                <Text style={{ fontSize: 10, fontWeight: '900', color: isDark ? '#c084fc' : '#7e22ce' }}>LIVE NOW</Text>
                                                             ) : player.status === 'unsold' ? (
-                                                                <Text style={{ fontSize: 10, fontWeight: '700', color: '#d97706' }}>UNSOLD</Text>
+                                                                <Text style={{ fontSize: 10, fontWeight: '700', color: isDark ? '#fbbf24' : '#d97706' }}>UNSOLD</Text>
                                                             ) : (
-                                                                <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748b' }}>UPCOMING</Text>
+                                                                <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textSecondary }}>UPCOMING</Text>
                                                             )}
                                                         </View>
                                                     </View>

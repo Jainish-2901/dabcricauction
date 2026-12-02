@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, TouchableOpacity, Text, SafeAreaView, AppState, AppStateStatus, ActivityIndicator, BackHandler, Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { safeStorage } from './lib/storage';
+import socket from './lib/socket';
 import LoginScreen from './components/LoginScreen';
 import LiveBiddingRoom from './components/LiveBiddingRoom';
 import AdminConsoleScreen from './components/AdminConsoleScreen';
@@ -124,7 +126,20 @@ function AppContent() {
         };
     }, [user, currentScreen, activeTournamentId, prevScreen]);
 
-    // Hardware Back Button Protection: Never allow team owner or auctioneer to fall back to admin dashboard
+    // Role guard: never allow non-superadmin users onto the admin screen
+    useEffect(() => {
+        if (user && user.role !== 'superadmin' && currentScreen === 'admin') {
+            if (user.role === 'auctioneer') {
+                setCurrentScreen('console');
+            } else if (user.role === 'team_owner' || user.role === 'viewer') {
+                setCurrentScreen('bidding');
+            } else {
+                setCurrentScreen('spectator');
+            }
+        }
+    }, [user, currentScreen]);
+
+    // Hardware Back Button Protection: Never allow team owner, member, or auctioneer to fall back to admin dashboard
     useEffect(() => {
         const onBackPress = () => {
             if (currentScreen === 'bidding') {
@@ -132,17 +147,40 @@ function AppContent() {
                     setCurrentScreen('admin');
                     return true;
                 }
-                Alert.alert('Logout', 'Are you sure you want to sign out from the Owner Room?', [
+                Alert.alert('Logout', 'Are you sure you want to sign out?', [
                     { text: 'Cancel', style: 'cancel' },
                     { text: 'Logout', style: 'destructive', onPress: handleLogout }
                 ]);
                 return true;
             }
-            if (currentScreen === 'console' && user?.role !== 'superadmin') {
+            if (currentScreen === 'console') {
+                if (user?.role === 'superadmin') {
+                    setCurrentScreen('admin');
+                    return true;
+                }
                 Alert.alert('Logout', 'Are you sure you want to sign out from the Auction Console?', [
                     { text: 'Cancel', style: 'cancel' },
                     { text: 'Logout', style: 'destructive', onPress: handleLogout }
                 ]);
+                return true;
+            }
+            if (currentScreen === 'spectator') {
+                if (!user) {
+                    setCurrentScreen('login');
+                    return true;
+                }
+                if (user.role === 'superadmin') {
+                    setCurrentScreen('admin');
+                    return true;
+                }
+                Alert.alert('Logout', 'Are you sure you want to sign out?', [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Logout', style: 'destructive', onPress: handleLogout }
+                ]);
+                return true;
+            }
+            if (currentScreen === 'player_registration') {
+                setCurrentScreen(prevScreen === 'admin' && user?.role !== 'superadmin' ? 'login' : prevScreen);
                 return true;
             }
             return false;
@@ -150,19 +188,24 @@ function AppContent() {
 
         const backHandler = BackHandler.addEventListener('hardwareBackPress', onBackPress);
         return () => backHandler.remove();
-    }, [currentScreen, user]);
+    }, [currentScreen, user, prevScreen]);
 
-    // Auto-resolve active tournament ID if missing or placeholder
+    // Auto-resolve active tournament ID strictly scoped to the currently logged-in user
     useEffect(() => {
         const resolveActiveTournament = async () => {
+            if (!user) return;
             if (!activeTournamentId || activeTournamentId === 'tourney_ipl_2026') {
                 try {
-                    const res = await apiFetch('/api/tournaments');
+                    const uid = user?._id || user?.id || '';
+                    const uname = user?.username || '';
+                    const res = await apiFetch(`/api/tournaments?userId=${encodeURIComponent(uid)}&username=${encodeURIComponent(uname)}`);
                     if (res.ok) {
                         const tours = await res.json();
                         if (Array.isArray(tours) && tours.length > 0) {
                             const latest = tours[0]._id || tours[0].id;
                             if (latest) setActiveTournamentId(latest);
+                        } else {
+                            setActiveTournamentId('');
                         }
                     }
                 } catch (e) {
@@ -171,23 +214,29 @@ function AppContent() {
             }
         };
         resolveActiveTournament();
-    }, [activeTournamentId]);
+    }, [activeTournamentId, user]);
 
     const handleLoginSuccess = async (userData: any) => {
         setUser(userData);
-        let tId = userData?.tournamentId || userData?.tournament_id;
+        let tId = userData?.tournamentId || userData?.tournament_id || '';
         if (!tId || tId === 'tourney_ipl_2026') {
             try {
-                const res = await apiFetch('/api/tournaments');
+                const uid = userData?._id || userData?.id || '';
+                const uname = userData?.username || '';
+                const res = await apiFetch(`/api/tournaments?userId=${encodeURIComponent(uid)}&username=${encodeURIComponent(uname)}`);
                 if (res.ok) {
                     const tours = await res.json();
                     if (Array.isArray(tours) && tours.length > 0) {
-                        tId = tours[0]._id || tours[0].id;
+                        tId = tours[0]._id || tours[0].id || '';
+                    } else {
+                        tId = '';
                     }
                 }
-            } catch {}
+            } catch {
+                tId = '';
+            }
         }
-        if (tId) setActiveTournamentId(tId);
+        setActiveTournamentId(tId);
 
         let nextScreen: 'login' | 'admin' | 'console' | 'bidding' | 'spectator' | 'player_registration' = 'spectator';
         if (userData?.role === 'superadmin') {
@@ -201,10 +250,18 @@ function AppContent() {
     };
 
     const handleLogout = async () => {
+        try {
+            if (socket && socket.connected) {
+                socket.disconnect();
+            }
+        } catch {}
         setUser(null);
+        setActiveTournamentId('');
+        setPrevScreen('login');
         setCurrentScreen('login');
         try {
             await safeStorage.removeItem(SESSION_STORAGE_KEY);
+            await AsyncStorage.multiRemove(['token', 'user']);
         } catch (e) {
             console.warn('⚠️ Logout session removal notice:', e);
         }
@@ -279,15 +336,16 @@ function AppContent() {
                     tournamentName="Dab Cric Auction Console"
                     onLogout={handleLogout}
                     canSwitchRole={canSwitchRoles}
-                    onSwitchRole={() => setCurrentScreen('admin')}
-                    onBackToDashboard={() => setCurrentScreen('admin')}
+                    onSwitchRole={canSwitchRoles ? () => setCurrentScreen('admin') : undefined}
+                    onBackToDashboard={canSwitchRoles ? () => setCurrentScreen('admin') : undefined}
                 />
             )}
 
-            {currentScreen === 'admin' && user && (
+            {currentScreen === 'admin' && user && user.role === 'superadmin' && (
                 <SuperAdminScreen
                     user={user}
                     onUpdateUser={(updated: any) => setUser((prev: any) => ({ ...prev, ...updated }))}
+                    onSelectTournamentId={(tId: string) => setActiveTournamentId(tId || '')}
                     onLogout={handleLogout}
                     onLaunchConsole={(tId) => {
                         setActiveTournamentId(tId);
@@ -323,7 +381,13 @@ function AppContent() {
 
                         <TouchableOpacity
                             style={[styles.adminNavItem, currentScreen === 'console' && [styles.adminNavItemActive, { backgroundColor: colors.tabActiveBg }]]}
-                            onPress={() => setCurrentScreen('console')}
+                            onPress={() => {
+                                if (!activeTournamentId) {
+                                    Alert.alert('No Tournament Selected', 'Please create or select one of your tournaments first.');
+                                    return;
+                                }
+                                setCurrentScreen('console');
+                            }}
                         >
                             <Award size={14} color={currentScreen === 'console' ? colors.primary : colors.muted} />
                             <Text style={[styles.adminNavText, { color: colors.muted }, currentScreen === 'console' && { color: colors.primary }]}>Console</Text>
@@ -331,7 +395,13 @@ function AppContent() {
 
                         <TouchableOpacity
                             style={[styles.adminNavItem, currentScreen === 'spectator' && [styles.adminNavItemActive, { backgroundColor: colors.tabActiveBg }]]}
-                            onPress={() => setCurrentScreen('spectator')}
+                            onPress={() => {
+                                if (!activeTournamentId) {
+                                    Alert.alert('No Tournament Selected', 'Please create or select one of your tournaments first.');
+                                    return;
+                                }
+                                setCurrentScreen('spectator');
+                            }}
                         >
                             <Eye size={14} color={currentScreen === 'spectator' ? colors.primary : colors.muted} />
                             <Text style={[styles.adminNavText, { color: colors.muted }, currentScreen === 'spectator' && { color: colors.primary }]}>Spectator</Text>

@@ -993,12 +993,12 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
                         {onBackToDashboard && (
                             <TouchableOpacity onPress={onBackToDashboard} style={styles.backDashBtn}>
-                                <ArrowLeft size={16} color="#0f172a" />
+                                <ArrowLeft size={16} color={colors.text} />
                             </TouchableOpacity>
                         )}
                         <Image
                             source={require('../assets/logo.png')}
-                            style={{ width: 34, height: 34, borderRadius: 8, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0' }}
+                            style={{ width: 34, height: 34, borderRadius: 8, backgroundColor: '#ffffff', borderWidth: 1, borderColor: colors.border }}
                             resizeMode="contain"
                         />
                         <View style={{ flex: 1 }}>
@@ -1016,14 +1016,14 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
 
                         <TouchableOpacity
                             onPress={() => fetchAuctionData(true)}
-                            style={[styles.iconButton, { backgroundColor: '#eff6ff', borderColor: '#bfdbfe' }]}
+                            style={[styles.iconButton, { backgroundColor: isDark ? '#172554' : '#eff6ff', borderColor: isDark ? '#1e40af' : '#bfdbfe' }]}
                             accessibilityLabel="Refresh Data"
                         >
-                            <RotateCcw size={16} color="#2563eb" />
+                            <RotateCcw size={16} color={isDark ? '#60a5fa' : '#2563eb'} />
                         </TouchableOpacity>
 
                         <TouchableOpacity onPress={onLogout} style={styles.iconButton}>
-                            <LogOut size={16} color="#64748b" />
+                            <LogOut size={16} color={colors.textSecondary} />
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -1051,18 +1051,18 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                         style={[styles.actionStripBtn, biddingState === 'break' ? styles.stateBreak : styles.stateBreakInactive]}
                         onPress={handleTakeBreak}
                     >
-                        <Coffee size={12} color={biddingState === 'break' ? '#1d4ed8' : '#64748b'} />
+                        <Coffee size={12} color={biddingState === 'break' ? '#1d4ed8' : colors.textSecondary} />
                         <Text style={[styles.stateTextBreak, biddingState === 'break' && { color: '#1d4ed8' }]}>
                             {biddingState === 'break' ? 'End Break' : 'Break'}
                         </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={[styles.actionStripBtn, { backgroundColor: '#fee2e2', borderColor: '#fca5a5' }]}
+                        style={[styles.actionStripBtn, { backgroundColor: isDark ? '#1f1218' : '#fee2e2', borderColor: isDark ? '#7f1d1d' : '#fca5a5' }]}
                         onPress={handleEndOfficialAuction}
                     >
-                        <Flag size={12} color="#dc2626" />
-                        <Text style={[styles.stateTextBreak, { color: '#dc2626', fontWeight: '900' }]}>
+                        <Flag size={12} color={isDark ? '#f87171' : '#dc2626'} />
+                        <Text style={[styles.stateTextBreak, { color: isDark ? '#f87171' : '#dc2626', fontWeight: '900' }]}>
                             End
                         </Text>
                     </TouchableOpacity>
@@ -1314,8 +1314,8 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                     <View style={styles.card}>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                             <View>
-                                <Text style={{ fontSize: 15, fontWeight: '900', color: '#0f172a' }}>Slots / Sets Manager & Players</Text>
-                                <Text style={{ fontSize: 11, color: '#64748b', fontWeight: '600', marginTop: 2 }}>
+                                <Text style={{ fontSize: 15, fontWeight: '900', color: colors.text }}>Slots / Sets Manager & Players</Text>
+                                <Text style={{ fontSize: 11, color: colors.textSecondary, fontWeight: '600', marginTop: 2 }}>
                                     Browse players slot-by-slot and bring to auction
                                 </Text>
                             </View>
@@ -1330,21 +1330,21 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                         </View>
 
                         {/* Search in Slots */}
-                        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 12 }}>
-                            <Search size={14} color="#94a3b8" />
+                        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.inputBg, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 12 }}>
+                            <Search size={14} color={colors.textMuted} />
                             <TextInput
                                 placeholder="Search players across slots..."
-                                placeholderTextColor="#94a3b8"
+                                placeholderTextColor={colors.textMuted}
                                 value={slotAdminSearch}
                                 onChangeText={setSlotAdminSearch}
-                                style={{ flex: 1, fontSize: 12, marginLeft: 6, color: '#0f172a', padding: 0 }}
+                                style={{ flex: 1, fontSize: 12, marginLeft: 6, color: colors.text, padding: 0 }}
                             />
                         </View>
 
                         {/* Slot Cards */}
                         {slots.length === 0 ? (
                             <View style={{ padding: 24, alignItems: 'center' }}>
-                                <Text style={{ fontSize: 13, color: '#94a3b8', fontStyle: 'italic' }}>No custom slots created for this tournament.</Text>
+                                <Text style={{ fontSize: 13, color: colors.textMuted, fontStyle: 'italic' }}>No custom slots created for this tournament.</Text>
                             </View>
                         ) : (
                             slots.map(slot => {
@@ -1365,25 +1365,25 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                 const sPending = sPlayers.filter(p => p.status === 'pending' || (isUnsoldSlot && p.status === 'unsold'));
 
                                 return (
-                                    <View key={slot._id} style={{ marginBottom: 16, borderWidth: 1, borderColor: isCurrent ? '#c084fc' : '#e2e8f0', borderRadius: 14, overflow: 'hidden', backgroundColor: '#ffffff' }}>
+                                    <View key={slot._id} style={{ marginBottom: 16, borderWidth: 1, borderColor: isCurrent ? (isDark ? '#7e22ce' : '#c084fc') : colors.border, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.card }}>
                                         {/* Slot Header */}
-                                        <View style={{ padding: 10, backgroundColor: isCurrent ? '#f3e8ff' : '#f8fafc', borderBottomWidth: 1, borderColor: isCurrent ? '#d8b4fe' : '#e2e8f0', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                                        <View style={{ padding: 10, backgroundColor: isCurrent ? (isDark ? '#1a1429' : '#f3e8ff') : colors.cardAlt, borderBottomWidth: 1, borderColor: isCurrent ? (isDark ? '#6b21a8' : '#d8b4fe') : colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                                             <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
-                                                <View style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: isCurrent ? '#7e22ce' : '#cbd5e1', justifyContent: 'center', alignItems: 'center', marginRight: 8 }}>
-                                                    <Text style={{ fontSize: 11, fontWeight: '900', color: isCurrent ? '#ffffff' : '#334155' }}>
+                                                <View style={{ width: 26, height: 26, borderRadius: 6, backgroundColor: isCurrent ? '#7e22ce' : (isDark ? '#334155' : '#cbd5e1'), justifyContent: 'center', alignItems: 'center', marginRight: 8 }}>
+                                                    <Text style={{ fontSize: 11, fontWeight: '900', color: isCurrent ? '#ffffff' : colors.text }}>
                                                         {isUnsoldSlot ? '🔄' : (slot.order || slot.name?.substring(0, 2))}
                                                     </Text>
                                                 </View>
                                                 <View style={{ flex: 1 }}>
                                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                                                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f172a' }} numberOfLines={1}>{slot.name}</Text>
+                                                        <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }} numberOfLines={1}>{slot.name}</Text>
                                                         {isCurrent && (
                                                             <View style={{ backgroundColor: '#7e22ce', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
                                                                 <Text style={{ fontSize: 8, fontWeight: '900', color: '#ffffff' }}>ACTIVE</Text>
                                                             </View>
                                                         )}
                                                     </View>
-                                                    <Text style={{ fontSize: 10, color: '#64748b', marginTop: 1 }}>
+                                                    <Text style={{ fontSize: 10, color: colors.textSecondary, marginTop: 1 }}>
                                                         Base: ₹{slot.basePrice || 'Player Base'} • {sPlayers.length} total • {sPending.length} upcoming
                                                     </Text>
                                                 </View>
@@ -1402,26 +1402,26 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                         {/* Slot Players */}
                                         {sPlayers.length === 0 ? (
                                             <View style={{ padding: 14, alignItems: 'center' }}>
-                                                <Text style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic' }}>No players found in this slot.</Text>
+                                                <Text style={{ fontSize: 11, color: colors.textMuted, fontStyle: 'italic' }}>No players found in this slot.</Text>
                                             </View>
                                         ) : (
                                             sPlayers.map((p, pIdx) => {
                                                 const isCur = currentPlayer?._id === p._id;
                                                 return (
-                                                    <View key={p._id || pIdx} style={{ flexDirection: 'row', alignItems: 'center', padding: 10, borderBottomWidth: 1, borderColor: '#f1f5f9', backgroundColor: isCur ? '#faf5ff' : '#ffffff' }}>
-                                                        <Text style={{ width: 20, fontSize: 11, color: '#94a3b8', fontWeight: 'bold' }}>{pIdx + 1}</Text>
-                                                        <View style={{ width: 34, height: 34, borderRadius: 8, overflow: 'hidden', backgroundColor: '#f1f5f9', marginRight: 8, justifyContent: 'center', alignItems: 'center' }}>
+                                                    <View key={p._id || pIdx} style={{ flexDirection: 'row', alignItems: 'center', padding: 10, borderBottomWidth: 1, borderColor: colors.borderLight, backgroundColor: isCur ? (isDark ? '#1a1429' : '#faf5ff') : colors.card }}>
+                                                        <Text style={{ width: 20, fontSize: 11, color: colors.textMuted, fontWeight: 'bold' }}>{pIdx + 1}</Text>
+                                                        <View style={{ width: 34, height: 34, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.cardAlt, marginRight: 8, justifyContent: 'center', alignItems: 'center' }}>
                                                             <SafeImage
                                                                 uri={p.image}
                                                                 style={{ width: '100%', height: '100%' }}
                                                                 previewable={true}
                                                                 previewTitle={p.name}
-                                                                fallback={<Text style={{ fontSize: 12, fontWeight: 'bold', color: '#94a3b8' }}>{p.name?.substring(0, 1)}</Text>}
+                                                                fallback={<Text style={{ fontSize: 12, fontWeight: 'bold', color: colors.textMuted }}>{p.name?.substring(0, 1)}</Text>}
                                                             />
                                                         </View>
                                                         <View style={{ flex: 1, marginRight: 6 }}>
-                                                            <Text style={{ fontSize: 13, fontWeight: '800', color: '#0f172a' }} numberOfLines={1}>{p.name}</Text>
-                                                            <Text style={{ fontSize: 10, color: '#64748b' }}>
+                                                            <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }} numberOfLines={1}>{p.name}</Text>
+                                                            <Text style={{ fontSize: 10, color: colors.textSecondary }}>
                                                                 {p.category} • {formatPrice(p.basePrice || slot.basePrice || 0)}
                                                             </Text>
                                                         </View>
@@ -1431,7 +1431,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                                                     <Text style={{ fontSize: 9, fontWeight: '900', color: '#ffffff' }}>LIVE NOW</Text>
                                                                 </View>
                                                             ) : p.status === 'sold' ? (
-                                                                <Text style={{ fontSize: 10, fontWeight: '800', color: '#16a34a' }}>
+                                                                <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#4ade80' : '#16a34a' }}>
                                                                     SOLD {formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice)}
                                                                 </Text>
                                                             ) : (
@@ -1850,7 +1850,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                             <Text style={styles.teamsTitle}>Connected Teams ({teams.length})</Text>
                         </View>
                         <TouchableOpacity
-                            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#ecfdf5', borderWidth: 1, borderColor: '#a7f3d0', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: isDark ? '#0f291e' : '#ecfdf5', borderWidth: 1, borderColor: isDark ? '#166534' : '#a7f3d0', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}
                             onPress={() => handleExportCSVAction({
                                 type: 'summary',
                                 tournament,
@@ -1858,8 +1858,8 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                 players
                             })}
                         >
-                            <FileText size={12} color="#047857" />
-                            <Text style={{ fontSize: 10, fontWeight: '800', color: '#047857' }}>Summary CSV</Text>
+                            <FileText size={12} color={isDark ? '#4ade80' : '#047857'} />
+                            <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#4ade80' : '#047857' }}>Summary CSV</Text>
                         </TouchableOpacity>
                     </View>
 
@@ -1977,34 +1977,34 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
 
                     <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                         <TouchableOpacity
-                            style={[styles.poolStatMiniCard, { backgroundColor: '#f8fafc', borderColor: '#e2e8f0' }]}
+                            style={[styles.poolStatMiniCard, { backgroundColor: colors.cardAlt, borderColor: colors.border }]}
                             onPress={() => { setPlayerFilter('pending'); setConsoleTab('players'); }}
                         >
-                            <Text style={[styles.poolStatCount, { color: '#0f172a' }]}>{pendingPlayers.length}</Text>
+                            <Text style={[styles.poolStatCount, { color: colors.text }]}>{pendingPlayers.length}</Text>
                             <Text style={styles.poolStatLabel}>PENDING</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.poolStatMiniCard, { backgroundColor: '#fffbeb', borderColor: '#fde68a' }]}
+                            style={[styles.poolStatMiniCard, { backgroundColor: isDark ? '#1c1917' : '#fffbeb', borderColor: isDark ? '#78350f' : '#fde68a' }]}
                             onPress={() => { setPlayerFilter('passed'); setConsoleTab('players'); }}
                         >
-                            <Text style={[styles.poolStatCount, { color: '#b45309' }]}>{passedPlayers.length}</Text>
+                            <Text style={[styles.poolStatCount, { color: isDark ? '#fbbf24' : '#b45309' }]}>{passedPlayers.length}</Text>
                             <Text style={styles.poolStatLabel}>PASSED</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.poolStatMiniCard, { backgroundColor: '#fef2f2', borderColor: '#fecaca' }]}
+                            style={[styles.poolStatMiniCard, { backgroundColor: isDark ? '#1f1218' : '#fef2f2', borderColor: isDark ? '#7f1d1d' : '#fecaca' }]}
                             onPress={() => { setPlayerFilter('unsold'); setConsoleTab('players'); }}
                         >
-                            <Text style={[styles.poolStatCount, { color: '#dc2626' }]}>{unsoldPlayers.length}</Text>
+                            <Text style={[styles.poolStatCount, { color: isDark ? '#f87171' : '#dc2626' }]}>{unsoldPlayers.length}</Text>
                             <Text style={styles.poolStatLabel}>UNSOLD</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.poolStatMiniCard, { backgroundColor: '#f0fdf4', borderColor: '#bbf7d0' }]}
+                            style={[styles.poolStatMiniCard, { backgroundColor: isDark ? '#0f291e' : '#f0fdf4', borderColor: isDark ? '#166534' : '#bbf7d0' }]}
                             onPress={() => { setPlayerFilter('sold'); setConsoleTab('players'); }}
                         >
-                            <Text style={[styles.poolStatCount, { color: '#15803d' }]}>{soldPlayers.length}</Text>
+                            <Text style={[styles.poolStatCount, { color: isDark ? '#4ade80' : '#15803d' }]}>{soldPlayers.length}</Text>
                             <Text style={styles.poolStatLabel}>SOLD</Text>
                         </TouchableOpacity>
                     </View>

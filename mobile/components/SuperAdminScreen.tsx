@@ -101,6 +101,7 @@ export type SuperAdminTab = 'tournaments' | 'teams' | 'players' | 'slots' | 'cre
 export interface SuperAdminScreenProps {
     user?: any;
     onUpdateUser?: (updated: any) => void;
+    onSelectTournamentId?: (tournamentId: string) => void;
     onLogout: () => void;
     onLaunchConsole: (tournamentId: string) => void;
     onLaunchBiddingRoom: (tournamentId: string) => void;
@@ -111,6 +112,7 @@ export interface SuperAdminScreenProps {
 export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     user,
     onUpdateUser,
+    onSelectTournamentId,
     onLogout,
     onLaunchConsole,
     onLaunchBiddingRoom,
@@ -121,6 +123,12 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     const styles = useThemedStyles(rawStyles);
     const [tournaments, setTournaments] = useState<any[]>([]);
     const [selectedTournament, setSelectedTournament] = useState<any>(null);
+
+    useEffect(() => {
+        if (onSelectTournamentId) {
+            onSelectTournamentId(selectedTournament?._id || selectedTournament?.id || '');
+        }
+    }, [selectedTournament?._id, selectedTournament?.id]);
     const { largeUnit, smallUnit, largeName, smallName, isKtoL, formatAmount, formatPrice } = getBudgetUnits(selectedTournament);
     const [hubModalVisible, setHubModalVisible] = useState(false);
     const [credentialsModalVisible, setCredentialsModalVisible] = useState(false);
@@ -1409,18 +1417,18 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <TouchableOpacity
                         onPress={() => setProfileModalVisible(true)}
-                        style={[styles.logoutBtn, { borderColor: '#cbd5e1', backgroundColor: '#f8fafc' }]}
+                        style={[styles.logoutBtn, { borderColor: colors.border, backgroundColor: colors.cardAlt }]}
                     >
-                        <User size={15} color="#1e293b" />
+                        <User size={15} color={colors.text} />
                     </TouchableOpacity>
                     <TouchableOpacity
                         onPress={() => checkForAppUpdates(true)}
-                        style={[styles.logoutBtn, { borderColor: '#bfdbfe', backgroundColor: '#eff6ff' }]}
+                        style={[styles.logoutBtn, { borderColor: isDark ? '#2563eb' : '#bfdbfe', backgroundColor: isDark ? '#172554' : '#eff6ff' }]}
                     >
-                        <RefreshCw size={14} color="#2563eb" />
+                        <RefreshCw size={14} color={isDark ? '#60a5fa' : '#2563eb'} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={onLogout} style={styles.logoutBtn}>
-                        <LogOut size={16} color="#64748b" />
+                        <LogOut size={16} color={colors.muted} />
                     </TouchableOpacity>
                 </View>
             </View>
@@ -1915,10 +1923,10 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                         setEditingTeamData(tm);
                                                         setAddTeamModalVisible(true);
                                                     }}
-                                                    style={[styles.deleteIcon, { backgroundColor: '#eff6ff', borderRadius: 8, borderWidth: 1, borderColor: '#bfdbfe' }]}
+                                                    style={[styles.deleteIcon, { backgroundColor: isDark ? '#172554' : '#eff6ff', borderRadius: 8, borderWidth: 1, borderColor: isDark ? '#1e40af' : '#bfdbfe' }]}
                                                     accessibilityLabel="Edit Team"
                                                 >
-                                                    <Edit2 size={13} color="#2563eb" />
+                                                    <Edit2 size={13} color={isDark ? '#60a5fa' : '#2563eb'} />
                                                 </TouchableOpacity>
                                                 <TouchableOpacity
                                                     onPress={() => handleDeleteTeam(tm._id, tm.name)}
@@ -2308,23 +2316,23 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                         {p.status === 'injured' && (
                                                             <TouchableOpacity
                                                                 onPress={() => handleMoveInjuredToUnsold(p)}
-                                                                style={{ backgroundColor: '#fffbeb', borderColor: '#fde68a', borderWidth: 1, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}
+                                                                style={{ backgroundColor: isDark ? '#1c1917' : '#fffbeb', borderColor: isDark ? '#78350f' : '#fde68a', borderWidth: 1, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}
                                                             >
-                                                                <ArrowRight size={10} color="#d97706" />
-                                                                <Text style={{ fontSize: 10, fontWeight: '800', color: '#b45309' }}>Move to Unsold</Text>
+                                                                <ArrowRight size={10} color={isDark ? '#fbbf24' : '#d97706'} />
+                                                                <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#fbbf24' : '#b45309' }}>Move to Unsold</Text>
                                                             </TouchableOpacity>
                                                         )}
                                                         {!isCap && p.status !== 'sold' && p.status !== 'injured' && (
                                                             <TouchableOpacity
                                                                 onPress={() => handleOpenDirectSell(p)}
-                                                                style={{ backgroundColor: '#ecfdf5', borderColor: '#a7f3d0', borderWidth: 1, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}
+                                                                style={{ backgroundColor: isDark ? '#0f291e' : '#ecfdf5', borderColor: isDark ? '#166534' : '#a7f3d0', borderWidth: 1, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}
                                                             >
-                                                                <Gavel size={10} color="#059669" />
-                                                                <Text style={{ fontSize: 10, fontWeight: '800', color: '#047857' }}>Sell to Team</Text>
+                                                                <Gavel size={10} color={isDark ? '#4ade80' : '#059669'} />
+                                                                <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#4ade80' : '#047857' }}>Sell to Team</Text>
                                                             </TouchableOpacity>
                                                         )}
                                                         {teamAssigned && (
-                                                            <View style={{ backgroundColor: '#eff6ff', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                                            <View style={{ backgroundColor: isDark ? '#172554' : '#eff6ff', borderWidth: isDark ? 1 : 0, borderColor: '#1e40af', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                                                                 {teamLogo ? (
                                                                     <SafeImage
                                                                         uri={teamLogo}
@@ -2333,7 +2341,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                                         previewTitle={teamAssigned}
                                                                     />
                                                                 ) : null}
-                                                                <Text style={{ fontSize: 10, fontWeight: '800', color: '#1d4ed8' }}>
+                                                                <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#93c5fd' : '#1d4ed8' }}>
                                                                     {teamAssigned}
                                                                 </Text>
                                                             </View>
@@ -2347,10 +2355,10 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                         setEditingPlayerData(p);
                                                         setAddPlayerModalVisible(true);
                                                     }}
-                                                    style={[styles.deleteIcon, { backgroundColor: '#eff6ff', borderRadius: 8, borderWidth: 1, borderColor: '#bfdbfe' }]}
+                                                    style={[styles.deleteIcon, { backgroundColor: isDark ? '#172554' : '#eff6ff', borderRadius: 8, borderWidth: 1, borderColor: isDark ? '#1e40af' : '#bfdbfe' }]}
                                                     accessibilityLabel="Edit Player"
                                                 >
-                                                    <Edit2 size={13} color="#2563eb" />
+                                                    <Edit2 size={13} color={isDark ? '#60a5fa' : '#2563eb'} />
                                                 </TouchableOpacity>
                                                 <TouchableOpacity
                                                     onPress={() => handleDeletePlayer(p._id, p.name)}
@@ -2371,9 +2379,9 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                     {/* ========================================================================= */}
                     {activeTab === 'slots' && (
                         <View>
-                            <View style={[styles.scopeBanner, { backgroundColor: '#f5f3ff', borderColor: '#ddd6fe' }]}>
-                                <Layers size={14} color="#7c3aed" />
-                                <Text style={[styles.scopeBannerText, { color: '#6d28d9' }]} numberOfLines={1}>
+                            <View style={[styles.scopeBanner, { backgroundColor: isDark ? '#1a1429' : '#f5f3ff', borderColor: isDark ? '#7c3aed' : '#ddd6fe' }]}>
+                                <Layers size={14} color={isDark ? '#c084fc' : '#7c3aed'} />
+                                <Text style={[styles.scopeBannerText, { color: isDark ? '#d8b4fe' : '#6d28d9' }]} numberOfLines={1}>
                                     Configure Slots / Sets for: <Text style={{ fontWeight: '900' }}>{selectedTournament?.name}</Text>
                                 </Text>
                             </View>
@@ -2597,15 +2605,15 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
-                                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#cbd5e1', paddingVertical: 9, paddingHorizontal: 10, borderRadius: 10 }}
+                                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 10 }}
                                     onPress={async () => {
                                         const csv = buildSlotsAssignmentTemplateCSV(slots, allDisplayPlayers);
                                         await ExpoClipboard.setStringAsync(csv);
                                         toast.success('Demo CSV Copied', 'Tournament players & slot template copied to clipboard!');
                                     }}
                                 >
-                                    <FileText size={13} color="#475569" />
-                                    <Text style={{ fontSize: 11, fontWeight: '800', color: '#334155' }}>Demo CSV</Text>
+                                    <FileText size={13} color={colors.subText} />
+                                    <Text style={{ fontSize: 11, fontWeight: '800', color: colors.text }}>Demo CSV</Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity
@@ -2656,10 +2664,10 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                     <>
                                                         <TouchableOpacity
                                                             onPress={() => handleStartEditSlot(slot)}
-                                                            style={[styles.deleteIcon, { backgroundColor: '#eef2ff', borderColor: '#c7d2fe', borderWidth: 1, borderRadius: 8 }]}
+                                                            style={[styles.deleteIcon, { backgroundColor: isDark ? '#1a1429' : '#eef2ff', borderColor: isDark ? '#4c1d95' : '#c7d2fe', borderWidth: 1, borderRadius: 8 }]}
                                                             accessibilityLabel="Edit Slot"
                                                         >
-                                                            <Edit2 size={13} color="#4338ca" />
+                                                            <Edit2 size={13} color={isDark ? '#a78bfa' : '#4338ca'} />
                                                         </TouchableOpacity>
                                                         <TouchableOpacity
                                                             onPress={() => handleDeleteSlot(slot._id, slot.name)}
@@ -2693,9 +2701,9 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                             {!(selectedSlot.isDefaultUnsold || selectedSlot.slotType === 'unsold') && (
                                                 <TouchableOpacity
                                                     onPress={() => handleStartEditSlot(selectedSlot)}
-                                                    style={{ padding: 8, borderRadius: 10, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#ddd6fe' }}
+                                                    style={{ padding: 8, borderRadius: 10, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: isDark ? '#4c1d95' : '#ddd6fe' }}
                                                 >
-                                                    <Edit2 size={14} color="#4338ca" />
+                                                    <Edit2 size={14} color={isDark ? '#a78bfa' : '#4338ca'} />
                                                 </TouchableOpacity>
                                             )}
                                             <View style={styles.slotTargetPriceBox}>
@@ -2811,7 +2819,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                     {/* ========================================================================= */}
                     {activeTab === 'credentials' && (
                         <View>
-                            <View style={[styles.scopeBanner, { backgroundColor: '#fffbeb', borderColor: '#fde68a' }]}>
+                            <View style={[styles.scopeBanner, { backgroundColor: isDark ? '#1c1917' : '#fffbeb', borderColor: isDark ? '#d97706' : '#fde68a' }]}>
                                 <KeyRound size={14} color="#d97706" />
                                 <Text style={[styles.scopeBannerText, { color: '#92400e' }]} numberOfLines={1}>
                                     Manage Logins for: <Text style={{ fontWeight: '900' }}>{selectedTournament?.name}</Text>
@@ -2909,11 +2917,11 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                     {/* Credentials strip */}
                                                     <View style={styles.credDetailsBox}>
                                                         <Text style={styles.credText}>
-                                                            Username: <Text style={{ fontWeight: '800', color: '#0f172a' }}>{cred.username}</Text>
+                                                            Username: <Text style={{ fontWeight: '800', color: colors.text }}>{cred.username}</Text>
                                                         </Text>
                                                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
                                                             <Text style={styles.credText}>
-                                                                Passcode: <Text style={{ fontWeight: '800', color: '#0f172a' }}>
+                                                                Passcode: <Text style={{ fontWeight: '800', color: colors.text }}>
                                                                     {pwShown ? (cred.plainPassword || '••••••••') : '••••••••'}
                                                                 </Text>
                                                             </Text>
@@ -2957,9 +2965,9 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                     {/* ========================================================================= */}
                     {activeTab === 'transfers' && (
                         <View>
-                            <View style={[styles.scopeBanner, { backgroundColor: '#eef2ff', borderColor: '#c7d2fe' }]}>
-                                <ArrowLeftRight size={14} color="#4f46e5" />
-                                <Text style={[styles.scopeBannerText, { color: '#3730a3' }]} numberOfLines={1}>
+                            <View style={[styles.scopeBanner, { backgroundColor: isDark ? '#1a1429' : '#eef2ff', borderColor: isDark ? '#4c1d95' : '#c7d2fe' }]}>
+                                <ArrowLeftRight size={14} color={isDark ? '#a78bfa' : '#4f46e5'} />
+                                <Text style={[styles.scopeBannerText, { color: isDark ? '#c4b5fd' : '#3730a3' }]} numberOfLines={1}>
                                     Trades & Replacements for: <Text style={{ fontWeight: '900' }}>{selectedTournament?.name}</Text>
                                 </Text>
                             </View>
@@ -3326,18 +3334,18 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                             setReplacePlayer(p);
                                                             setReplaceModalVisible(true);
                                                         }}
-                                                        style={{ backgroundColor: '#fff1f2', borderColor: '#fecdd3', borderWidth: 1, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}
+                                                        style={{ backgroundColor: isDark ? '#1f1218' : '#fff1f2', borderColor: isDark ? '#881337' : '#fecdd3', borderWidth: 1, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}
                                                     >
-                                                        <HeartPulse size={11} color="#e11d48" />
-                                                        <Text style={{ color: '#e11d48', fontSize: 10, fontWeight: '800' }}>Replace</Text>
+                                                        <HeartPulse size={11} color={isDark ? '#fb7185' : '#e11d48'} />
+                                                        <Text style={{ color: isDark ? '#fb7185' : '#e11d48', fontSize: 10, fontWeight: '800' }}>Replace</Text>
                                                     </TouchableOpacity>
                                                 )}
                                                 <TouchableOpacity
                                                     onPress={() => handleReleasePlayerToPending(p, viewingSquadTeam)}
-                                                    style={{ backgroundColor: '#f1f5f9', borderColor: '#cbd5e1', borderWidth: 1, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}
+                                                    style={{ backgroundColor: colors.cardAlt, borderColor: colors.border, borderWidth: 1, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}
                                                 >
-                                                    <RotateCcw size={11} color="#475569" />
-                                                    <Text style={{ color: '#475569', fontSize: 10, fontWeight: '800' }}>To Unsold</Text>
+                                                    <RotateCcw size={11} color={colors.textSecondary} />
+                                                    <Text style={{ color: colors.textSecondary, fontSize: 10, fontWeight: '800' }}>To Unsold</Text>
                                                 </TouchableOpacity>
                                             </View>
                                         </View>
