@@ -191,8 +191,8 @@ export const exportTournamentSummaryCSVClient = async (tournamentId, existingDat
         }
 
         const csv = generateTournamentSummaryCSV(tournament, teams, players, users);
-        const safeName = (tournament?.name || 'auction_summary').replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
-        downloadCSV(csv, `${safeName}_teams_summary.csv`);
+        const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
+        downloadCSV(csv, `${safeName}_Auction_Summary.csv`);
         return true;
     } catch (err) {
         console.error('Client CSV export error, attempting direct backend URL...', err);
@@ -225,8 +225,8 @@ export const exportTournamentPlayersCSVClient = async (tournamentId, existingDat
         }
 
         const csv = generateTournamentPlayersCSV(tournament, players, teams);
-        const safeName = (tournament?.name || 'players_feed').replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
-        downloadCSV(csv, `${safeName}_players_feed.csv`);
+        const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
+        downloadCSV(csv, `${safeName}_Players_Report.csv`);
         return true;
     } catch (err) {
         console.error('Client Players CSV export error, attempting direct backend URL...', err);

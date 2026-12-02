@@ -322,7 +322,7 @@ export const exportTournamentSummaryExcel = async ({ tournament, teams = [], pla
     const organizer = getOrganizer(tournament);
     const wb = new ExcelJS.Workbook();
     const usedSheets = new Set();
-    const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
 
     const soldPlayers = sortSoldPlayersChronologically(players.filter(p => p.status === 'sold'));
     const unsoldPlayers = players.filter(p => p.status === 'unsold');
@@ -449,7 +449,7 @@ export const exportTournamentSummaryExcel = async ({ tournament, teams = [], pla
 export const exportTournamentSummaryPDF = ({ tournament, teams = [], players = [], users = [] }) => {
     const { isKtoL, scaleLabel } = getScaleInfo(tournament);
     const organizer = getOrganizer(tournament);
-    const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
     const soldPlayers = sortSoldPlayersChronologically(players.filter(p => p.status === 'sold'));
@@ -551,7 +551,7 @@ export const exportTournamentSummaryPDF = ({ tournament, teams = [], players = [
 export const exportPlayersExcel = async ({ tournament, teams = [], players = [], slots = [] }) => {
     const { isKtoL, scaleLabel } = getScaleInfo(tournament);
     const organizer = getOrganizer(tournament);
-    const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const wb = new ExcelJS.Workbook();
     const usedSheets = new Set();
 
@@ -581,7 +581,7 @@ export const exportPlayersExcel = async ({ tournament, teams = [], players = [],
 export const exportPlayersPDF = ({ tournament, teams = [], players = [], slots = [] }) => {
     const { isKtoL, scaleLabel } = getScaleInfo(tournament);
     const organizer = getOrganizer(tournament);
-    const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
     addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Players Directory (${players.length})`, `Organizer: ${organizer}  |  Scale: ${scaleLabel}  |  Exported: ${formatDateStr(new Date())}`);
@@ -611,7 +611,7 @@ export const exportPlayersPDF = ({ tournament, teams = [], players = [], slots =
 export const exportTeamsExcel = async ({ tournament, teams = [], players = [], users = [] }) => {
     const { isKtoL, scaleLabel } = getScaleInfo(tournament);
     const organizer = getOrganizer(tournament);
-    const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const wb = new ExcelJS.Workbook();
     const usedSheets = new Set();
 
@@ -659,7 +659,7 @@ export const exportTeamsExcel = async ({ tournament, teams = [], players = [], u
 export const exportTeamsPDF = ({ tournament, teams = [], players = [], users = [] }) => {
     const { isKtoL, scaleLabel } = getScaleInfo(tournament);
     const organizer = getOrganizer(tournament);
-    const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
     addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Teams & Purse Report (${teams.length})`, `Organizer: ${organizer}  |  Scale: ${scaleLabel}  |  Exported: ${formatDateStr(new Date())}`);
@@ -686,7 +686,7 @@ export const exportTeamsPDF = ({ tournament, teams = [], players = [], users = [
 
 export const exportTeamsCSVClient = ({ tournament, teams = [], players = [], users = [] }) => {
     const { largeUnit } = getScaleInfo(tournament);
-    const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const headers = ['TeamName', 'ShortCode', 'Owner', 'Captain', 'City', `Budget (${largeUnit})`, `Spent (${largeUnit})`, `Remaining (${largeUnit})`, 'OwnerCaptainRetained', 'SquadSize'];
     const rows = teams.map(t => {
         const { ownerName, captainName, city } = getTeamOwnerAndCaptainInfo(t, users, players);
@@ -696,7 +696,7 @@ export const exportTeamsCSVClient = ({ tournament, teams = [], players = [], use
         const remaining = Math.max(0, budget - spent);
         return [`"${(t.name || '').replace(/"/g, '""')}"`, `"${(t.shortName || '').replace(/"/g, '""')}"`, `"${ownerName.replace(/"/g, '""')}"`, `"${captainName.replace(/"/g, '""')}"`, `"${city.replace(/"/g, '""')}"`, budget.toFixed(2), spent.toFixed(2), remaining.toFixed(2), t.isOwnerCaptain ? 'Yes' : 'No', entries.length];
     });
-    downloadCSV([headers.join(','), ...rows.map(r => r.join(','))].join('\n'), `${safeName}_Teams.csv`);
+    downloadCSV([headers.join(','), ...rows.map(r => r.join(','))].join('\n'), `${safeName}_Teams_Report.csv`);
 };
 
 // ============================================================================
@@ -706,7 +706,7 @@ export const exportTeamsCSVClient = ({ tournament, teams = [], players = [], use
 export const exportSlotsExcel = async ({ tournament, slots = [], players = [] }) => {
     const { isKtoL, scaleLabel } = getScaleInfo(tournament);
     const organizer = getOrganizer(tournament);
-    const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const wb = new ExcelJS.Workbook();
     const usedSheets = new Set();
 
@@ -742,7 +742,7 @@ export const exportSlotsExcel = async ({ tournament, slots = [], players = [] })
 export const exportSlotsPDF = ({ tournament, slots = [], players = [] }) => {
     const { isKtoL, scaleLabel } = getScaleInfo(tournament);
     const organizer = getOrganizer(tournament);
-    const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
     addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Slots & Sets Report (${slots.length})`, `Organizer: ${organizer}  |  Scale: ${scaleLabel}  |  Exported: ${formatDateStr(new Date())}`);
@@ -784,13 +784,13 @@ export const exportSlotsPDF = ({ tournament, slots = [], players = [] }) => {
 };
 
 export const exportSlotsCSVClient = ({ tournament, slots = [], players = [] }) => {
-    const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const headers = ['Order', 'SlotName', 'TargetRole', 'BasePrice', 'AssignedPlayersCount', 'PlayerNames'];
     const rows = slots.map((s, idx) => {
         const sp = players.filter(p => p.slotId === s._id || p.slotId === s.id);
         return [s.order ?? idx + 1, `"${(s.name || '').replace(/"/g, '""')}"`, `"${(s.role || 'Batsman').replace(/"/g, '""')}"`, Number(s.basePrice || 0), sp.length, `"${sp.map(p => p.name).join('; ').replace(/"/g, '""')}"`];
     });
-    downloadCSV([headers.join(','), ...rows.map(r => r.join(','))].join('\n'), `${safeName}_Slots.csv`);
+    downloadCSV([headers.join(','), ...rows.map(r => r.join(','))].join('\n'), `${safeName}_Slots_Report.csv`);
 };
 
 export const SLOTS_DEMO_CSV =
@@ -804,7 +804,7 @@ export const downloadSlotsDemoCSV = () => {
 };
 
 export const downloadSlotsAssignmentExcel = async ({ tournament, slots = [], players = [] }) => {
-    const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const wb = new ExcelJS.Workbook();
     wb.creator = 'CricAuction';
 

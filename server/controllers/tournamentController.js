@@ -260,13 +260,19 @@ const reopenUnsoldPlayersToSlot = async (req, res) => {
     }
 };
 
+const getSafeTournamentPrefix = async (id) => {
+    const t = await db.getTournamentById(id).catch(() => null);
+    const clean = (t?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    return clean || 'Tournament';
+};
+
 // --- CSV EXPORT ---
 const exportTournamentPlayersCSV = async (req, res) => {
     try {
         const { id } = req.params;
-        const csv = await db.exportPlayersCSV(id);
+        const [csv, prefix] = await Promise.all([db.exportPlayersCSV(id), getSafeTournamentPrefix(id)]);
         res.setHeader('Content-Type', 'text/csv');
-        res.setHeader('Content-Disposition', `attachment; filename=players_feed_${id}.csv`);
+        res.setHeader('Content-Disposition', `attachment; filename="${prefix}_Players_Report.csv"`);
         res.send(csv);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -276,9 +282,9 @@ const exportTournamentPlayersCSV = async (req, res) => {
 const exportTournamentSummaryCSV = async (req, res) => {
     try {
         const { id } = req.params;
-        const csv = await db.exportTournamentSummaryCSV(id);
+        const [csv, prefix] = await Promise.all([db.exportTournamentSummaryCSV(id), getSafeTournamentPrefix(id)]);
         res.setHeader('Content-Type', 'text/csv');
-        res.setHeader('Content-Disposition', `attachment; filename=auction_teams_summary_${id}.csv`);
+        res.setHeader('Content-Disposition', `attachment; filename="${prefix}_Auction_Summary.csv"`);
         res.send(csv);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -290,9 +296,9 @@ const exportService = require('../services/exportService');
 const exportTournamentTeamsCSV = async (req, res) => {
     try {
         const { id } = req.params;
-        const csv = await exportService.exportTeamsCSV(id);
+        const [csv, prefix] = await Promise.all([exportService.exportTeamsCSV(id), getSafeTournamentPrefix(id)]);
         res.setHeader('Content-Type', 'text/csv');
-        res.setHeader('Content-Disposition', `attachment; filename=teams_report_${id}.csv`);
+        res.setHeader('Content-Disposition', `attachment; filename="${prefix}_Teams_Report.csv"`);
         res.send(csv);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -302,9 +308,9 @@ const exportTournamentTeamsCSV = async (req, res) => {
 const exportTournamentSlotsCSV = async (req, res) => {
     try {
         const { id } = req.params;
-        const csv = await exportService.exportSlotsCSV(id);
+        const [csv, prefix] = await Promise.all([exportService.exportSlotsCSV(id), getSafeTournamentPrefix(id)]);
         res.setHeader('Content-Type', 'text/csv');
-        res.setHeader('Content-Disposition', `attachment; filename=slots_report_${id}.csv`);
+        res.setHeader('Content-Disposition', `attachment; filename="${prefix}_Slots_Report.csv"`);
         res.send(csv);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -313,20 +319,21 @@ const exportTournamentSlotsCSV = async (req, res) => {
 
 const sendExcel = (res, filename, buffer) => {
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename=${filename}`);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(Buffer.from(buffer));
 };
 
 const sendPDF = (res, filename, buffer) => {
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename=${filename}`);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(Buffer.from(buffer));
 };
 
 const exportTournamentSummaryExcel = async (req, res) => {
     try {
         const { id } = req.params;
-        sendExcel(res, `auction_summary_${id}.xlsx`, await exportService.generateSummaryExcelBuffer(id));
+        const [buffer, prefix] = await Promise.all([exportService.generateSummaryExcelBuffer(id), getSafeTournamentPrefix(id)]);
+        sendExcel(res, `${prefix}_Auction_Summary.xlsx`, buffer);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -335,7 +342,8 @@ const exportTournamentSummaryExcel = async (req, res) => {
 const exportTournamentPlayersExcel = async (req, res) => {
     try {
         const { id } = req.params;
-        sendExcel(res, `players_report_${id}.xlsx`, await exportService.generatePlayersExcelBuffer(id));
+        const [buffer, prefix] = await Promise.all([exportService.generatePlayersExcelBuffer(id), getSafeTournamentPrefix(id)]);
+        sendExcel(res, `${prefix}_Players_Report.xlsx`, buffer);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -344,7 +352,8 @@ const exportTournamentPlayersExcel = async (req, res) => {
 const exportTournamentTeamsExcel = async (req, res) => {
     try {
         const { id } = req.params;
-        sendExcel(res, `teams_report_${id}.xlsx`, await exportService.generateTeamsExcelBuffer(id));
+        const [buffer, prefix] = await Promise.all([exportService.generateTeamsExcelBuffer(id), getSafeTournamentPrefix(id)]);
+        sendExcel(res, `${prefix}_Teams_Report.xlsx`, buffer);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -353,7 +362,8 @@ const exportTournamentTeamsExcel = async (req, res) => {
 const exportTournamentSlotsExcel = async (req, res) => {
     try {
         const { id } = req.params;
-        sendExcel(res, `slots_report_${id}.xlsx`, await exportService.generateSlotsExcelBuffer(id));
+        const [buffer, prefix] = await Promise.all([exportService.generateSlotsExcelBuffer(id), getSafeTournamentPrefix(id)]);
+        sendExcel(res, `${prefix}_Slots_Report.xlsx`, buffer);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -362,7 +372,8 @@ const exportTournamentSlotsExcel = async (req, res) => {
 const exportTournamentSummaryPDF = async (req, res) => {
     try {
         const { id } = req.params;
-        sendPDF(res, `auction_summary_${id}.pdf`, await exportService.generateSummaryPDFBuffer(id));
+        const [buffer, prefix] = await Promise.all([exportService.generateSummaryPDFBuffer(id), getSafeTournamentPrefix(id)]);
+        sendPDF(res, `${prefix}_Auction_Summary.pdf`, buffer);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -371,7 +382,8 @@ const exportTournamentSummaryPDF = async (req, res) => {
 const exportTournamentPlayersPDF = async (req, res) => {
     try {
         const { id } = req.params;
-        sendPDF(res, `players_report_${id}.pdf`, await exportService.generatePlayersPDFBuffer(id));
+        const [buffer, prefix] = await Promise.all([exportService.generatePlayersPDFBuffer(id), getSafeTournamentPrefix(id)]);
+        sendPDF(res, `${prefix}_Players_Report.pdf`, buffer);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -380,7 +392,8 @@ const exportTournamentPlayersPDF = async (req, res) => {
 const exportTournamentTeamsPDF = async (req, res) => {
     try {
         const { id } = req.params;
-        sendPDF(res, `teams_report_${id}.pdf`, await exportService.generateTeamsPDFBuffer(id));
+        const [buffer, prefix] = await Promise.all([exportService.generateTeamsPDFBuffer(id), getSafeTournamentPrefix(id)]);
+        sendPDF(res, `${prefix}_Teams_Report.pdf`, buffer);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -389,7 +402,8 @@ const exportTournamentTeamsPDF = async (req, res) => {
 const exportTournamentSlotsPDF = async (req, res) => {
     try {
         const { id } = req.params;
-        sendPDF(res, `slots_report_${id}.pdf`, await exportService.generateSlotsPDFBuffer(id));
+        const [buffer, prefix] = await Promise.all([exportService.generateSlotsPDFBuffer(id), getSafeTournamentPrefix(id)]);
+        sendPDF(res, `${prefix}_Slots_Report.pdf`, buffer);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }

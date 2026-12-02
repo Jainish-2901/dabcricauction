@@ -123,7 +123,13 @@ export default function ExportReportModal({
     };
 
     const handleShareDocument = async (format: 'excel' | 'pdf' | 'csv') => {
-        const safeName = (tournament?.name || 'CricAuction').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
+        const reportLabelMap: Record<ExportModuleType, string> = {
+            summary: 'Auction_Summary',
+            players: 'Players_Report',
+            teams: 'Teams_Report',
+            slots: 'Slots_Report'
+        };
         const ext = format === 'excel' ? 'xlsx' : format;
         const mimeType =
             format === 'excel'
@@ -137,7 +143,7 @@ export default function ExportReportModal({
                 : format === 'pdf'
                     ? 'com.adobe.pdf'
                     : 'public.comma-separated-values-text';
-        const fileName = `${safeName}_${selectedType}.${ext}`;
+        const fileName = `${safeName}_${reportLabelMap[selectedType] || selectedType}.${ext}`;
         const url = getEndpoint(format);
 
         setSharingFormat(format);

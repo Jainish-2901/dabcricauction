@@ -866,13 +866,16 @@ const AdminAuctionConsole = () => {
     const passedPlayers = players.filter(p => p.status === 'passed' || (p.status === 'bidding' && p._id !== currentPlayer?._id));
     const remainingPlayers = players.filter(p => p.status !== 'sold');
 
-    const filteredPlayers = players.filter(p => {
+    const rawFilteredPlayers = players.filter(p => {
         if (onlyActiveSlotInQueue && activeSlotId && p.slotId !== activeSlotId) return false;
         if (playerFilter === 'all') return true;
         if (playerFilter === 'remaining') return p.status !== 'sold';
         if (playerFilter === 'passed') return p.status === 'passed' || (p.status === 'bidding' && p._id !== currentPlayer?._id);
         return p.status === playerFilter;
     });
+    const filteredPlayers = playerFilter === 'sold'
+        ? sortSoldPlayersChronologically(rawFilteredPlayers)
+        : rawFilteredPlayers;
 
     const unsoldPlayers = players.filter(p => p.status === 'unsold');
     const dynamicInc = getBidIncrement(currentBid, tournament?.bidIncrementRules, tournament?.budgetScale);

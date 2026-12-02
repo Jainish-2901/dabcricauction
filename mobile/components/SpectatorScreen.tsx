@@ -305,7 +305,7 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
         }
     };
 
-    const soldPlayers = allPlayers.filter(p => p.status === 'sold');
+    const soldPlayers = sortSoldPlayersChronologically(allPlayers.filter(p => p.status === 'sold'));
     const unsoldPlayers = allPlayers.filter(p => p.status === 'unsold');
 
     return (

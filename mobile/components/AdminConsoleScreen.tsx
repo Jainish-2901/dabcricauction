@@ -944,12 +944,12 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
         : currentBid + dynamicInc;
 
     const unsoldPlayers = players.filter(p => p.status === 'unsold');
-    const soldPlayers = players.filter(p => p.status === 'sold');
+    const soldPlayers = sortSoldPlayersChronologically(players.filter(p => p.status === 'sold'));
     const pendingPlayers = players.filter(p => p.status === 'pending');
     const passedPlayers = players.filter(p => p.status === 'passed' || (p.status === 'bidding' && p._id !== currentPlayer?._id));
     const remainingPlayers = players.filter(p => p.status !== 'sold');
 
-    const filteredPlayersList = players.filter(p => {
+    const rawFilteredPlayersList = players.filter(p => {
         if (onlyActiveSlotInQueue && activeSlotId && p.slotId !== activeSlotId) return false;
         if (playerSearch.trim()) {
             const q = playerSearch.trim().toLowerCase();
@@ -960,6 +960,9 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
         if (playerFilter === 'passed') return p.status === 'passed' || (p.status === 'bidding' && p._id !== currentPlayer?._id);
         return p.status === playerFilter;
     });
+    const filteredPlayersList = playerFilter === 'sold'
+        ? sortSoldPlayersChronologically(rawFilteredPlayersList)
+        : rawFilteredPlayersList;
 
     const handleAdminTeamBid = (team: any) => {
         if (!currentPlayer || biddingState !== 'active') return;
