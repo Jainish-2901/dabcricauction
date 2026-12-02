@@ -18,6 +18,7 @@ import { safeStorage } from '../lib/storage';
 import socket from '../lib/socket';
 import { apiFetch } from '../lib/api';
 import { getBudgetUnits, getBidIncrement } from '../lib/currency';
+import { sortSoldPlayersChronologically } from '../lib/playerOrder';
 import { toast } from '../lib/toast';
 import SafeImage from './SafeImage';
 import { useVoiceChat } from '../hooks/useVoiceChat';
@@ -404,13 +405,15 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
             const playerList = Array.isArray(pRes) ? pRes : [];
             setAllPlayers(playerList);
 
-            const myTeamId = team?._id || (team as any)?.id || teamData?._id;
-            const acquired = playerList.filter((p: any) => {
-                const soldId = typeof p.soldToTeamId === 'object' && p.soldToTeamId ? (p.soldToTeamId._id || p.soldToTeamId.id) : p.soldToTeamId;
-                return soldId && (soldId === myTeamId || soldId === team?._id || soldId === teamData?._id) && p.status === 'sold';
-            });
-
             const currentTeamObj = teamData || team;
+            const myTeamId = team?._id || (team as any)?.id || teamData?._id;
+            const acquired = sortSoldPlayersChronologically(
+                playerList.filter((p: any) => {
+                    const soldId = typeof p.soldToTeamId === 'object' && p.soldToTeamId ? (p.soldToTeamId._id || p.soldToTeamId.id) : p.soldToTeamId;
+                    return soldId && (soldId === myTeamId || soldId === team?._id || soldId === teamData?._id) && p.status === 'sold';
+                }),
+                currentTeamObj
+            );
             let captainPlayer = acquired.find((p: any) => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
 
             if (!captainPlayer && (currentTeamObj?.isOwnerCaptain || (currentTeamObj as any)?.captainName)) {
@@ -1436,10 +1439,13 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                                 </View>
 
                                 {(() => {
-                                    const rawBought = allPlayers.filter(p => {
-                                        const soldId = typeof p.soldToTeamId === 'object' && p.soldToTeamId ? (p.soldToTeamId._id || p.soldToTeamId.id) : p.soldToTeamId;
-                                        return soldId && (soldId === viewingTeam._id || soldId === (viewingTeam as any).id) && p.status === 'sold';
-                                    });
+                                    const rawBought = sortSoldPlayersChronologically(
+                                        allPlayers.filter(p => {
+                                            const soldId = typeof p.soldToTeamId === 'object' && p.soldToTeamId ? (p.soldToTeamId._id || p.soldToTeamId.id) : p.soldToTeamId;
+                                            return soldId && (soldId === viewingTeam._id || soldId === (viewingTeam as any).id) && p.status === 'sold';
+                                        }),
+                                        viewingTeam
+                                    );
 
                                     let captainPlayer = rawBought.find((p: any) => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
 

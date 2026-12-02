@@ -242,6 +242,37 @@ const getTeamOwnerAndCaptainInfo = (team, credentials = [], players = []) => {
     return { ownerCred, capPlayer, ownerName, captainName, city };
 };
 
+const sortSoldPlayersChronologically = (list, team = null) => {
+    const orderMap = new Map();
+    if (team && Array.isArray(team.players)) {
+        team.players.forEach((idOrObj, idx) => {
+            const pid = typeof idOrObj === 'object' ? (idOrObj?._id || idOrObj?.id) : idOrObj;
+            if (pid && !orderMap.has(String(pid))) {
+                orderMap.set(String(pid), idx);
+            }
+        });
+    }
+    return [...(list || [])].sort((a, b) => {
+        const aSold = a?.soldAt || a?.stats?.soldAt;
+        const bSold = b?.soldAt || b?.stats?.soldAt;
+        const aTime = aSold ? new Date(aSold).getTime() : 0;
+        const bTime = bSold ? new Date(bSold).getTime() : 0;
+        if (aTime && bTime && aTime !== bTime) return aTime - bTime;
+
+        const aId = String(a?._id || a?.id || '');
+        const bId = String(b?._id || b?.id || '');
+        const aInMap = orderMap.has(aId);
+        const bInMap = orderMap.has(bId);
+        if (aInMap && bInMap) return orderMap.get(aId) - orderMap.get(bId);
+        if (aInMap) return -1;
+        if (bInMap) return 1;
+
+        const aUpd = a?.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+        const bUpd = b?.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+        return aUpd - bUpd;
+    });
+};
+
 const getTeamSquadEntries = (team, credentials, players) => {
     const tId = team._id || team.id;
     const { ownerCred, capPlayer, captainName } = getTeamOwnerAndCaptainInfo(team, credentials, players);
@@ -266,9 +297,10 @@ const getTeamSquadEntries = (team, credentials, players) => {
         });
     }
 
-    players
-        .filter(p => (p.soldToTeamId === tId) && p.status === 'sold' && !p.isCaptain)
-        .forEach(p => {
+    sortSoldPlayersChronologically(
+        players.filter(p => (p.soldToTeamId === tId) && p.status === 'sold' && !p.isCaptain),
+        team
+    ).forEach(p => {
             entries.push({
                 name: p.name || '',
                 category: p.category || '',
@@ -325,7 +357,7 @@ const generateSummaryExcelBuffer = async (tournamentId) => {
     wb.created = new Date();
     const usedSheets = new Set();
 
-    const soldPlayers = players.filter(p => p.status === 'sold');
+    const soldPlayers = sortSoldPlayersChronologically(players.filter(p => p.status === 'sold'));
     const unsoldPlayers = players.filter(p => p.status === 'unsold');
     const pendingPlayers = players.filter(p => !p.status || p.status === 'pending');
 
@@ -572,7 +604,7 @@ const generatePlayersExcelBuffer = async (tournamentId) => {
 
     const groups = [
         { name: 'All Players', list: players, color: 'FF1E3A8A' },
-        { name: 'Sold Players', list: players.filter(p => p.status === 'sold'), color: 'FF065F46' },
+        { name: 'Sold Players', list: sortSoldPlayersChronologically(players.filter(p => p.status === 'sold')), color: 'FF065F46' },
         { name: 'Unsold Players', list: players.filter(p => p.status === 'unsold'), color: 'FF9F1239' },
         { name: 'Pending Players', list: players.filter(p => !p.status || p.status === 'pending'), color: 'FF475569' }
     ];
@@ -819,7 +851,7 @@ const generateSummaryPDFBuffer = async (tournamentId) => {
     const { isKtoL, scaleLabel } = getScaleInfo(tournament);
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
-    const soldPlayers = players.filter(p => p.status === 'sold');
+    const soldPlayers = sortSoldPlayersChronologically(players.filter(p => p.status === 'sold'));
     const unsoldPlayers = players.filter(p => p.status === 'unsold');
     const pendingPlayers = players.filter(p => !p.status || p.status === 'pending');
 

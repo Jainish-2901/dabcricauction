@@ -597,6 +597,8 @@ const mapPlayer = (r: any) => ({
     age: Number(r.age) || 24,
     city: r.city || r.stats?.city || '',
     stats: r.stats || { matches: 0, runs: 0, wickets: 0, economy: '' },
+    updatedAt: r.updated_at || null,
+    soldAt: r.stats?.soldAt || (r.status === 'sold' ? r.updated_at : null) || null,
     isReAuction: r.is_re_auction || false,
     isCaptain: Boolean(r.is_captain) || String(r._id || '').startsWith('pl_cap_')
 });

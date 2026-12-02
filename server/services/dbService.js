@@ -567,6 +567,8 @@ const hydrateFromSupabase = async () => {
                 age: r.age,
                 city: r.city || r.stats?.city || '',
                 stats: r.stats || {},
+                updatedAt: r.updated_at || null,
+                soldAt: r.stats?.soldAt || (r.status === 'sold' ? r.updated_at : null) || null,
                 isReAuction: r.is_re_auction,
                 isCaptain: Boolean(r.is_captain) || String(r._id || '').startsWith('pl_cap_')
             };
@@ -1572,8 +1574,16 @@ const db = {
         const totalSpent = Number((captainFeeInLarge + playersTotalInLarge).toFixed(2));
         team.spent = totalSpent;
 
-        // Merge player IDs
-        const allPlayerIds = Array.from(new Set([...soldPlayers.map(p => p._id), ...Array.from(teamPlayerIds)]));
+        // Merge player IDs while preserving exact sell/push order in team.players
+        const soldPlayerIdSet = new Set(soldPlayers.map(p => p._id || p.id));
+        const orderedExistingIds = (team.players || [])
+            .map(p => (typeof p === 'object' ? (p._id || p.id) : p))
+            .filter(id => soldPlayerIdSet.has(id));
+        const missingSoldIds = soldPlayers
+            .filter(p => !orderedExistingIds.includes(p._id || p.id))
+            .sort((a, b) => new Date(a.soldAt || a.stats?.soldAt || a.updatedAt || 0) - new Date(b.soldAt || b.stats?.soldAt || b.updatedAt || 0))
+            .map(p => p._id || p.id);
+        const allPlayerIds = Array.from(new Set([...orderedExistingIds, ...missingSoldIds]));
         team.players = allPlayerIds;
 
         const idx = state.teams.findIndex(t => t._id === team._id);
@@ -2544,6 +2554,10 @@ const db = {
         player.soldPrice = 0;
         player.currentBid = player.basePrice || 0;
         player.currentLeadTeamId = null;
+        delete player.soldAt;
+        if (player.stats && player.stats.soldAt) {
+            delete player.stats.soldAt;
+        }
 
         // Clean bids for this player
         if (state.bids) {
@@ -2576,6 +2590,7 @@ const db = {
                     sold_price: 0,
                     current_bid: player.basePrice || 0,
                     current_lead_team_id: null,
+                    stats: player.stats || {},
                     updated_at: new Date().toISOString()
                 }).eq('_id', playerId);
 
@@ -2618,7 +2633,18 @@ const db = {
             throw new Error(`Insufficient budget! ${team.name} only has ₹${remainingPurse} remaining in purse, but player price requires ₹${priceInLarge}.`);
         }
 
+        // If player was already sold to another team, remove from that team first
+        const prevTeamId = player.soldToTeamId;
+        let oldTeam = null;
+        if (prevTeamId && prevTeamId !== team._id) {
+            oldTeam = (state.teams || []).find(t => t._id === prevTeamId);
+            if (oldTeam) {
+                oldTeam.players = (oldTeam.players || []).filter(id => id !== playerId && id !== String(player._id));
+            }
+        }
+
         // Update player
+        const soldAt = new Date().toISOString();
         player.status = 'sold';
         player.soldToTeamId = team._id;
         player.soldToTeamName = team.name;
@@ -2627,15 +2653,8 @@ const db = {
         player.currentBid = parsedSoldPrice;
         player.current_bid = parsedSoldPrice;
         player.currentLeadTeamId = team._id;
-
-        // If player was already sold to another team, remove from that team first
-        let oldTeam = null;
-        if (player.soldToTeamId && player.soldToTeamId !== team._id) {
-            oldTeam = (state.teams || []).find(t => t._id === player.soldToTeamId);
-            if (oldTeam) {
-                oldTeam.players = (oldTeam.players || []).filter(id => id !== playerId && id !== String(player._id));
-            }
-        }
+        player.soldAt = soldAt;
+        player.stats = { ...(player.stats || {}), soldAt };
 
         // Update target team
         if (!team.players) team.players = [];
@@ -2675,7 +2694,8 @@ const db = {
                     current_bid: parsedSoldPrice,
                     current_lead_team_id: team._id,
                     slot_id: player.slotId,
-                    updated_at: new Date().toISOString()
+                    stats: player.stats,
+                    updated_at: soldAt
                 }).eq('_id', playerId);
             } catch (err) {
                 console.warn('Supabase manualAssignPlayer notice:', err.message);

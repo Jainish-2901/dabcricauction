@@ -3,6 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { getApiUrl } from './api';
 import { toast } from './toast';
 import { parseSmartBasePrice } from './currency';
+import { sortSoldPlayersChronologically } from './playerOrder';
 
 const csvCell = (val: any) => `"${String(val ?? '').replace(/"/g, '""')}"`;
 
@@ -100,7 +101,7 @@ export const buildSummaryCSV = (tournament: any, teams: any[], players: any[]): 
 
     csv += `SOLD PLAYERS BREAKDOWN\n`;
     csv += `Player Name,Role,City,Matches,Runs,Wickets,Economy,Team Purchased By,Sold Price (${smallUnit}),Base Price (${smallUnit})\n`;
-    (players || []).filter(p => p.status === 'sold').forEach(p => {
+    sortSoldPlayersChronologically((players || []).filter(p => p.status === 'sold')).forEach(p => {
         const team = (teams || []).find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
         csv += `${csvCell(p.name)},${csvCell(p.category)},${csvCell(p.city || p.stats?.city || '')},${p.stats?.matches || 0},${p.stats?.runs || 0},${p.stats?.wickets || 0},${csvCell(p.stats?.economy || '')},${csvCell(team?.name || p.soldToTeamName || 'Sold')},${p.soldPrice || p.currentBid || 0},${p.basePrice || 0}\n`;
     });

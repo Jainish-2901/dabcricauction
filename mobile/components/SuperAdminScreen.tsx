@@ -78,6 +78,7 @@ import { getBudgetUnits, parseSmartBasePrice } from '../lib/currency';
 import { checkForAppUpdates } from '../lib/updateManager';
 import { toast, ToastOverlay } from '../lib/toast';
 import { handleExportCSVAction, SLOTS_TEMPLATE_CSV, buildSlotsAssignmentTemplateCSV, parseSlotImportCSV } from '../lib/csvExport';
+import { sortSoldPlayersChronologically } from '../lib/playerOrder';
 
 const DEFAULT_SLABS_L_CR = [
     { from: 0, fromUnit: 'L', upTo: 1, toUnit: 'Cr', increment: 10, incrementUnit: 'L', label: 'Up to ₹1 Cr (100 L)' },
@@ -3286,7 +3287,10 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                     <Text style={styles.emptySlotText}>No auction players bought yet.</Text>
                                 </View>
                             ) : (
-                                players.filter(p => p.soldToTeamId === viewingSquadTeam?._id || p.soldToTeamId === viewingSquadTeam?.id).map(p => (
+                                sortSoldPlayersChronologically(
+                                    players.filter(p => p.soldToTeamId === viewingSquadTeam?._id || p.soldToTeamId === viewingSquadTeam?.id),
+                                    viewingSquadTeam
+                                ).map(p => (
                                     <View key={p._id} style={styles.squadPlayerCard}>
                                         <View style={{ width: 34, height: 34, borderRadius: 8, overflow: 'hidden', backgroundColor: '#f1f5f9', marginRight: 8, justifyContent: 'center', alignItems: 'center' }}>
                                             <SafeImage

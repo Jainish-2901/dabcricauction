@@ -5,6 +5,7 @@
  */
 
 import { apiFetch, API_BASE_URL } from '../lib/api';
+import { sortSoldPlayersChronologically } from './playerOrder';
 
 /**
  * Trigger immediate browser download of CSV string
@@ -64,7 +65,10 @@ export const generateTournamentSummaryCSV = (tournament, teams = [], players = [
             csv += `"${(t.name || '').replace(/"/g, '""')}","${capName.replace(/"/g, '""')} (👑 OWNER & CAPTAIN)","${ownerUser?.category || 'Captain (All-Rounder)'}","${capCity}","${ownerUser?.battingStyle || 'Right-Hand Bat'}","${ownerUser?.bowlingStyle || 'Right-Arm Medium'}",${capStats.matches || 0},${capStats.runs || 0},${capStats.wickets || 0},"${capStats.economy || ''}",${t.captainPrice || 0},${t.captainPrice || 0},"DIRECT RETAINED SQUAD"\n`;
         }
 
-        const tPlayers = (players || []).filter(p => (p.soldToTeamId === t._id || p.soldToTeamId === t.id) && !p.isCaptain);
+        const tPlayers = sortSoldPlayersChronologically(
+            (players || []).filter(p => (p.soldToTeamId === t._id || p.soldToTeamId === t.id) && !p.isCaptain),
+            t
+        );
         tPlayers.forEach(p => {
             const soldVal = p.soldPrice || p.sold_price || (p.status === 'sold' ? (p.currentBid || p.basePrice || 0) : 0);
             const pCity = (p.city || p.stats?.city || '').replace(/"/g, '""');

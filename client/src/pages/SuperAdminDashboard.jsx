@@ -23,6 +23,7 @@ import toast from '../lib/toast';
 import SafeImage from '../components/SafeImage';
 import { supabase } from '../lib/supabase';
 import { exportTournamentSummaryCSVClient, exportTournamentPlayersCSVClient } from '../utils/csvExport';
+import { sortSoldPlayersChronologically } from '../utils/playerOrder';
 import {
     exportTournamentSummaryExcel,
     exportTournamentSummaryPDF,
@@ -750,9 +751,12 @@ const SuperAdminDashboard = () => {
 
                             {/* Acquired Players via Auction */}
                             {(() => {
-                                const teamSquad = players.filter(p => 
-                                    (p.soldToTeamId === selectedTeamForRoster._id || p.soldToTeamId === selectedTeamForRoster.id || (selectedTeamForRoster.players && selectedTeamForRoster.players.includes(p._id))) &&
-                                    !p.isCaptain
+                                const teamSquad = sortSoldPlayersChronologically(
+                                    players.filter(p => 
+                                        (p.soldToTeamId === selectedTeamForRoster._id || p.soldToTeamId === selectedTeamForRoster.id || (selectedTeamForRoster.players && selectedTeamForRoster.players.includes(p._id))) &&
+                                        !p.isCaptain
+                                    ),
+                                    selectedTeamForRoster
                                 );
 
                                 if (teamSquad.length === 0 && !selectedTeamForRoster.isOwnerCaptain) {

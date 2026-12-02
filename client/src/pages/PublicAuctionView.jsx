@@ -8,6 +8,7 @@ import {
 import socket from '../socket';
 import { getBudgetUnits } from '../utils/currency';
 import SafeImage from '../components/SafeImage';
+import { sortSoldPlayersChronologically, sortLogNewestFirst } from '../utils/playerOrder';
 
 const PublicAuctionView = () => {
     const { tournamentId } = useParams();
@@ -285,7 +286,7 @@ const PublicAuctionView = () => {
                         price: p.soldPrice || p.sold_price || p.currentBid || 0,
                         status: p.status
                     }));
-                if (finished.length > 0) setSoldLog(finished.reverse());
+                if (finished.length > 0) setSoldLog(sortLogNewestFirst(finished));
             }
 
             if (tRes.data.currentBiddingPlayerId) {
@@ -1218,7 +1219,10 @@ const PublicAuctionView = () => {
                         {/* Modal Content - Player List */}
                         <div className="p-5 md:p-6 overflow-y-auto flex-1 space-y-4">
                             {(() => {
-                                const rawBought = allPlayers.filter(p => (p.soldToTeamId === viewingTeam._id || p.soldToTeamId === viewingTeam.id || (viewingTeam.players && viewingTeam.players.includes(p._id))) && p.status === 'sold');
+                                const rawBought = sortSoldPlayersChronologically(
+                                    allPlayers.filter(p => (p.soldToTeamId === viewingTeam._id || p.soldToTeamId === viewingTeam.id || (viewingTeam.players && viewingTeam.players.includes(p._id))) && p.status === 'sold'),
+                                    viewingTeam
+                                );
                                 let captainPlayer = rawBought.find(p => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
 
                                 if (!captainPlayer && viewingTeam.isOwnerCaptain) {

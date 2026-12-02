@@ -49,6 +49,7 @@ import { apiFetch } from '../lib/api';
 import { getBudgetUnits, getBidIncrement } from '../lib/currency';
 import { toast } from '../lib/toast';
 import { handleExportCSVAction } from '../lib/csvExport';
+import { sortSoldPlayersChronologically } from '../lib/playerOrder';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from './voice/VoiceChatPanel';
 
@@ -2252,7 +2253,10 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                 </View>
 
                                 {(() => {
-                                    const rawBought = players.filter(p => (p.soldToTeamId === viewingTeam._id || p.soldToTeamId === (viewingTeam as any).id || (viewingTeam.players && viewingTeam.players.includes(p._id))) && p.status === 'sold');
+                                    const rawBought = sortSoldPlayersChronologically(
+                                        players.filter(p => (p.soldToTeamId === viewingTeam._id || p.soldToTeamId === (viewingTeam as any).id || (viewingTeam.players && viewingTeam.players.includes(p._id))) && p.status === 'sold'),
+                                        viewingTeam
+                                    );
                                     let captainPlayer = rawBought.find((p: any) => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
 
                                     if (!captainPlayer && viewingTeam.isOwnerCaptain) {

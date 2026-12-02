@@ -432,6 +432,7 @@ io.on('connection', (socket) => {
                 : (Number(player.currentBid) > 0 ? Number(player.currentBid) : (Number(player.basePrice) || 0));
 
             // 1. Mark player as sold first so calculations can find soldPrice immediately
+            const soldAt = new Date().toISOString();
             player.status = 'sold';
             player.soldToTeamId = team._id;
             player.soldToTeamName = team.name;
@@ -439,6 +440,8 @@ io.on('connection', (socket) => {
             player.sold_price = winningBid;
             player.currentBid = winningBid;
             player.current_bid = winningBid;
+            player.soldAt = soldAt;
+            player.stats = { ...(player.stats || {}), soldAt };
 
             // If player was in re-auction unsold slot, restore slotId to category slot
             if (player.slotId && (String(player.slotId).includes('slot_unsold_') || player.isReAuction)) {

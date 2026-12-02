@@ -7,6 +7,7 @@ import socket from '../socket';
 import { getBudgetUnits, getBidIncrement } from '../utils/currency';
 import toast from '../lib/toast';
 import SafeImage from '../components/SafeImage';
+import { sortSoldPlayersChronologically } from '../utils/playerOrder';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from '../components/voice/VoiceChatPanel';
 
@@ -261,10 +262,13 @@ const OwnerDashboard = () => {
     const buildFullSquad = (targetTeam, playersList) => {
         if (!targetTeam) return [];
         const teamId = targetTeam._id || targetTeam.id;
-        const acquired = (playersList || []).filter(p => {
-            const soldId = typeof p.soldToTeamId === 'object' && p.soldToTeamId ? (p.soldToTeamId._id || p.soldToTeamId.id) : p.soldToTeamId;
-            return (soldId === teamId || (targetTeam.players && targetTeam.players.includes(p._id))) && p.status === 'sold';
-        });
+        const acquired = sortSoldPlayersChronologically(
+            (playersList || []).filter(p => {
+                const soldId = typeof p.soldToTeamId === 'object' && p.soldToTeamId ? (p.soldToTeamId._id || p.soldToTeamId.id) : p.soldToTeamId;
+                return (soldId === teamId || (targetTeam.players && targetTeam.players.includes(p._id))) && p.status === 'sold';
+            }),
+            targetTeam
+        );
 
         let captainPlayer = acquired.find(p => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
 

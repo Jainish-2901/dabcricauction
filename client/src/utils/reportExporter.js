@@ -3,6 +3,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { downloadCSV } from './csvExport';
 import { parseSmartBasePrice } from './currency';
+import { sortSoldPlayersChronologically } from './playerOrder';
 
 const getScaleInfo = (tournament) => {
     const isKtoL = tournament?.budgetScale === 'K_TO_L';
@@ -209,9 +210,10 @@ const getTeamSquadEntries = (team, users, players) => {
         });
     }
 
-    players
-        .filter(p => (p.soldToTeamId === tId) && p.status === 'sold' && !p.isCaptain)
-        .forEach(p => {
+    sortSoldPlayersChronologically(
+        players.filter(p => (p.soldToTeamId === tId) && p.status === 'sold' && !p.isCaptain),
+        team
+    ).forEach(p => {
             entries.push({
                 name: p.name || '',
                 category: p.category || '',
@@ -322,7 +324,7 @@ export const exportTournamentSummaryExcel = async ({ tournament, teams = [], pla
     const usedSheets = new Set();
     const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
 
-    const soldPlayers = players.filter(p => p.status === 'sold');
+    const soldPlayers = sortSoldPlayersChronologically(players.filter(p => p.status === 'sold'));
     const unsoldPlayers = players.filter(p => p.status === 'unsold');
     const pendingPlayers = players.filter(p => !p.status || p.status === 'pending');
 
@@ -450,7 +452,7 @@ export const exportTournamentSummaryPDF = ({ tournament, teams = [], players = [
     const safeName = (tournament?.name || 'Tournament').replace(/[^a-zA-Z0-9_-]/g, '_');
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
-    const soldPlayers = players.filter(p => p.status === 'sold');
+    const soldPlayers = sortSoldPlayersChronologically(players.filter(p => p.status === 'sold'));
     const unsoldPlayers = players.filter(p => p.status === 'unsold');
     const pendingPlayers = players.filter(p => !p.status || p.status === 'pending');
 
@@ -556,7 +558,7 @@ export const exportPlayersExcel = async ({ tournament, teams = [], players = [],
     const headers = ['Name', 'Category', 'City', 'Age', 'BattingStyle', 'BowlingStyle', 'Matches', 'Runs', 'Wickets', 'Economy', 'BasePrice', 'SoldPrice', 'SoldToTeam', 'Status', 'Slot', 'IsCaptain', 'CricHeroesURL'];
     const groups = [
         { name: 'All Players', list: players, color: 'FF1E3A8A' },
-        { name: 'Sold Players', list: players.filter(p => p.status === 'sold'), color: 'FF065F46' },
+        { name: 'Sold Players', list: sortSoldPlayersChronologically(players.filter(p => p.status === 'sold')), color: 'FF065F46' },
         { name: 'Unsold Players', list: players.filter(p => p.status === 'unsold'), color: 'FF9F1239' },
         { name: 'Pending Players', list: players.filter(p => !p.status || p.status === 'pending'), color: 'FF475569' }
     ];

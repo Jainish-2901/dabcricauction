@@ -11,6 +11,7 @@ import { getBudgetUnits, getBidIncrement } from '../utils/currency';
 import SafeImage from '../components/SafeImage';
 import { exportTournamentSummaryCSVClient, exportTournamentPlayersCSVClient } from '../utils/csvExport';
 import { exportTournamentSummaryExcel, exportTournamentSummaryPDF } from '../utils/reportExporter';
+import { sortSoldPlayersChronologically } from '../utils/playerOrder';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from '../components/voice/VoiceChatPanel';
 
@@ -2430,7 +2431,10 @@ const AdminAuctionConsole = () => {
                         {/* Modal Content - Player List */}
                         <div className="p-5 md:p-6 overflow-y-auto flex-1 space-y-4">
                             {(() => {
-                                const rawBought = players.filter(p => (p.soldToTeamId === viewingTeam._id || p.soldToTeamId === viewingTeam.id || (viewingTeam.players && viewingTeam.players.includes(p._id))) && p.status === 'sold');
+                                const rawBought = sortSoldPlayersChronologically(
+                                    players.filter(p => (p.soldToTeamId === viewingTeam._id || p.soldToTeamId === viewingTeam.id || (viewingTeam.players && viewingTeam.players.includes(p._id))) && p.status === 'sold'),
+                                    viewingTeam
+                                );
                                 let captainPlayer = rawBought.find(p => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
 
                                 if (!captainPlayer && viewingTeam.isOwnerCaptain) {

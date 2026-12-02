@@ -33,6 +33,7 @@ import {
     Pause
 } from 'lucide-react-native';
 import socket from '../lib/socket';
+import { sortSoldPlayersChronologically } from '../lib/playerOrder';
 import { apiFetch } from '../lib/api';
 import SafeImage from './SafeImage';
 import { getBudgetUnits } from '../lib/currency';
@@ -915,10 +916,13 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                                 </View>
 
                                 {(() => {
-                                    const rawBought = allPlayers.filter(p => {
-                                        const soldId = typeof p.soldToTeamId === 'object' && p.soldToTeamId ? (p.soldToTeamId._id || p.soldToTeamId.id) : p.soldToTeamId;
-                                        return soldId && (soldId === viewingTeam._id || soldId === (viewingTeam as any).id) && p.status === 'sold';
-                                    });
+                                    const rawBought = sortSoldPlayersChronologically(
+                                        allPlayers.filter(p => {
+                                            const soldId = typeof p.soldToTeamId === 'object' && p.soldToTeamId ? (p.soldToTeamId._id || p.soldToTeamId.id) : p.soldToTeamId;
+                                            return soldId && (soldId === viewingTeam._id || soldId === (viewingTeam as any).id) && p.status === 'sold';
+                                        }),
+                                        viewingTeam
+                                    );
 
                                     let captainPlayer = rawBought.find((p: any) => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
 
