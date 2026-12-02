@@ -34,7 +34,7 @@ import {
 } from 'lucide-react-native';
 import socket from '../lib/socket';
 import { sortSoldPlayersChronologically } from '../lib/playerOrder';
-import { useAppTheme } from '../lib/theme';
+import { useAppTheme, useThemedStyles } from '../lib/theme';
 import { apiFetch } from '../lib/api';
 import SafeImage from './SafeImage';
 import { getBudgetUnits } from '../lib/currency';
@@ -54,6 +54,7 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
     const [currentPlayer, setCurrentPlayer] = useState<any>(null);
     const [currentBid, setCurrentBid] = useState<number>(0);
     const { isDark, colors } = useAppTheme();
+    const styles = useThemedStyles(rawStyles);
     const [leadTeam, setLeadTeam] = useState<any>(null);
     const [biddingState, setBiddingState] = useState<'active' | 'paused' | 'break' | 'stopped'>('active');
     const [tournament, setTournament] = useState<any>(null);
@@ -1119,7 +1120,7 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
     );
 };
 
-const styles = StyleSheet.create({
+const rawStyles: any = {
     container: {
         flex: 1,
         backgroundColor: '#f8fafc',
@@ -1710,6 +1711,6 @@ const styles = StyleSheet.create({
         fontWeight: '800',
         color: '#ffffff',
     },
-});
+};
 
 export default SpectatorScreen;

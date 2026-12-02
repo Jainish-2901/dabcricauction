@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { buildPublicAuctionShareMessage, buildPlayerRegShareMessage } from '../lib/shareLinks';
+import { useThemedStyles } from '../lib/theme';
 import {
     Play,
     Users,
@@ -59,6 +60,7 @@ export const TournamentHubModal: React.FC<TournamentHubModalProps> = ({
     onEditTournament,
     onDeleteTournament
 }) => {
+    const styles = useThemedStyles(rawStyles);
     const [copiedLink, setCopiedLink] = useState<'spectator' | 'player' | null>(null);
     const [isRegOpen, setIsRegOpen] = useState(tournament?.registrationOpen !== false);
     const [togglingReg, setTogglingReg] = useState(false);
@@ -383,7 +385,7 @@ export const TournamentHubModal: React.FC<TournamentHubModalProps> = ({
     );
 };
 
-const styles = StyleSheet.create({
+const rawStyles: any = {
     modalOverlay: {
         flex: 1,
         backgroundColor: 'rgba(15, 23, 42, 0.6)',
@@ -563,7 +565,7 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         color: '#ffffff',
     },
-});
+};
 
 export default TournamentHubModal;
 

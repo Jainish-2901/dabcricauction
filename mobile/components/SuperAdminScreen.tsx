@@ -79,7 +79,7 @@ import { checkForAppUpdates } from '../lib/updateManager';
 import { toast, ToastOverlay } from '../lib/toast';
 import { handleExportCSVAction, SLOTS_TEMPLATE_CSV, buildSlotsAssignmentTemplateCSV, parseSlotImportCSV } from '../lib/csvExport';
 import { sortSoldPlayersChronologically } from '../lib/playerOrder';
-import { useAppTheme } from '../lib/theme';
+import { useAppTheme, useThemedStyles } from '../lib/theme';
 import { buildPublicAuctionShareMessage, buildPlayerRegShareMessage } from '../lib/shareLinks';
 
 const DEFAULT_SLABS_L_CR = [
@@ -118,6 +118,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     onOpenPlayerRegistration = () => { }
 }) => {
     const { isDark, colors } = useAppTheme();
+    const styles = useThemedStyles(rawStyles);
     const [tournaments, setTournaments] = useState<any[]>([]);
     const [selectedTournament, setSelectedTournament] = useState<any>(null);
     const { largeUnit, smallUnit, largeName, smallName, isKtoL, formatAmount, formatPrice } = getBudgetUnits(selectedTournament);
@@ -4466,7 +4467,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     );
 };
 
-const styles = StyleSheet.create({
+const rawStyles: any = {
     container: {
         flex: 1,
         backgroundColor: '#f8fafc',
@@ -6090,6 +6091,6 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '900',
     },
-});
+};
 
 export default SuperAdminScreen;

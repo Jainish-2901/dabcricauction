@@ -19,7 +19,7 @@ import socket from '../lib/socket';
 import { apiFetch } from '../lib/api';
 import { getBudgetUnits, getBidIncrement } from '../lib/currency';
 import { sortSoldPlayersChronologically } from '../lib/playerOrder';
-import { useAppTheme } from '../lib/theme';
+import { useAppTheme, useThemedStyles } from '../lib/theme';
 import { toast } from '../lib/toast';
 import SafeImage from './SafeImage';
 import { useVoiceChat } from '../hooks/useVoiceChat';
@@ -90,6 +90,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
     canSwitchRole = false
 }) => {
     const { isDark, colors } = useAppTheme();
+    const styles = useThemedStyles(rawStyles);
     const [teamData, setTeamData] = useState<TeamData>(team);
     const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null);
     const [currentBid, setCurrentBid] = useState<number>(0);
@@ -1638,7 +1639,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
     );
 };
 
-const styles = StyleSheet.create({
+const rawStyles: any = {
     container: {
         flex: 1,
         backgroundColor: '#f8fafc',
@@ -2565,6 +2566,6 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '800',
     },
-});
+};
 
 export default LiveBiddingRoom;

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react-native';
 import { apiFetch } from '../lib/api';
 import { toast } from '../lib/toast';
+import { useThemedStyles } from '../lib/theme';
 
 interface PlayerRegistrationScreenProps {
     tournamentId: string;
@@ -49,6 +50,7 @@ export const PlayerRegistrationScreen: React.FC<PlayerRegistrationScreenProps> =
     onBack,
     onSuccess
 }) => {
+    const styles = useThemedStyles(rawStyles);
     const [name, setName] = useState('');
     const [age, setAge] = useState('');
     const [city, setCity] = useState('');
@@ -445,7 +447,7 @@ export const PlayerRegistrationScreen: React.FC<PlayerRegistrationScreenProps> =
     );
 };
 
-const styles = StyleSheet.create({
+const rawStyles: any = {
     container: {
         flex: 1,
         backgroundColor: '#ffffff',
@@ -662,7 +664,7 @@ const styles = StyleSheet.create({
         color: '#0f172a',
         fontWeight: '700',
     },
-});
+};
 
 export default PlayerRegistrationScreen;
 

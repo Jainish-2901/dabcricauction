@@ -25,6 +25,7 @@ import {
 } from 'lucide-react-native';
 import SafeImage from '../SafeImage';
 import { VoiceParticipant } from '../../hooks/useVoiceChat';
+import { useThemedStyles } from '../../lib/theme';
 
 interface VoiceChatPanelProps {
     voice: ReturnType<typeof import('../../hooks/useVoiceChat').useVoiceChat>;
@@ -35,6 +36,7 @@ export const VoiceChatPanel: React.FC<VoiceChatPanelProps> = ({
     voice,
     isModerator = false
 }) => {
+    const styles = useThemedStyles(rawStyles);
     const {
         voiceStatus,
         voiceError,
@@ -501,7 +503,7 @@ export const VoiceChatPanel: React.FC<VoiceChatPanelProps> = ({
     );
 };
 
-const styles = StyleSheet.create({
+const rawStyles: any = {
     container: {
         backgroundColor: '#f8fafc',
         borderRadius: 20,
@@ -955,6 +957,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center'
     }
-});
+};
 
 export default VoiceChatPanel;

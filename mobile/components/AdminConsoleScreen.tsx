@@ -50,7 +50,7 @@ import { getBudgetUnits, getBidIncrement } from '../lib/currency';
 import { toast } from '../lib/toast';
 import { handleExportCSVAction } from '../lib/csvExport';
 import { sortSoldPlayersChronologically } from '../lib/playerOrder';
-import { useAppTheme } from '../lib/theme';
+import { useAppTheme, useThemedStyles } from '../lib/theme';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from './voice/VoiceChatPanel';
 
@@ -74,6 +74,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
     canSwitchRole = false
 }) => {
     const { isDark, colors } = useAppTheme();
+    const styles = useThemedStyles(rawStyles);
     const [players, setPlayers] = useState<any[]>([]);
     const [teams, setTeams] = useState<any[]>([]);
     const [slots, setSlots] = useState<any[]>([]);
@@ -2610,7 +2611,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
     );
 };
 
-const styles = StyleSheet.create({
+const rawStyles: any = {
     container: {
         flex: 1,
         backgroundColor: '#f8fafc',
@@ -4079,6 +4080,6 @@ const styles = StyleSheet.create({
         color: '#64748b',
         marginTop: 2,
     },
-});
+};
 
 export default AdminConsoleScreen;

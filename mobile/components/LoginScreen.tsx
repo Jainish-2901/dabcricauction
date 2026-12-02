@@ -46,7 +46,7 @@ import {
 } from 'lucide-react-native';
 import { apiFetch } from '../lib/api';
 import { toast } from '../lib/toast';
-import { useAppTheme } from '../lib/theme';
+import { useAppTheme, useThemedStyles } from '../lib/theme';
 
 const LinkedinIcon = ({ size = 20, color = '#FFFFFF' }: { size?: number; color?: string }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -76,6 +76,7 @@ interface LoginScreenProps {
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
+    const styles = useThemedStyles(rawStyles);
     const [authMode, setAuthMode] = useState<'login' | 'signup' | 'forgot'>('login');
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
@@ -899,7 +900,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const rawStyles: any = {
     safeArea: {
         flex: 1,
         backgroundColor: '#f8fafc',
@@ -1445,6 +1446,6 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         marginTop: 2,
     },
-});
+};
 
 export default LoginScreen;

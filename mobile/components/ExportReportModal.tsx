@@ -27,6 +27,7 @@ import {
 } from 'lucide-react-native';
 import { getApiUrl } from '../lib/api';
 import { toast } from '../lib/toast';
+import { useThemedStyles } from '../lib/theme';
 import {
     buildPlayersCSV,
     buildSummaryCSV,
@@ -62,6 +63,7 @@ export default function ExportReportModal({
     players = [],
     slots = []
 }: ExportReportModalProps) {
+    const styles = useThemedStyles(rawStyles);
     const [selectedType, setSelectedType] = useState<ExportModuleType>(initialType);
     const [sharingFormat, setSharingFormat] = useState<'excel' | 'pdf' | 'csv' | null>(null);
 
@@ -350,7 +352,7 @@ export default function ExportReportModal({
     );
 }
 
-const styles = StyleSheet.create({
+const rawStyles: any = {
     backdrop: {
         flex: 1,
         backgroundColor: 'rgba(15, 23, 42, 0.6)',
@@ -493,4 +495,4 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         borderWidth: 1
     }
-});
+};

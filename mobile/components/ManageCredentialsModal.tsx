@@ -39,6 +39,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { apiFetch, getApiUrl } from '../lib/api';
 import { toast, ToastOverlay } from '../lib/toast';
+import { useThemedStyles } from '../lib/theme';
 
 interface ManageCredentialsModalProps {
     visible: boolean;
@@ -59,6 +60,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
     onUpdated,
     onClose
 }) => {
+    const styles = useThemedStyles(rawStyles);
     const [currentTournament, setCurrentTournament] = useState(tournament);
     const [loading, setLoading] = useState(false);
     const [credentialsList, setCredentialsList] = useState<any[]>([]);
@@ -846,7 +848,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
     );
 };
 
-const styles = StyleSheet.create({
+const rawStyles: any = {
     modalOverlay: {
         flex: 1,
         backgroundColor: 'rgba(15, 23, 42, 0.6)',
@@ -1287,6 +1289,6 @@ const styles = StyleSheet.create({
         fontWeight: '800',
         color: '#ffffff',
     },
-});
+};
 
 export default ManageCredentialsModal;
