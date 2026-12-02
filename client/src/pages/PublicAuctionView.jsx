@@ -164,12 +164,14 @@ const PublicAuctionView = () => {
                     price: data.player.soldPrice || data.player.sold_price || data.player.currentBid || 0
                 });
             }
-            setSoldLog(prev => [{
-                player: data.player,
-                team: data.team,
-                price: data.player?.soldPrice || data.player?.sold_price || data.player?.currentBid || 0,
-                status: 'sold'
-            }, ...prev]);
+            if (!data?.player?.isCaptain && !String(data?.player?._id || '').startsWith('pl_cap_') && !String(data?.player?._id || '').startsWith('owner_cap_')) {
+                setSoldLog(prev => [{
+                    player: data.player,
+                    team: data.team,
+                    price: data.player?.soldPrice || data.player?.sold_price || data.player?.currentBid || 0,
+                    status: 'sold'
+                }, ...prev]);
+            }
             fetchTournamentData();
             setCurrentPlayer(null);
             setCurrentLeadTeam(null);
@@ -276,10 +278,10 @@ const PublicAuctionView = () => {
             setAllPlayers(playersList);
             setBiddingState(tRes.data.biddingState || (tRes.data.status === 'live' ? 'active' : 'stopped'));
 
-            // Build historical sold log if empty
+            // Build historical sold log if empty (exclude retained captains)
             if (soldLog.length === 0) {
                 const finished = playersList
-                    .filter(p => p.status === 'sold' || p.status === 'unsold')
+                    .filter(p => (p.status === 'sold' || p.status === 'unsold') && !p.isCaptain && !String(p._id || '').startsWith('pl_cap_') && !String(p._id || '').startsWith('owner_cap_'))
                     .map(p => ({
                         player: p,
                         team: p.soldToTeamId ? (teamRes.data || []).find(t => t._id === p.soldToTeamId) : null,
@@ -317,8 +319,9 @@ const PublicAuctionView = () => {
         );
     }
 
-    const soldPlayers = sortSoldPlayersChronologically(allPlayers.filter(p => p.status === 'sold'));
-    const unsoldPlayers = allPlayers.filter(p => p.status === 'unsold');
+    const isCaptainRecord = (p) => Boolean(p?.isCaptain || p?.isDirectOwnerCaptain || String(p?._id || '').startsWith('pl_cap_') || String(p?._id || '').startsWith('owner_cap_'));
+    const soldPlayers = sortSoldPlayersChronologically(allPlayers.filter(p => p.status === 'sold' && !isCaptainRecord(p)));
+    const unsoldPlayers = allPlayers.filter(p => p.status === 'unsold' && !isCaptainRecord(p));
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-3 sm:p-4 md:p-8 pb-24 md:pb-8">
@@ -968,13 +971,86 @@ const PublicAuctionView = () => {
                                                     </div>
                                                 </div>
 
-                                                {/* Slot Players Table */}
+                                                {/* Slot Players: Mobile Cards + Desktop Table */}
                                                 {sPlayers.length === 0 ? (
                                                     <div className="p-6 text-center text-slate-400 text-xs italic">
                                                         No players found in this slot matching criteria.
                                                     </div>
                                                 ) : (
-                                                    <div className="overflow-x-auto">
+                                                    <>
+                                                        {/* Mobile Cards View (No horizontal scroll) */}
+                                                        <div className="md:hidden p-3 space-y-2">
+                                                            {sPlayers.map((p, idx) => {
+                                                                const isCurrent = currentPlayer?._id === p._id;
+                                                                const buyerTeam = teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
+                                                                return (
+                                                                    <div
+                                                                        key={p._id || idx}
+                                                                        className={`p-2.5 rounded-xl border flex items-center gap-2.5 ${
+                                                                            isCurrent
+                                                                                ? 'bg-purple-50/70 border-purple-300'
+                                                                                : 'bg-slate-50/80 border-slate-200'
+                                                                        }`}
+                                                                    >
+                                                                        <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                                                                            <SafeImage
+                                                                                src={p.image}
+                                                                                alt={p.name}
+                                                                                previewable={true}
+                                                                                previewTitle={p.name}
+                                                                                className="w-full h-full object-cover"
+                                                                                fallback={<User className="w-4 h-4 text-slate-400" />}
+                                                                            />
+                                                                        </div>
+                                                                        <div className="min-w-0 flex-1">
+                                                                            <div className="flex items-center gap-1.5">
+                                                                                <span className="text-[10px] font-black text-slate-400">#{idx + 1}</span>
+                                                                                <span className="font-black text-xs text-slate-900 truncate">{p.name}</span>
+                                                                                {isCurrent && (
+                                                                                    <span className="px-1.5 py-0.5 bg-purple-600 text-white rounded text-[8px] font-black uppercase animate-pulse shrink-0">
+                                                                                        Live
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                            <p className="text-[10px] font-bold text-slate-500 truncate">
+                                                                                {p.category} • Base {formatPrice(p.basePrice || slot.basePrice || 0)}
+                                                                            </p>
+                                                                            {p.status === 'sold' && buyerTeam && (
+                                                                                <p className="text-[10px] font-extrabold text-blue-700 truncate mt-0.5">
+                                                                                    → {buyerTeam.name}
+                                                                                </p>
+                                                                            )}
+                                                                        </div>
+                                                                        <div className="text-right shrink-0">
+                                                                            {p.status === 'sold' ? (
+                                                                                <span className="inline-block px-2 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-black text-[10px]">
+                                                                                    SOLD {formatPrice(p.soldPrice || p.sold_price || p.currentBid || 0)}
+                                                                                </span>
+                                                                            ) : isCurrent ? (
+                                                                                <span className="inline-block px-2 py-1 rounded-lg bg-purple-100 text-purple-800 font-black text-[10px]">
+                                                                                    {formatPrice(currentBid)}
+                                                                                </span>
+                                                                            ) : p.status === 'unsold' ? (
+                                                                                <span className="inline-block px-2 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold text-[10px]">
+                                                                                    UNSOLD
+                                                                                </span>
+                                                                            ) : p.status === 'injured' ? (
+                                                                                <span className="inline-block px-2 py-1 rounded-lg bg-rose-100 text-rose-800 font-bold text-[10px]">
+                                                                                    INJURED
+                                                                                </span>
+                                                                            ) : (
+                                                                                <span className="inline-block px-2 py-1 rounded-lg bg-slate-200/70 text-slate-600 font-bold text-[10px]">
+                                                                                    UPCOMING
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </div>
+
+                                                        {/* Desktop Table View */}
+                                                        <div className="hidden md:block overflow-x-auto">
                                                         <table className="w-full text-left text-xs border-collapse">
                                                             <thead className="bg-slate-50/60 text-slate-500 uppercase tracking-wider text-[10px] font-bold border-b border-slate-100">
                                                                 <tr>
@@ -1060,7 +1136,8 @@ const PublicAuctionView = () => {
                                                                 })}
                                                             </tbody>
                                                         </table>
-                                                    </div>
+                                                        </div>
+                                                    </>
                                                 )}
                                             </div>
                                         );
@@ -1074,15 +1151,60 @@ const PublicAuctionView = () => {
 
             {/* TAB 4: SOLD PLAYERS LOG */}
             {activeTab === 'sold' && (
-                <div className="max-w-7xl mx-auto bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
-                    <div className="flex justify-between items-center mb-5">
+                <div className="max-w-7xl mx-auto bg-white border border-slate-200 rounded-2xl md:rounded-3xl p-4 md:p-6 shadow-sm">
+                    <div className="flex justify-between items-center mb-4 md:mb-5">
                         <div>
-                            <h3 className="text-lg font-black text-slate-900">Sold Players List ({soldPlayers.length})</h3>
-                            <p className="text-xs text-slate-500">Every player successfully sold in this tournament auction.</p>
+                            <h3 className="text-base md:text-lg font-black text-slate-900">Sold Players List ({soldPlayers.length})</h3>
+                            <p className="text-[11px] md:text-xs text-slate-500">Every player successfully sold in this tournament auction.</p>
                         </div>
                     </div>
 
-                    <div className="overflow-x-auto">
+                    {/* Mobile Cards View (No horizontal scroll) */}
+                    <div className="md:hidden space-y-2.5">
+                        {soldPlayers.length > 0 ? soldPlayers.map((p, idx) => {
+                            const buyerTeam = teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
+                            const soldVal = p.soldPrice || p.sold_price || p.currentBid || p.basePrice;
+                            return (
+                                <div key={p._id || idx} className="p-3 rounded-2xl bg-slate-50/80 border border-slate-200 flex items-center gap-3">
+                                    <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                                        <SafeImage
+                                            src={p.image}
+                                            alt={p.name}
+                                            previewable={true}
+                                            previewTitle={p.name}
+                                            className="w-full h-full object-cover"
+                                            fallback={<User size={18} className="text-slate-400" />}
+                                        />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-1.5">
+                                            <span className="text-[10px] font-black text-slate-400">#{idx + 1}</span>
+                                            <span className="font-black text-sm text-slate-900 truncate">{p.name}</span>
+                                        </div>
+                                        <p className="text-[11px] font-bold text-slate-500 truncate">
+                                            {p.category} • Base {formatPrice(p.basePrice)}
+                                        </p>
+                                        <div className="flex items-center gap-1.5 mt-1">
+                                            <div className="w-4 h-4 rounded bg-white border border-slate-200 overflow-hidden flex items-center justify-center text-[8px] font-black text-slate-700 shrink-0">
+                                                <SafeImage src={buyerTeam?.logo} alt={buyerTeam?.name || 'Team'} className="w-full h-full object-cover" fallback={buyerTeam?.shortName || 'TM'} />
+                                            </div>
+                                            <span className="text-[11px] font-extrabold text-blue-700 truncate">{buyerTeam?.name || 'Assigned Team'}</span>
+                                        </div>
+                                    </div>
+                                    <div className="text-right shrink-0 pl-1">
+                                        <span className="inline-block px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-200 font-black text-emerald-700 text-xs">
+                                            ₹{formatAmount(soldVal)}
+                                        </span>
+                                    </div>
+                                </div>
+                            );
+                        }) : (
+                            <div className="py-10 text-center text-xs text-slate-400 italic">No players sold yet in this auction.</div>
+                        )}
+                    </div>
+
+                    {/* Desktop Table View */}
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse">
                             <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider text-[11px] font-bold">
                                 <tr>
@@ -1142,15 +1264,47 @@ const PublicAuctionView = () => {
 
             {/* TAB 4: UNSOLD PLAYERS */}
             {activeTab === 'unsold' && (
-                <div className="max-w-7xl mx-auto bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
-                    <div className="flex justify-between items-center mb-5">
+                <div className="max-w-7xl mx-auto bg-white border border-slate-200 rounded-2xl md:rounded-3xl p-4 md:p-6 shadow-sm">
+                    <div className="flex justify-between items-center mb-4 md:mb-5">
                         <div>
-                            <h3 className="text-lg font-black text-slate-900">Unsold Players ({unsoldPlayers.length})</h3>
-                            <p className="text-xs text-slate-500">Players who passed without bids and are waiting for the re-auction round.</p>
+                            <h3 className="text-base md:text-lg font-black text-slate-900">Unsold Players ({unsoldPlayers.length})</h3>
+                            <p className="text-[11px] md:text-xs text-slate-500">Players who passed without bids and are waiting for the re-auction round.</p>
                         </div>
                     </div>
 
-                    <div className="overflow-x-auto">
+                    {/* Mobile Cards View (No horizontal scroll) */}
+                    <div className="md:hidden space-y-2.5">
+                        {unsoldPlayers.length > 0 ? unsoldPlayers.map((p, idx) => (
+                            <div key={p._id || idx} className="p-3 rounded-2xl bg-slate-50/80 border border-slate-200 flex items-center gap-3">
+                                <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                                    <SafeImage
+                                        src={p.image}
+                                        alt={p.name}
+                                        previewable={true}
+                                        previewTitle={p.name}
+                                        className="w-full h-full object-cover grayscale"
+                                        fallback={<User size={18} className="text-slate-400" />}
+                                    />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <span className="font-black text-sm text-slate-900 truncate block">{p.name}</span>
+                                    <p className="text-[11px] font-bold text-slate-500 truncate">
+                                        {p.category} • {p.battingStyle || '-'}
+                                    </p>
+                                    <span className="text-[10px] text-amber-600 font-extrabold uppercase">Unsold (Re-Auction Eligible)</span>
+                                </div>
+                                <div className="text-right shrink-0">
+                                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Base</span>
+                                    <span className="font-black text-slate-800 text-xs">{formatPrice(p.basePrice)}</span>
+                                </div>
+                            </div>
+                        )) : (
+                            <div className="py-10 text-center text-xs text-slate-400 italic">No unsold players yet in this auction.</div>
+                        )}
+                    </div>
+
+                    {/* Desktop Table View */}
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse">
                             <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider text-[11px] font-bold">
                                 <tr>

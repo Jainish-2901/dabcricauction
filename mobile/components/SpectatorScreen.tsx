@@ -307,8 +307,9 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
         }
     };
 
-    const soldPlayers = sortSoldPlayersChronologically(allPlayers.filter(p => p.status === 'sold'));
-    const unsoldPlayers = allPlayers.filter(p => p.status === 'unsold');
+    const isCaptainRecord = (p: any) => Boolean(p?.isCaptain || p?.isDirectOwnerCaptain || String(p?._id || '').startsWith('pl_cap_') || String(p?._id || '').startsWith('owner_cap_'));
+    const soldPlayers = sortSoldPlayersChronologically(allPlayers.filter(p => p.status === 'sold' && !isCaptainRecord(p)));
+    const unsoldPlayers = allPlayers.filter(p => p.status === 'unsold' && !isCaptainRecord(p));
 
     return (
         <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>

@@ -80,6 +80,7 @@ import { toast, ToastOverlay } from '../lib/toast';
 import { handleExportCSVAction, SLOTS_TEMPLATE_CSV, buildSlotsAssignmentTemplateCSV, parseSlotImportCSV } from '../lib/csvExport';
 import { sortSoldPlayersChronologically } from '../lib/playerOrder';
 import { useAppTheme } from '../lib/theme';
+import { buildPublicAuctionShareMessage, buildPlayerRegShareMessage } from '../lib/shareLinks';
 
 const DEFAULT_SLABS_L_CR = [
     { from: 0, fromUnit: 'L', upTo: 1, toUnit: 'Cr', increment: 10, incrementUnit: 'L', label: 'Up to ₹1 Cr (100 L)' },
@@ -2827,7 +2828,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                     </View>
                                     <TouchableOpacity
                                         style={styles.copyBtn}
-                                        onPress={() => handleCopyDetails('Public Live URL', spectatorUrl, 'spectator')}
+                                        onPress={() => handleCopyDetails('Public Live URL', buildPublicAuctionShareMessage(selectedTournament, spectatorUrl), 'spectator')}
                                     >
                                         <Copy size={13} color="#2563eb" />
                                         <Text style={styles.copyBtnText}>
@@ -2843,7 +2844,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                     </View>
                                     <TouchableOpacity
                                         style={styles.copyBtn}
-                                        onPress={() => handleCopyDetails('Player Registration URL', registrationUrl, 'register')}
+                                        onPress={() => handleCopyDetails('Player Registration URL', buildPlayerRegShareMessage(selectedTournament, registrationUrl), 'register')}
                                     >
                                         <Copy size={13} color="#2563eb" />
                                         <Text style={styles.copyBtnText}>

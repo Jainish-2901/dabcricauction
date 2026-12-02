@@ -11,6 +11,7 @@ import {
     Share
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import { buildPublicAuctionShareMessage, buildPlayerRegShareMessage } from '../lib/shareLinks';
 import {
     Play,
     Users,
@@ -101,8 +102,12 @@ export const TournamentHubModal: React.FC<TournamentHubModalProps> = ({
     };
 
     const handleCopy = async (type: 'spectator' | 'player', url: string) => {
+        const richMessage =
+            type === 'spectator'
+                ? buildPublicAuctionShareMessage(tournament, url)
+                : buildPlayerRegShareMessage(tournament, url);
         try {
-            await Clipboard.setStringAsync(url);
+            await Clipboard.setStringAsync(richMessage);
         } catch (err) {
             console.warn('Clipboard error:', err);
         }
@@ -112,13 +117,13 @@ export const TournamentHubModal: React.FC<TournamentHubModalProps> = ({
         const label = type === 'spectator' ? 'Public Broadcast View Link' : 'Player Self-Registration Link';
         toast.success(
             `${label} Copied!`,
-            url,
+            'Tournament details & link copied to clipboard.',
             {
                 actionLabel: 'Share',
                 onAction: () => {
                     Share.share({
-                        title: tournament.name,
-                        message: `${tournament.name} - ${label}:\n${url}`
+                        title: `${tournament.name} — ${label}`,
+                        message: richMessage
                     }).catch(() => {});
                 }
             }

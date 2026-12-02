@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { buildPublicAuctionShareMessage, buildPlayerRegShareMessage } from '../utils/shareLinks';
 import {
     X,
     PlayCircle,
@@ -66,17 +67,17 @@ const TournamentHubModal = ({
 
     const handleCopyPublic = (e) => {
         e.stopPropagation();
-        navigator.clipboard.writeText(publicAuctionUrl);
+        navigator.clipboard.writeText(buildPublicAuctionShareMessage(tournament, publicAuctionUrl));
         setCopiedPublic(true);
-        toast.success('Live Auction URL copied to clipboard!');
+        toast.success('Live Auction invite & URL copied to clipboard!');
         setTimeout(() => setCopiedPublic(false), 2000);
     };
 
     const handleCopyForm = (e) => {
         e.stopPropagation();
-        navigator.clipboard.writeText(playerRegistrationUrl);
+        navigator.clipboard.writeText(buildPlayerRegShareMessage(tournament, playerRegistrationUrl));
         setCopiedForm(true);
-        toast.success('Registration Form URL copied to clipboard!');
+        toast.success('Registration Form invite & URL copied to clipboard!');
         setTimeout(() => setCopiedForm(false), 2000);
     };
 

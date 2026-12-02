@@ -24,6 +24,7 @@ import SafeImage from '../components/SafeImage';
 import { supabase } from '../lib/supabase';
 import { exportTournamentSummaryCSVClient, exportTournamentPlayersCSVClient } from '../utils/csvExport';
 import { sortSoldPlayersChronologically } from '../utils/playerOrder';
+import { buildPublicAuctionShareMessage, buildPlayerRegShareMessage } from '../utils/shareLinks';
 import {
     exportTournamentSummaryExcel,
     exportTournamentSummaryPDF,
@@ -1317,7 +1318,7 @@ const SuperAdminDashboard = () => {
                                                 <div className="grid grid-cols-2 gap-2 my-4 pt-4 border-t border-slate-100">
                                                     <button
                                                         type="button"
-                                                        onClick={(e) => handleCopy(e, `${import.meta.env.VITE_APP_URL || window.location.origin}/auction/${t._id}`, `pub_${t._id}`)}
+                                                        onClick={(e) => handleCopy(e, buildPublicAuctionShareMessage(t, `${import.meta.env.VITE_APP_URL || window.location.origin}/auction/${t._id}`), `pub_${t._id}`)}
                                                         className="p-3 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-200 border border-slate-200/80 rounded-xl text-left transition-colors"
                                                     >
                                                         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 mb-0.5">
@@ -1331,7 +1332,7 @@ const SuperAdminDashboard = () => {
 
                                                     <button
                                                         type="button"
-                                                        onClick={(e) => handleCopy(e, `${import.meta.env.VITE_APP_URL || window.location.origin}/register-player/${t._id}`, `reg_${t._id}`)}
+                                                        onClick={(e) => handleCopy(e, buildPlayerRegShareMessage(t, `${import.meta.env.VITE_APP_URL || window.location.origin}/register-player/${t._id}`), `reg_${t._id}`)}
                                                         className="p-3 bg-slate-50 hover:bg-purple-50 hover:border-purple-200 border border-slate-200/80 rounded-xl text-left transition-colors"
                                                     >
                                                         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 mb-0.5">
