@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { 
     User, ArrowLeft, Trophy, Clock, Timer, Coffee, Radio, Shield, 
-    AlertCircle, Sparkles, Layers, Users, Wallet, ChevronRight, X, ExternalLink, Crown, Search, RotateCcw
+    AlertCircle, Sparkles, Layers, Users, Wallet, ChevronRight, X, ExternalLink, Crown, Search, RotateCcw, Gavel, CheckCircle2
 } from 'lucide-react';
 import socket from '../socket';
 import { getBudgetUnits } from '../utils/currency';
@@ -321,26 +321,53 @@ const PublicAuctionView = () => {
     const unsoldPlayers = allPlayers.filter(p => p.status === 'unsold');
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-4 md:p-8">
+        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-3 sm:p-4 md:p-8 pb-24 md:pb-8">
             {/* Header */}
-            <header className="flex flex-col md:flex-row justify-between items-center mb-6 max-w-7xl mx-auto bg-white p-4 md:p-5 rounded-2xl border border-slate-200 shadow-sm gap-4">
-                <div className="flex items-center gap-3 w-full md:w-auto">
-                    <Link to="/" className="p-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-600 transition-colors">
-                        <ArrowLeft className="w-4 h-4" />
-                    </Link>
-                    <img src="/logo.png" alt="Dab Cric Auction" className="w-11 h-11 rounded-xl object-contain bg-white border border-slate-200 p-1 shadow-sm shrink-0" />
-                    <div>
-                        <h1 className="text-xl md:text-2xl font-black text-slate-900 leading-tight">
-                            {tournament.name}
-                        </h1>
-                        <p className="text-slate-500 text-xs font-semibold flex items-center gap-1.5 mt-0.5">
-                            <Radio className="w-3.5 h-3.5 text-blue-600" /> Dab Cric Auction • Live Spectator Arena
-                        </p>
+            <header className="flex flex-col md:flex-row justify-between items-stretch md:items-center mb-4 md:mb-6 max-w-7xl mx-auto bg-white p-3 sm:p-4 md:p-5 rounded-2xl border border-slate-200 shadow-sm gap-3 md:gap-4">
+                <div className="flex items-center justify-between gap-2.5 w-full md:w-auto">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <Link to="/" className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-600 transition-colors shrink-0">
+                            <ArrowLeft className="w-4 h-4" />
+                        </Link>
+                        <img src="/logo.png" alt="Dab Cric Auction" className="w-9 h-9 md:w-11 md:h-11 rounded-xl object-contain bg-white border border-slate-200 p-1 shadow-sm shrink-0" />
+                        <div className="min-w-0">
+                            <h1 className="text-base sm:text-lg md:text-2xl font-black text-slate-900 leading-tight truncate">
+                                {tournament.name}
+                            </h1>
+                            <p className="text-slate-500 text-[11px] md:text-xs font-semibold flex items-center gap-1 mt-0.5 truncate">
+                                <Radio className="w-3 h-3 text-blue-600 shrink-0" /> Dab Cric Auction • Live Spectator
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Mobile compact refresh + live pill */}
+                    <div className="flex md:hidden items-center gap-1.5 shrink-0">
+                        <button
+                            onClick={async () => {
+                                setIsRefreshing(true);
+                                try {
+                                    await fetchAuctionData();
+                                } finally {
+                                    setTimeout(() => setIsRefreshing(false), 500);
+                                }
+                            }}
+                            disabled={isRefreshing}
+                            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer disabled:opacity-50"
+                            title="Refresh live data"
+                        >
+                            <RotateCcw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
+                        </button>
+                        <div className="flex items-center gap-1 px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-full">
+                            <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+                            <span className="text-emerald-700 font-mono text-[10px] font-bold uppercase">
+                                {isConnected ? 'LIVE' : '...'}
+                            </span>
+                        </div>
                     </div>
                 </div>
 
-                {/* Tab Switcher */}
-                <div className="flex p-1 bg-slate-100 rounded-xl overflow-x-auto w-full md:w-auto">
+                {/* Desktop Tab Switcher (hidden on mobile; mobile uses app-like bottom nav) */}
+                <div className="hidden md:flex p-1 bg-slate-100 rounded-xl overflow-x-auto w-full md:w-auto">
                     <button
                         onClick={() => setActiveTab('live')}
                         className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
@@ -384,7 +411,7 @@ const PublicAuctionView = () => {
                     </button>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="hidden md:flex items-center gap-2 shrink-0">
                     <button
                         onClick={async () => {
                             setIsRefreshing(true);
@@ -411,10 +438,10 @@ const PublicAuctionView = () => {
 
             {/* TAB 1: LIVE AUCTION STAGE */}
             {activeTab === 'live' && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-7xl mx-auto">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6 max-w-7xl mx-auto">
                     {/* Main Stage Card */}
                     <div className="lg:col-span-8">
-                        <div className="relative bg-white border border-slate-200 rounded-3xl p-8 md:p-10 overflow-hidden shadow-sm min-h-[480px] flex flex-col justify-center">
+                        <div className="relative bg-white border border-slate-200 rounded-2xl md:rounded-3xl p-4 sm:p-6 md:p-10 overflow-hidden shadow-sm min-h-[320px] md:min-h-[480px] flex flex-col justify-center">
 
                             {/* CASE 0: AUCTION OFFICIALLY COMPLETED */}
                             {tournament.status === 'completed' ? (
@@ -527,40 +554,40 @@ const PublicAuctionView = () => {
                                         </div>
                                     )}
 
-                                    <div className="relative z-10 flex flex-col md:flex-row gap-8 items-center md:items-start">
-                                        <div className="w-44 h-44 md:w-56 md:h-56 rounded-2xl border-2 border-slate-200 p-2 shadow-sm bg-slate-50 overflow-hidden shrink-0">
+                                    <div className="relative z-10 flex flex-col md:flex-row gap-4 md:gap-8 items-center md:items-start">
+                                        <div className="w-28 h-28 sm:w-36 sm:h-36 md:w-56 md:h-56 rounded-2xl border-2 border-slate-200 p-1.5 md:p-2 shadow-sm bg-slate-50 overflow-hidden shrink-0">
                                             <SafeImage
                                                 src={currentPlayer.image}
                                                 alt={currentPlayer.name}
                                                 previewable={true}
                                                 previewTitle={currentPlayer.name}
                                                 className="w-full h-full rounded-xl object-cover"
-                                                fallback={<div className="w-full h-full flex items-center justify-center text-slate-400"><User className="w-20 h-20" /></div>}
+                                                fallback={<div className="w-full h-full flex items-center justify-center text-slate-400"><User className="w-12 h-12 md:w-20 md:h-20" /></div>}
                                             />
                                         </div>
 
-                                        <div className="flex-1 text-center md:text-left pt-2">
-                                            <div className="flex items-center gap-2 justify-center md:justify-start mb-3 flex-wrap">
+                                        <div className="flex-1 text-center md:text-left pt-1 md:pt-2 w-full">
+                                            <div className="flex items-center gap-1.5 md:gap-2 justify-center md:justify-start mb-2 md:mb-3 flex-wrap">
                                                 {slots.find(s => s._id === tournament?.activeSlotId) && (
-                                                    <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-purple-50 border border-purple-200 rounded-full text-purple-800 text-xs font-black uppercase tracking-wider">
-                                                        <Layers className="w-3.5 h-3.5 text-purple-600" />
+                                                    <div className="inline-flex items-center gap-1 px-2.5 py-0.5 md:px-3 md:py-1 bg-purple-50 border border-purple-200 rounded-full text-purple-800 text-[10px] md:text-xs font-black uppercase tracking-wider">
+                                                        <Layers className="w-3 h-3 md:w-3.5 md:h-3.5 text-purple-600" />
                                                         <span>Set: {slots.find(s => s._id === tournament?.activeSlotId).name}</span>
                                                     </div>
                                                 )}
-                                                <div className="inline-block px-3 py-1 bg-blue-50 border border-blue-200 rounded-full text-blue-700 text-xs font-bold uppercase tracking-wider">
+                                                <div className="inline-block px-2.5 py-0.5 md:px-3 md:py-1 bg-blue-50 border border-blue-200 rounded-full text-blue-700 text-[10px] md:text-xs font-bold uppercase tracking-wider">
                                                     {currentPlayer.category}
                                                 </div>
                                             </div>
-                                            <h2 className="text-3xl md:text-5xl font-black mb-2 tracking-tight text-slate-900">{currentPlayer.name}</h2>
+                                            <h2 className="text-xl sm:text-2xl md:text-5xl font-black mb-1.5 md:mb-2 tracking-tight text-slate-900 leading-tight">{currentPlayer.name}</h2>
 
-                                            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4 mt-5">
-                                                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
-                                                    <div className="text-slate-500 text-[10px] uppercase font-bold tracking-wider mb-0.5">Base Price</div>
-                                                    <div className="text-base font-black text-slate-800">{formatPrice(currentPlayer.basePrice)}</div>
+                                            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3 md:mb-4 mt-3 md:mt-5">
+                                                <div className="p-2 md:p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
+                                                    <div className="text-slate-500 text-[9px] md:text-[10px] uppercase font-bold tracking-wider mb-0.5">Base Price</div>
+                                                    <div className="text-sm md:text-base font-black text-slate-800">{formatPrice(currentPlayer.basePrice)}</div>
                                                 </div>
-                                                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
-                                                    <div className="text-slate-500 text-[10px] uppercase font-bold tracking-wider mb-0.5">Role</div>
-                                                    <div className="text-base font-black text-blue-700">{currentPlayer.category}</div>
+                                                <div className="p-2 md:p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
+                                                    <div className="text-slate-500 text-[9px] md:text-[10px] uppercase font-bold tracking-wider mb-0.5">Role</div>
+                                                    <div className="text-sm md:text-base font-black text-blue-700 truncate">{currentPlayer.category}</div>
                                                 </div>
                                                 <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
                                                     <div className="text-slate-500 text-[10px] uppercase font-bold tracking-wider mb-0.5">Batting</div>
@@ -602,16 +629,16 @@ const PublicAuctionView = () => {
                                     </div>
 
                                     {/* Bidding Display */}
-                                    <div className="mt-8 border-t border-slate-100 pt-6">
-                                        <div className="flex flex-col md:flex-row justify-between items-center gap-6">
-                                            <div>
-                                                <p className="text-slate-500 text-xs font-bold uppercase tracking-widest mb-1">Current Highest Bid</p>
-                                                <div className="text-6xl font-black text-emerald-700 tabular-nums tracking-tight">
+                                    <div className="mt-5 md:mt-8 border-t border-slate-100 pt-4 md:pt-6">
+                                        <div className="flex flex-col md:flex-row justify-between items-center gap-4 md:gap-6">
+                                            <div className="text-center md:text-left">
+                                                <p className="text-slate-500 text-[10px] md:text-xs font-bold uppercase tracking-widest mb-1">Current Highest Bid</p>
+                                                <div className="text-3xl sm:text-4xl md:text-6xl font-black text-emerald-700 tabular-nums tracking-tight">
                                                     {(() => {
                                                         const { amount, unit } = formatPriceParts(currentBid);
                                                         return (
                                                             <>
-                                                                ₹{amount} <span className="text-2xl text-slate-500 font-semibold">{unit}</span>
+                                                                ₹{amount} <span className="text-base sm:text-xl md:text-2xl text-slate-500 font-semibold">{unit}</span>
                                                             </>
                                                         );
                                                     })()}
@@ -619,12 +646,12 @@ const PublicAuctionView = () => {
                                             </div>
 
                                             {currentLeadTeam ? (
-                                                <div className="flex items-center gap-4 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
-                                                    <div className="text-right">
-                                                        <p className="text-[11px] text-slate-500 uppercase font-bold mb-0.5">Leading Bidder</p>
-                                                        <p className="text-lg font-black text-slate-900 leading-none">{currentLeadTeam.name}</p>
+                                                <div className="flex items-center gap-3 md:gap-4 bg-slate-50 p-2.5 md:p-3.5 rounded-2xl border border-slate-200 w-full md:w-auto justify-center md:justify-end">
+                                                    <div className="text-left md:text-right min-w-0">
+                                                        <p className="text-[10px] md:text-[11px] text-slate-500 uppercase font-bold mb-0.5">Leading Bidder</p>
+                                                        <p className="text-sm md:text-lg font-black text-slate-900 leading-none truncate">{currentLeadTeam.name}</p>
                                                     </div>
-                                                    <div className="w-14 h-14 bg-white rounded-xl flex items-center justify-center font-black text-base text-blue-700 shadow-sm border border-slate-200 uppercase overflow-hidden">
+                                                    <div className="w-11 h-11 md:w-14 md:h-14 bg-white rounded-xl flex items-center justify-center font-black text-sm md:text-base text-blue-700 shadow-sm border border-slate-200 uppercase overflow-hidden shrink-0">
                                                         <SafeImage
                                                             src={currentLeadTeam.logo}
                                                             alt={currentLeadTeam.name || 'Team'}
@@ -1460,6 +1487,43 @@ const PublicAuctionView = () => {
                     </div>
                 </div>
             )}
+
+            {/* Mobile App-Style Fixed Bottom Navigation Bar */}
+            <nav
+                aria-label="Mobile Navigation"
+                className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
+            >
+                <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+                    {[
+                        { id: 'live', label: 'Live', Icon: Gavel },
+                        { id: 'teams', label: `Teams (${teams.length})`, Icon: Users },
+                        { id: 'slots', label: `Slots (${slots.length})`, Icon: Layers },
+                        { id: 'sold', label: `Sold (${soldPlayers.length})`, Icon: CheckCircle2 },
+                        { id: 'unsold', label: `Unsold (${unsoldPlayers.length})`, Icon: AlertCircle }
+                    ].map(({ id, label, Icon }) => {
+                        const isActive = activeTab === id;
+                        return (
+                            <button
+                                key={id}
+                                type="button"
+                                onClick={() => setActiveTab(id)}
+                                className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all cursor-pointer ${
+                                    isActive
+                                        ? id === 'slots'
+                                            ? 'bg-purple-50 text-purple-700'
+                                            : 'bg-blue-50 text-blue-700'
+                                        : 'text-slate-500 hover:text-slate-800'
+                                }`}
+                            >
+                                <Icon className={`w-4 h-4 mb-0.5 ${isActive ? 'stroke-[2.4]' : ''}`} />
+                                <span className={`text-[10px] leading-tight truncate max-w-full ${isActive ? 'font-black' : 'font-bold'}`}>
+                                    {label}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </nav>
         </div>
     );
 };

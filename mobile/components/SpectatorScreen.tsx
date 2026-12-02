@@ -34,6 +34,7 @@ import {
 } from 'lucide-react-native';
 import socket from '../lib/socket';
 import { sortSoldPlayersChronologically } from '../lib/playerOrder';
+import { useAppTheme } from '../lib/theme';
 import { apiFetch } from '../lib/api';
 import SafeImage from './SafeImage';
 import { getBudgetUnits } from '../lib/currency';
@@ -52,6 +53,7 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
 }) => {
     const [currentPlayer, setCurrentPlayer] = useState<any>(null);
     const [currentBid, setCurrentBid] = useState<number>(0);
+    const { isDark, colors } = useAppTheme();
     const [leadTeam, setLeadTeam] = useState<any>(null);
     const [biddingState, setBiddingState] = useState<'active' | 'paused' | 'break' | 'stopped'>('active');
     const [tournament, setTournament] = useState<any>(null);
@@ -309,8 +311,8 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
     const unsoldPlayers = allPlayers.filter(p => p.status === 'unsold');
 
     return (
-        <SafeAreaView style={styles.container}>
-            <StatusBar barStyle="dark-content" />
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
             {/* Header */}
             <View style={styles.header}>

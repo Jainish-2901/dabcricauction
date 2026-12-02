@@ -40,10 +40,13 @@ import {
     Maximize2,
     X,
     FileText,
-    ShieldCheck
+    ShieldCheck,
+    Sun,
+    Moon
 } from 'lucide-react-native';
 import { apiFetch } from '../lib/api';
 import { toast } from '../lib/toast';
+import { useAppTheme } from '../lib/theme';
 
 const LinkedinIcon = ({ size = 20, color = '#FFFFFF' }: { size?: number; color?: string }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -254,12 +257,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         }
     };
 
+    const { isDark, themeMode, setThemeMode, colors } = useAppTheme();
+
+    const cycleTheme = () => {
+        const next = themeMode === 'system' ? 'dark' : themeMode === 'dark' ? 'light' : 'system';
+        setThemeMode(next);
+    };
+
     return (
-        <SafeAreaView style={styles.safeArea}>
-            <StatusBar barStyle="dark-content" />
+        <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                style={styles.container}
+                style={[styles.container, { backgroundColor: colors.bg }]}
             >
                 <ScrollView
                     contentContainerStyle={styles.scrollContainer}
@@ -268,6 +278,29 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     automaticallyAdjustKeyboardInsets={true}
                     keyboardDismissMode="on-drag"
                 >
+                    {/* Top Theme Mode Switcher */}
+                    <View style={{ alignItems: 'flex-end', marginBottom: 4 }}>
+                        <TouchableOpacity
+                            onPress={cycleTheme}
+                            style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 5,
+                                paddingHorizontal: 10,
+                                paddingVertical: 6,
+                                borderRadius: 999,
+                                backgroundColor: colors.card,
+                                borderWidth: 1,
+                                borderColor: colors.border
+                            }}
+                        >
+                            {isDark ? <Moon size={13} color="#60a5fa" /> : <Sun size={13} color="#f59e0b" />}
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.subText }}>
+                                {themeMode === 'system' ? 'Auto Theme' : themeMode === 'dark' ? 'Dark' : 'Light'}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+
                     {/* Header Brand */}
                     <View style={styles.header}>
                         <TouchableOpacity
@@ -276,12 +309,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         >
                             <Image
                                 source={require('../assets/logo.png')}
-                                style={{ width: 84, height: 84, borderRadius: 20, marginBottom: 12, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0' }}
+                                style={{ width: 84, height: 84, borderRadius: 20, marginBottom: 12, backgroundColor: '#ffffff', borderWidth: 1, borderColor: colors.border }}
                                 resizeMode="contain"
                             />
                         </TouchableOpacity>
-                        <Text style={styles.appTitle}>Dab Cric Auction</Text>
-                        <Text style={styles.subtitle}>
+                        <Text style={[styles.appTitle, { color: colors.text }]}>Dab Cric Auction</Text>
+                        <Text style={[styles.subtitle, { color: colors.muted }]}>
                             {authMode === 'signup'
                                 ? 'Tournament Host & Organizer Registration'
                                 : authMode === 'forgot'
@@ -291,7 +324,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     </View>
 
                     {/* Card Container */}
-                    <View style={styles.card}>
+                    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                         {/* Tab Switcher (Login vs Host Register) */}
                         {authMode !== 'forgot' && (
                             <View style={styles.tabRow}>

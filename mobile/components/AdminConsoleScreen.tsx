@@ -50,6 +50,7 @@ import { getBudgetUnits, getBidIncrement } from '../lib/currency';
 import { toast } from '../lib/toast';
 import { handleExportCSVAction } from '../lib/csvExport';
 import { sortSoldPlayersChronologically } from '../lib/playerOrder';
+import { useAppTheme } from '../lib/theme';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from './voice/VoiceChatPanel';
 
@@ -72,6 +73,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
     onBackToDashboard,
     canSwitchRole = false
 }) => {
+    const { isDark, colors } = useAppTheme();
     const [players, setPlayers] = useState<any[]>([]);
     const [teams, setTeams] = useState<any[]>([]);
     const [slots, setSlots] = useState<any[]>([]);
@@ -981,8 +983,8 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
     };
 
     return (
-        <SafeAreaView style={styles.container}>
-            <StatusBar barStyle="dark-content" />
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
             {/* Header */}
             <View style={styles.header}>

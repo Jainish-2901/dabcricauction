@@ -12,10 +12,12 @@ import { Shield, Award, Users, Eye, UserPlus } from 'lucide-react-native';
 import { checkForAppUpdates } from './lib/updateManager';
 import { ToastOverlay } from './lib/toast';
 import { apiFetch } from './lib/api';
+import { ThemeProvider, useAppTheme } from './lib/theme';
 
 const SESSION_STORAGE_KEY = '@dab_cric_auction_active_session_v1';
 
-export default function App() {
+function AppContent() {
+    const { isDark, colors } = useAppTheme();
     const [user, setUser] = useState<any>(null);
     const [currentScreen, setCurrentScreen] = useState<'login' | 'admin' | 'console' | 'bidding' | 'spectator' | 'player_registration'>('login');
     const [activeTournamentId, setActiveTournamentId] = useState<string>('');
@@ -223,17 +225,17 @@ export default function App() {
     // Splash Loader while checking persistent storage on cold start
     if (isRestoringSession) {
         return (
-            <View style={[styles.container, styles.loadingCenter]}>
-                <StatusBar style="dark" />
-                <ActivityIndicator size="large" color="#2563eb" />
-                <Text style={styles.loadingText}>Resuming Auction Portal...</Text>
+            <View style={[styles.container, styles.loadingCenter, { backgroundColor: colors.bg }]}>
+                <StatusBar style={isDark ? 'light' : 'dark'} />
+                <ActivityIndicator size="large" color={colors.primary} />
+                <Text style={[styles.loadingText, { color: colors.muted }]}>Resuming Auction Portal...</Text>
             </View>
         );
     }
 
     return (
-        <View style={styles.container}>
-            <StatusBar style="dark" />
+        <View style={[styles.container, { backgroundColor: colors.bg }]}>
+            <StatusBar style={isDark ? 'light' : 'dark'} />
 
             {/* Screen Router */}
             {currentScreen === 'login' && (
@@ -309,30 +311,30 @@ export default function App() {
 
             {/* Super Admin Quick Navigation Bar (When logged in as superadmin) */}
             {user && user.role === 'superadmin' && currentScreen !== 'player_registration' && (
-                <SafeAreaView style={styles.adminNavContainer}>
+                <SafeAreaView style={[styles.adminNavContainer, { backgroundColor: colors.tabBarBg, borderTopColor: colors.border }]}>
                     <View style={styles.adminNavBar}>
                         <TouchableOpacity
-                            style={[styles.adminNavItem, currentScreen === 'admin' && styles.adminNavItemActive]}
+                            style={[styles.adminNavItem, currentScreen === 'admin' && [styles.adminNavItemActive, { backgroundColor: colors.tabActiveBg }]]}
                             onPress={() => setCurrentScreen('admin')}
                         >
-                            <Shield size={14} color={currentScreen === 'admin' ? '#2563eb' : '#64748b'} />
-                            <Text style={[styles.adminNavText, currentScreen === 'admin' && styles.adminNavTextActive]}>Admin</Text>
+                            <Shield size={14} color={currentScreen === 'admin' ? colors.primary : colors.muted} />
+                            <Text style={[styles.adminNavText, { color: colors.muted }, currentScreen === 'admin' && { color: colors.primary }]}>Admin</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.adminNavItem, currentScreen === 'console' && styles.adminNavItemActive]}
+                            style={[styles.adminNavItem, currentScreen === 'console' && [styles.adminNavItemActive, { backgroundColor: colors.tabActiveBg }]]}
                             onPress={() => setCurrentScreen('console')}
                         >
-                            <Award size={14} color={currentScreen === 'console' ? '#2563eb' : '#64748b'} />
-                            <Text style={[styles.adminNavText, currentScreen === 'console' && styles.adminNavTextActive]}>Console</Text>
+                            <Award size={14} color={currentScreen === 'console' ? colors.primary : colors.muted} />
+                            <Text style={[styles.adminNavText, { color: colors.muted }, currentScreen === 'console' && { color: colors.primary }]}>Console</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                            style={[styles.adminNavItem, currentScreen === 'spectator' && styles.adminNavItemActive]}
+                            style={[styles.adminNavItem, currentScreen === 'spectator' && [styles.adminNavItemActive, { backgroundColor: colors.tabActiveBg }]]}
                             onPress={() => setCurrentScreen('spectator')}
                         >
-                            <Eye size={14} color={currentScreen === 'spectator' ? '#2563eb' : '#64748b'} />
-                            <Text style={[styles.adminNavText, currentScreen === 'spectator' && styles.adminNavTextActive]}>Spectator</Text>
+                            <Eye size={14} color={currentScreen === 'spectator' ? colors.primary : colors.muted} />
+                            <Text style={[styles.adminNavText, { color: colors.muted }, currentScreen === 'spectator' && { color: colors.primary }]}>Spectator</Text>
                         </TouchableOpacity>
                     </View>
                 </SafeAreaView>
@@ -341,6 +343,14 @@ export default function App() {
             {/* Global Toast Notifications Overlay */}
             <ToastOverlay />
         </View>
+    );
+}
+
+export default function App() {
+    return (
+        <ThemeProvider>
+            <AppContent />
+        </ThemeProvider>
     );
 }
 

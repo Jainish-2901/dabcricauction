@@ -19,6 +19,7 @@ import socket from '../lib/socket';
 import { apiFetch } from '../lib/api';
 import { getBudgetUnits, getBidIncrement } from '../lib/currency';
 import { sortSoldPlayersChronologically } from '../lib/playerOrder';
+import { useAppTheme } from '../lib/theme';
 import { toast } from '../lib/toast';
 import SafeImage from './SafeImage';
 import { useVoiceChat } from '../hooks/useVoiceChat';
@@ -88,6 +89,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
     onSwitchRole,
     canSwitchRole = false
 }) => {
+    const { isDark, colors } = useAppTheme();
     const [teamData, setTeamData] = useState<TeamData>(team);
     const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null);
     const [currentBid, setCurrentBid] = useState<number>(0);
@@ -537,8 +539,8 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
     };
 
     return (
-        <SafeAreaView style={styles.container}>
-            <StatusBar barStyle="dark-content" />
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
             {/* Header: Team & Purse Overview */}
             <View style={styles.header}>

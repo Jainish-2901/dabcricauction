@@ -79,6 +79,7 @@ import { checkForAppUpdates } from '../lib/updateManager';
 import { toast, ToastOverlay } from '../lib/toast';
 import { handleExportCSVAction, SLOTS_TEMPLATE_CSV, buildSlotsAssignmentTemplateCSV, parseSlotImportCSV } from '../lib/csvExport';
 import { sortSoldPlayersChronologically } from '../lib/playerOrder';
+import { useAppTheme } from '../lib/theme';
 
 const DEFAULT_SLABS_L_CR = [
     { from: 0, fromUnit: 'L', upTo: 1, toUnit: 'Cr', increment: 10, incrementUnit: 'L', label: 'Up to ₹1 Cr (100 L)' },
@@ -115,6 +116,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     onOpenSpectator = () => { },
     onOpenPlayerRegistration = () => { }
 }) => {
+    const { isDark, colors } = useAppTheme();
     const [tournaments, setTournaments] = useState<any[]>([]);
     const [selectedTournament, setSelectedTournament] = useState<any>(null);
     const { largeUnit, smallUnit, largeName, smallName, isKtoL, formatAmount, formatPrice } = getBudgetUnits(selectedTournament);
@@ -1386,8 +1388,8 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     const registrationUrl = `${webBaseUrl}/register-player/${selectedTournament?._id || ''}`;
 
     return (
-        <SafeAreaView style={[styles.container, styles.safeTop]}>
-            <StatusBar barStyle="dark-content" />
+        <SafeAreaView style={[styles.container, styles.safeTop, { backgroundColor: colors.bg }]}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
             {/* Top Brand Header */}
             <View style={styles.header}>
