@@ -319,7 +319,7 @@ const ManageCredentialsModal = ({
 
     return (
         <div className={embedded ? "w-full font-sans" : "fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs font-sans"}>
-            <div className={embedded ? "bg-white border border-slate-200 rounded-3xl w-full shadow-sm relative overflow-hidden flex flex-col" : "bg-white border border-slate-200 rounded-3xl w-full max-w-4xl shadow-2xl relative overflow-hidden flex flex-col max-h-[92vh]"}>
+            <div className={embedded ? "bg-white border border-slate-200 rounded-3xl w-full shadow-sm relative overflow-hidden flex flex-col min-h-[75vh]" : "bg-white border border-slate-200 rounded-3xl w-full max-w-4xl shadow-2xl relative overflow-hidden flex flex-col max-h-[92vh]"}>
                 
                 {/* Header */}
                 <div className="p-6 border-b border-slate-100 bg-slate-50/80 flex justify-between items-center shrink-0">
@@ -545,7 +545,7 @@ const ManageCredentialsModal = ({
 
                 {/* Inline Add / Edit Drawer Modal */}
                 {isFormOpen && (
-                    <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-20 overflow-y-auto">
+                    <div className={embedded ? "fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto" : "absolute inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-20 overflow-y-auto"}>
                         <div className="bg-white rounded-3xl border border-slate-200 p-6 w-full max-w-xl shadow-2xl animate-in zoom-in-95 max-h-[90vh] flex flex-col my-auto">
                             <div className="flex justify-between items-center mb-4 shrink-0">
                                 <div>
