@@ -10,7 +10,7 @@ import {
     parseSlotImportCSV
 } from '../utils/reportExporter';
 
-const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamentName, onUpdated }) => {
+const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamentName, onUpdated, embedded = false }) => {
     const { smallUnit, isKtoL } = getBudgetUnits(tournament);
     const [slots, setSlots] = useState([]);
     const [players, setPlayers] = useState([]);
@@ -327,7 +327,7 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
         setTimeout(() => setFeedback(''), 3500);
     };
 
-    if (!isOpen) return null;
+    if (!isOpen && !embedded) return null;
 
     const assignedPlayers = selectedSlot ? players.filter(p => p.slotId === selectedSlot._id) : [];
     // Strict requirement: A player who is already shifted to ANY slot (p.slotId) MUST NOT show in pending list!
@@ -341,8 +341,8 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
     });
 
     return (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 font-sans">
-            <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-4xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+        <div className={embedded ? "w-full font-sans" : "fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 font-sans"}>
+            <div className={embedded ? "bg-white border border-slate-200 rounded-3xl w-full overflow-hidden shadow-sm flex flex-col" : "bg-white border border-slate-200 rounded-3xl w-full max-w-4xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]"}>
                 
                 {/* Header */}
                 <div className="px-6 pt-5 pb-4 border-b border-slate-100 bg-slate-50 shrink-0 space-y-3">
@@ -368,9 +368,11 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                                 </p>
                             </div>
                         </div>
-                        <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl shrink-0 transition-colors">
-                            <X className="w-5 h-5" />
-                        </button>
+                        {!embedded && onClose && (
+                            <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl shrink-0 transition-colors">
+                                <X className="w-5 h-5" />
+                            </button>
+                        )}
                     </div>
 
                     <div className="flex items-center justify-end gap-2 flex-wrap pt-1 border-t border-slate-200/70">

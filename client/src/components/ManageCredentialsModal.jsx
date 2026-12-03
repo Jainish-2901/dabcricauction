@@ -16,7 +16,8 @@ const ManageCredentialsModal = ({
     tournament, 
     tournaments = [], 
     onSelectTournament, 
-    teams = [] 
+    teams = [],
+    embedded = false
 }) => {
     const [activeTournament, setActiveTournament] = useState(tournament);
     const [credentialsList, setCredentialsList] = useState([]);
@@ -314,11 +315,11 @@ const ManageCredentialsModal = ({
         setTimeout(() => setCopiedAll(false), 3000);
     };
 
-    if (!isOpen) return null;
+    if (!isOpen && !embedded) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs font-sans">
-            <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-4xl shadow-2xl relative overflow-hidden flex flex-col max-h-[92vh]">
+        <div className={embedded ? "w-full font-sans" : "fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs font-sans"}>
+            <div className={embedded ? "bg-white border border-slate-200 rounded-3xl w-full shadow-sm relative overflow-hidden flex flex-col" : "bg-white border border-slate-200 rounded-3xl w-full max-w-4xl shadow-2xl relative overflow-hidden flex flex-col max-h-[92vh]"}>
                 
                 {/* Header */}
                 <div className="p-6 border-b border-slate-100 bg-slate-50/80 flex justify-between items-center shrink-0">
@@ -339,12 +340,14 @@ const ManageCredentialsModal = ({
                         </div>
                     </div>
                     
-                    <button 
-                        onClick={onClose}
-                        className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-all"
-                    >
-                        <X className="w-5 h-5" />
-                    </button>
+                    {!embedded && onClose && (
+                        <button 
+                            onClick={onClose}
+                            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-all"
+                        >
+                            <X className="w-5 h-5" />
+                        </button>
+                    )}
                 </div>
 
                 {/* Subheader Action Bar with Tournament Selector */}

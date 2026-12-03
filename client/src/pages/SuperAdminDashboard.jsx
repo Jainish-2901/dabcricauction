@@ -1030,19 +1030,28 @@ const SuperAdminDashboard = () => {
                                 </button>
 
                                 <button
-                                    onClick={() => setShowSlotModal(true)}
-                                    className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl font-bold text-xs transition-all text-purple-900 bg-purple-50/70 hover:bg-purple-100/80 border border-purple-200/70"
+                                    onClick={() => { setActiveTab('slots'); fetchSlots(); }}
+                                    className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl font-bold text-xs transition-all ${
+                                        activeTab === 'slots' ? 'bg-purple-50 text-purple-800 border border-purple-200/80 shadow-xs' : 'text-purple-900 bg-purple-50/70 hover:bg-purple-100/80 border border-purple-200/70'
+                                    }`}
                                 >
-                                    <Layers className="w-4 h-4 text-purple-600" />
-                                    <span>Manage Slots / Sets</span>
+                                    <div className="flex items-center gap-2.5">
+                                        <Layers className="w-4 h-4 text-purple-600" />
+                                        <span>Manage Slots / Sets</span>
+                                    </div>
+                                    <span className="text-[10px] font-extrabold text-slate-400">({slots.length})</span>
                                 </button>
 
                                 <button
-                                    onClick={() => handleOpenCredentials(selectedTournament)}
-                                    className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl font-bold text-xs transition-all text-amber-900 bg-amber-50/70 hover:bg-amber-100/80 border border-amber-200/70"
+                                    onClick={() => { setActiveTab('credentials'); fetchTeams(); fetchPlayers(); fetchUsers(); }}
+                                    className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl font-bold text-xs transition-all ${
+                                        activeTab === 'credentials' ? 'bg-amber-50 text-amber-800 border border-amber-200/80 shadow-xs' : 'text-amber-900 bg-amber-50/70 hover:bg-amber-100/80 border border-amber-200/70'
+                                    }`}
                                 >
-                                    <Key className="w-4 h-4 text-amber-600" />
-                                    <span>Manage Credentials</span>
+                                    <div className="flex items-center gap-2.5">
+                                        <Key className="w-4 h-4 text-amber-600" />
+                                        <span>Manage Credentials</span>
+                                    </div>
                                 </button>
 
                                 <button
@@ -1109,6 +1118,8 @@ const SuperAdminDashboard = () => {
                             {activeTab === 'tournaments' ? 'Tournament Control Hub' :
                                 activeTab === 'players' ? `Auction Players Pool (${allDisplayPlayers.length})` :
                                 activeTab === 'transfers' ? `Trades & Replacements History (${transfers.length})` :
+                                activeTab === 'slots' ? `Slots / Sets Manager (${slots.length})` :
+                                activeTab === 'credentials' ? 'Credentials & Access Links' :
                                     `Tournament Teams (${teams.length})`}
                         </h1>
                     </div>
@@ -1973,6 +1984,37 @@ const SuperAdminDashboard = () => {
                                 )}
                             </div>
                         </div>
+                    ) : activeTab === 'slots' && selectedTournament ? (
+                        <SlotManagerModal
+                            embedded={true}
+                            isOpen={true}
+                            onClose={() => setActiveTab('teams')}
+                            tournament={selectedTournament}
+                            tournamentId={selectedTournament._id}
+                            tournamentName={selectedTournament.name}
+                            onUpdated={() => {
+                                fetchPlayers();
+                                fetchSlots();
+                            }}
+                        />
+                    ) : activeTab === 'credentials' && selectedTournament ? (
+                        <ManageCredentialsModal
+                            embedded={true}
+                            isOpen={true}
+                            onClose={() => setActiveTab('teams')}
+                            onUpdated={() => {
+                                fetchTeams();
+                                fetchPlayers();
+                                fetchUsers();
+                            }}
+                            tournament={selectedTournament}
+                            tournaments={tournaments}
+                            onSelectTournament={(t) => {
+                                setSelectedTournament(t);
+                                setHubTournament(t);
+                            }}
+                            teams={teams}
+                        />
                     ) : (
                         /* TEAMS DIRECTORY & ROSTER - STRICTLY PER TOURNAMENT */
                         <div>

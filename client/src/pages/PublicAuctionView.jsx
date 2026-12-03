@@ -326,8 +326,8 @@ const PublicAuctionView = () => {
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-3 sm:p-4 md:p-8 pb-24 md:pb-8">
             {/* Header */}
-            <header className="flex flex-col md:flex-row justify-between items-stretch md:items-center mb-4 md:mb-6 max-w-7xl mx-auto bg-white p-3 sm:p-4 md:p-5 rounded-2xl border border-slate-200 shadow-sm gap-3 md:gap-4">
-                <div className="flex items-center justify-between gap-2.5 w-full md:w-auto">
+            <header className="flex flex-col md:flex-row justify-between items-stretch md:items-center mb-4 md:mb-6 max-w-7xl mx-auto bg-white p-3 sm:p-4 md:px-4 md:py-4 rounded-2xl border border-slate-200 shadow-sm gap-3">
+                <div className="flex items-center justify-between gap-2.5 w-full md:w-auto md:min-w-0 md:flex-1">
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <Link to="/" className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-600 transition-colors shrink-0">
                             <ArrowLeft className="w-4 h-4" />
@@ -337,9 +337,14 @@ const PublicAuctionView = () => {
                             <h1 className="text-base sm:text-lg md:text-2xl font-black text-slate-900 leading-tight truncate">
                                 {tournament.name}
                             </h1>
-                            <p className="text-slate-500 text-[11px] md:text-xs font-semibold flex items-center gap-1 mt-0.5 truncate">
-                                <Radio className="w-3 h-3 text-blue-600 shrink-0" /> Dab Cric Auction • Live Spectator
-                            </p>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
+                                <p className="text-slate-500 text-[11px] md:text-xs font-semibold flex items-center gap-1 truncate">
+                                    <Radio className="w-3 h-3 text-blue-600 shrink-0" /> Dab Cric Auction • Live Spectator
+                                </p>
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200/80 whitespace-nowrap">
+                                    ✨ Created by Jainish Dabgar
+                                </span>
+                            </div>
                         </div>
                     </div>
 
@@ -370,10 +375,10 @@ const PublicAuctionView = () => {
                 </div>
 
                 {/* Desktop Tab Switcher (hidden on mobile; mobile uses app-like bottom nav) */}
-                <div className="hidden md:flex p-1 bg-slate-100 rounded-xl overflow-x-auto w-full md:w-auto">
+                <div className="hidden md:flex flex-wrap xl:flex-nowrap items-center p-1 bg-slate-100 rounded-xl shrink-0">
                     <button
                         onClick={() => setActiveTab('live')}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                        className={`px-2.5 xl:px-3 py-1.5 rounded-lg text-[11px] xl:text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
                             activeTab === 'live' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                         }`}
                     >
@@ -381,7 +386,7 @@ const PublicAuctionView = () => {
                     </button>
                     <button
                         onClick={() => setActiveTab('teams')}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                        className={`px-2.5 xl:px-3 py-1.5 rounded-lg text-[11px] xl:text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
                             activeTab === 'teams' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                         }`}
                     >
@@ -389,7 +394,7 @@ const PublicAuctionView = () => {
                     </button>
                     <button
                         onClick={() => setActiveTab('slots')}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                        className={`px-2.5 xl:px-3 py-1.5 rounded-lg text-[11px] xl:text-xs font-black transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 ${
                             activeTab === 'slots' ? 'bg-white text-purple-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                         }`}
                     >
@@ -398,7 +403,7 @@ const PublicAuctionView = () => {
                     </button>
                     <button
                         onClick={() => setActiveTab('sold')}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                        className={`px-2.5 xl:px-3 py-1.5 rounded-lg text-[11px] xl:text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
                             activeTab === 'sold' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                         }`}
                     >
@@ -406,7 +411,7 @@ const PublicAuctionView = () => {
                     </button>
                     <button
                         onClick={() => setActiveTab('unsold')}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                        className={`px-2.5 xl:px-3 py-1.5 rounded-lg text-[11px] xl:text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
                             activeTab === 'unsold' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                         }`}
                     >
@@ -430,7 +435,7 @@ const PublicAuctionView = () => {
                     >
                         <RotateCcw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
                     </button>
-                    <div className="flex items-center gap-2 px-3.5 py-1.5 bg-emerald-50 border border-emerald-200 rounded-full">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-full whitespace-nowrap">
                         <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
                         <span className="text-emerald-700 font-mono text-xs font-bold tracking-wider uppercase">
                             {isConnected ? 'Broadcast LIVE' : 'Connecting...'}

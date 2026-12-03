@@ -463,6 +463,25 @@ const supaSync = {
     }
 };
 
+// Sort teams strictly by their creation order (createdAt or timestamp in _id like team_1795...)
+const getTeamCreatedTs = (team) => {
+    if (team?.createdAt) {
+        const ts = new Date(team.createdAt).getTime();
+        if (Number.isFinite(ts) && ts > 0) return ts;
+    }
+    const idStr = String(team?._id || team?.id || '');
+    const match = idStr.match(/(\d{10,})/);
+    return match ? Number(match[1]) : 0;
+};
+
+const sortTeamsByCreationOrder = (teams = []) => {
+    return [...teams].sort((a, b) => {
+        const diff = getTeamCreatedTs(a) - getTeamCreatedTs(b);
+        if (diff !== 0) return diff;
+        return String(a?._id || '').localeCompare(String(b?._id || ''));
+    });
+};
+
 // Hydrate local cache from Supabase on startup
 const hydrateFromSupabase = async () => {
     if (!supabase) return;
@@ -470,7 +489,7 @@ const hydrateFromSupabase = async () => {
         const [tournRes, slotsRes, teamsRes, playersRes, usersRes] = await Promise.all([
             supabase.from('tournaments').select('*'),
             supabase.from('slots').select('*'),
-            supabase.from('teams').select('*'),
+            supabase.from('teams').select('*').order('_id', { ascending: true }),
             supabase.from('players').select('*'),
             supabase.from('users').select('*')
         ]);
@@ -525,7 +544,7 @@ const hydrateFromSupabase = async () => {
             slotType: r.slot_type
         }));
 
-        const teams = (teamsRes.data || []).map(r => {
+        const teams = sortTeamsByCreationOrder((teamsRes.data || []).map(r => {
             const local = (currentLocal.teams || []).find(lt => lt._id === r._id);
             return {
                 _id: r._id,
@@ -540,9 +559,10 @@ const hydrateFromSupabase = async () => {
                 captainPrice: r.captain_price ?? local?.captainPrice ?? 0,
                 captainPhoto: r.captain_photo || local?.captainPhoto || '',
                 captainPlayerId: r.captain_player_id || local?.captainPlayerId || null,
+                createdAt: r.created_at || local?.createdAt || null,
                 players: r.players || local?.players || []
             };
-        });
+        }));
 
         const players = (playersRes.data || []).map(r => {
             const sPrice = Number(r.sold_price) > 0 ? Number(r.sold_price) : (r.status === 'sold' && Number(r.current_bid) > 0 ? Number(r.current_bid) : (Number(r.sold_price) || 0));
@@ -1510,7 +1530,9 @@ const db = {
     // --- TEAMS (Custom Budget & Captain Fee Auto Deduction) ---
     async getTeamsByTournament(tournamentId) {
         const state = readData();
-        return state.teams.filter(t => !tournamentId || t.tournamentId === tournamentId);
+        return sortTeamsByCreationOrder(
+            state.teams.filter(t => !tournamentId || t.tournamentId === tournamentId)
+        );
     },
 
     async getTeamById(id) {
@@ -1621,6 +1643,7 @@ const db = {
             name: data.name,
             shortName: data.shortName || data.name.substring(0, 3).toUpperCase(),
             tournamentId: data.tournamentId,
+            createdAt: new Date().toISOString(),
             budget,
             spent,
             isOwnerCaptain,

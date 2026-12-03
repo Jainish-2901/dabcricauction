@@ -18,15 +18,19 @@ import GalleryPage from './pages/GalleryPage';
 import ProfilePage from './pages/ProfilePage';
 import NotFoundPage from './pages/NotFoundPage';
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import ToastContainer from './components/ToastContainer';
+import ThemeToggle from './components/ThemeToggle';
 
 function App() {
   return (
-    <Router>
-      <AuthProvider>
-        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-blue-500/20 antialiased">
-          <ToastContainer />
+    <ThemeProvider>
+      <Router>
+        <AuthProvider>
+          <div className="min-h-screen bg-slate-50 dark:bg-[#0b1120] text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-500/20 antialiased transition-colors duration-200">
+            <ToastContainer />
+            <ThemeToggle />
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/about" element={<AboutPage />} />
@@ -81,6 +85,7 @@ function App() {
         </div>
       </AuthProvider>
     </Router>
+    </ThemeProvider>
   );
 }
 
