@@ -200,6 +200,120 @@ const PORT = process.env.PORT || 5001;
 const finalBidTimers = {};
 // Anti-spam bid cooldown tracker (per socket connection)
 const socketBidCooldown = new Map();
+// Per-tournament async mutex to serialize bids, sales, and timer expirations
+const tournamentLocks = new Map();
+const withTournamentLock = async (tournamentId, fn) => {
+    const key = String(tournamentId || 'global');
+    const prev = tournamentLocks.get(key) || Promise.resolve();
+    let release;
+    const next = new Promise((resolve) => { release = resolve; });
+    tournamentLocks.set(key, prev.then(() => next));
+    await prev;
+    try {
+        return await fn();
+    } finally {
+        release();
+        if (tournamentLocks.get(key) === next) {
+            tournamentLocks.delete(key);
+        }
+    }
+};
+
+// Shared, idempotent player sale finalizer (used by both manual sell_player and 10s timer expiry)
+const finalizePlayerSale = async ({ tournamentId, playerId, teamId, explicitPrice, emitTimerCompleted = false, errorSocket = null }) => {
+    let targetPlayerId = playerId;
+    if (!targetPlayerId && tournamentId) {
+        const tourney = await db.getTournamentById(tournamentId);
+        targetPlayerId = tourney?.currentBiddingPlayerId;
+    }
+    if (!targetPlayerId) return null;
+
+    const player = await db.getPlayerById(targetPlayerId);
+    if (!player) return null;
+
+    // Idempotency guard: never double-sell or double-deduct purse
+    if (player.status === 'sold' && player.soldToTeamId) {
+        return null;
+    }
+
+    const leadTeamId = (player.currentLeadTeamId?._id || player.currentLeadTeamId) || teamId;
+    if (!leadTeamId) return null;
+
+    const team = await db.getTeamById(leadTeamId);
+    if (!team) return null;
+
+    if (tournamentId) {
+        const tournament = await db.getTournamentById(tournamentId);
+        const maxSquadLimit = tournament?.squadSizeLimit ? Number(tournament.squadSizeLimit) : 25;
+        const currentSquad = (team.players || []).length;
+        if (currentSquad >= maxSquadLimit) {
+            if (errorSocket) {
+                errorSocket.emit('auction_error', {
+                    message: `Cannot sell player: ${team.name} has already reached the maximum squad limit of ${maxSquadLimit} players fixed by admin!`
+                });
+            }
+            return null;
+        }
+    }
+
+    const parsedExplicit = Number(explicitPrice);
+    const winningBid = parsedExplicit > 0
+        ? parsedExplicit
+        : (Number(player.currentBid) > 0 ? Number(player.currentBid) : (Number(player.basePrice) || 0));
+
+    const soldAt = new Date().toISOString();
+    player.status = 'sold';
+    player.soldToTeamId = team._id;
+    player.soldToTeamName = team.name;
+    player.soldPrice = winningBid;
+    player.sold_price = winningBid;
+    player.currentBid = winningBid;
+    player.current_bid = winningBid;
+    player.soldAt = soldAt;
+    player.stats = { ...(player.stats || {}), soldAt };
+
+    // If player was in re-auction unsold slot, restore slotId to category slot
+    if (player.slotId && (String(player.slotId).includes('slot_unsold_') || player.isReAuction)) {
+        if (player.originalSlotId) {
+            player.slotId = player.originalSlotId;
+        } else if (tournamentId) {
+            const allSlots = await db.getTournamentSlots(tournamentId);
+            const matchingSlot = (allSlots || []).find(s => s.role === player.category || s.name?.toLowerCase().includes(player.category?.toLowerCase()));
+            if (matchingSlot) {
+                player.slotId = matchingSlot._id;
+            }
+        }
+    }
+
+    const savedPlayer = await db.updatePlayer(targetPlayerId, player) || player;
+
+    const existingTeamPlayers = Array.isArray(team.players) ? [...team.players] : [];
+    const alreadyInSquad = existingTeamPlayers.some(idOrObj => (typeof idOrObj === 'object' ? (idOrObj?._id || idOrObj?.id) : idOrObj) === savedPlayer._id);
+    if (!alreadyInSquad) {
+        existingTeamPlayers.push(savedPlayer._id);
+        await db.updateTeam(team._id, { players: existingTeamPlayers });
+    }
+
+    await db.recalculateTeamSpent(team._id);
+    const updatedTeam = await db.getTeamById(team._id) || team;
+
+    io.to(tournamentId).emit('player_sold', {
+        player: savedPlayer,
+        team: updatedTeam
+    });
+    io.to(tournamentId).emit('player_updated', savedPlayer);
+    io.to(tournamentId).emit('team_updated', {
+        team: updatedTeam
+    });
+    if (emitTimerCompleted) {
+        io.to(tournamentId).emit('timer_completed', {
+            outcome: 'sold',
+            player: savedPlayer,
+            team: updatedTeam
+        });
+    }
+    return { player: savedPlayer, team: updatedTeam };
+};
 
 // Socket.io logic
 io.on('connection', (socket) => {
@@ -323,68 +437,78 @@ io.on('connection', (socket) => {
 
             let { playerId, tournamentId, bidAmount, teamId, amount } = data;
             const finalBidAmount = Number(bidAmount !== undefined ? bidAmount : amount);
-            if (!playerId && tournamentId) {
-                const tourney = await db.getTournamentById(tournamentId);
-                playerId = tourney?.currentBiddingPlayerId;
-            }
-            if (!playerId) return;
 
-            const player = await db.getPlayerById(playerId);
-            if (!player) return;
+            await withTournamentLock(tournamentId, async () => {
+                if (!playerId && tournamentId) {
+                    const tourney = await db.getTournamentById(tournamentId);
+                    playerId = tourney?.currentBiddingPlayerId;
+                }
+                if (!playerId) return;
 
-            const team = await db.getTeamById(teamId);
+                const player = await db.getPlayerById(playerId);
+                if (!player) return;
 
-            // Squad limit check: Enforce Admin-fixed squad size limit
-            if (team && tournamentId) {
-                const tournament = await db.getTournamentById(tournamentId);
-                const maxSquadLimit = tournament?.squadSizeLimit ? Number(tournament.squadSizeLimit) : 25;
-                const currentSquad = (team.players || []).length;
-                if (currentSquad >= maxSquadLimit) {
+                if (player.status === 'sold' || player.status === 'unsold') {
                     socket.emit('bid_error', {
-                        message: `${team.name} has reached the maximum squad limit of ${maxSquadLimit} players fixed by admin!`
+                        message: `${player.name} is already ${player.status}. Bidding is closed.`
                     });
                     return;
                 }
-            }
 
-            // If a 10-second countdown timer was running, cancel it immediately when a new bid arrives!
-            if (tournamentId && finalBidTimers[tournamentId]) {
-                clearInterval(finalBidTimers[tournamentId].interval);
-                delete finalBidTimers[tournamentId];
-                io.to(tournamentId).emit('timer_cancelled', {
-                    reason: 'new_bid',
+                const team = await db.getTeamById(teamId);
+
+                // Squad limit check: Enforce Admin-fixed squad size limit
+                if (team && tournamentId) {
+                    const tournament = await db.getTournamentById(tournamentId);
+                    const maxSquadLimit = tournament?.squadSizeLimit ? Number(tournament.squadSizeLimit) : 25;
+                    const currentSquad = (team.players || []).length;
+                    if (currentSquad >= maxSquadLimit) {
+                        socket.emit('bid_error', {
+                            message: `${team.name} has reached the maximum squad limit of ${maxSquadLimit} players fixed by admin!`
+                        });
+                        return;
+                    }
+                }
+
+                // If a 10-second countdown timer was running, cancel it immediately when a new bid arrives!
+                if (tournamentId && finalBidTimers[tournamentId]) {
+                    clearInterval(finalBidTimers[tournamentId].interval);
+                    delete finalBidTimers[tournamentId];
+                    io.to(tournamentId).emit('timer_cancelled', {
+                        reason: 'new_bid',
+                        amount: finalBidAmount,
+                        team: team || { _id: teamId, name: 'Bidder' }
+                    });
+                }
+
+                player.currentBid = finalBidAmount;
+                player.current_bid = finalBidAmount;
+                player.currentLeadTeamId = team || { _id: teamId, name: 'Bidder' };
+                player.status = 'bidding';
+                await db.updatePlayer(playerId, player);
+
+                // Persist bid record to database ledger
+                const bidTimestamp = new Date().toISOString();
+                const bidLog = {
+                    _id: 'bid_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+                    tournamentId,
+                    playerId,
+                    teamId,
+                    teamName: team?.name || 'Bidder',
+                    teamLogo: team?.logo || '',
+                    teamShortName: team?.shortName || '',
+                    bidAmount: finalBidAmount,
+                    createdAt: bidTimestamp
+                };
+                await db.recordBid(bidLog);
+
+                io.to(tournamentId).emit('bid_update', {
+                    playerId,
                     amount: finalBidAmount,
-                    team: team || { _id: teamId, name: 'Bidder' }
+                    team: player.currentLeadTeamId,
+                    timestamp: bidTimestamp,
+                    bidId: bidLog._id
                 });
-            }
-
-            player.currentBid = finalBidAmount;
-            player.current_bid = finalBidAmount;
-            player.currentLeadTeamId = team || { _id: teamId, name: 'Bidder' };
-            player.status = 'bidding';
-            await db.updatePlayer(playerId, player);
-
-            // Persist bid record to database ledger
-            const bidTimestamp = new Date().toISOString();
-            const bidLog = {
-                _id: 'bid_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
-                tournamentId,
-                playerId,
-                teamId,
-                teamName: team?.name || 'Bidder',
-                teamLogo: team?.logo || '',
-                teamShortName: team?.shortName || '',
-                bidAmount: finalBidAmount,
-                createdAt: bidTimestamp
-            };
-            await db.recordBid(bidLog);
-
-            io.to(tournamentId).emit('bid_update', {
-                playerId,
-                amount: finalBidAmount,
-                team: player.currentLeadTeamId,
-                timestamp: bidTimestamp,
-                bidId: bidLog._id
             });
         } catch (e) {
             console.error('place_bid error:', e);
@@ -398,77 +522,16 @@ io.on('connection', (socket) => {
                 clearInterval(finalBidTimers[tournamentId].interval);
                 delete finalBidTimers[tournamentId];
             }
-            if (!playerId && tournamentId) {
-                const tourney = await db.getTournamentById(tournamentId);
-                playerId = tourney?.currentBiddingPlayerId;
-            }
-            if (!playerId) return;
-
-            const player = await db.getPlayerById(playerId);
-            if (!player) return;
-
-            const leadTeamId = (player.currentLeadTeamId?._id || player.currentLeadTeamId) || teamId;
-            if (!leadTeamId) return;
-
-            const team = await db.getTeamById(leadTeamId);
-            if (!team) return;
-
-            // Squad limit check: Enforce Admin-fixed squad size limit before finalizing sale
-            if (tournamentId) {
-                const tournament = await db.getTournamentById(tournamentId);
-                const maxSquadLimit = tournament?.squadSizeLimit ? Number(tournament.squadSizeLimit) : 25;
-                const currentSquad = (team.players || []).length;
-                if (currentSquad >= maxSquadLimit) {
-                    socket.emit('auction_error', {
-                        message: `Cannot sell player: ${team.name} has already reached the maximum squad limit of ${maxSquadLimit} players fixed by admin!`
-                    });
-                    return;
-                }
-            }
-
-            const explicitPrice = Number(soldPrice !== undefined ? soldPrice : bidAmount);
-            const winningBid = explicitPrice > 0
-                ? explicitPrice
-                : (Number(player.currentBid) > 0 ? Number(player.currentBid) : (Number(player.basePrice) || 0));
-
-            // 1. Mark player as sold first so calculations can find soldPrice immediately
-            const soldAt = new Date().toISOString();
-            player.status = 'sold';
-            player.soldToTeamId = team._id;
-            player.soldToTeamName = team.name;
-            player.soldPrice = winningBid;
-            player.sold_price = winningBid;
-            player.currentBid = winningBid;
-            player.current_bid = winningBid;
-            player.soldAt = soldAt;
-            player.stats = { ...(player.stats || {}), soldAt };
-
-            // If player was in re-auction unsold slot, restore slotId to category slot
-            if (player.slotId && (String(player.slotId).includes('slot_unsold_') || player.isReAuction)) {
-                if (player.originalSlotId) {
-                    player.slotId = player.originalSlotId;
-                } else if (tournamentId) {
-                    const allSlots = await db.getTournamentSlots(tournamentId);
-                    const matchingSlot = (allSlots || []).find(s => s.role === player.category || s.name?.toLowerCase().includes(player.category?.toLowerCase()));
-                    if (matchingSlot) {
-                        player.slotId = matchingSlot._id;
-                    }
-                }
-            }
-            await db.updatePlayer(playerId, player);
-
-            // 2. Add player to team squad and recalculate spent purse
-            if (!team.players) team.players = [];
-            if (!team.players.includes(player._id)) team.players.push(player._id);
-            await db.recalculateTeamSpent(team._id);
-            const updatedTeam = await db.getTeamById(team._id);
-
-            io.to(tournamentId).emit('player_sold', {
-                player,
-                team: updatedTeam || team
-            });
-            io.to(tournamentId).emit('team_updated', {
-                team: updatedTeam || team
+            const explicitPrice = soldPrice !== undefined ? soldPrice : bidAmount;
+            await withTournamentLock(tournamentId, async () => {
+                await finalizePlayerSale({
+                    tournamentId,
+                    playerId,
+                    teamId,
+                    explicitPrice,
+                    emitTimerCompleted: false,
+                    errorSocket: socket
+                });
             });
         } catch (e) {
             console.error('sell_player error:', e);
@@ -508,10 +571,12 @@ io.on('connection', (socket) => {
                 delete finalBidTimers[tournamentId];
             }
             const player = await db.getPlayerById(playerId);
-            if (!player) return;
+            if (!player || player.status === 'sold') return;
 
             player.status = 'unsold';
             player.currentLeadTeamId = null;
+            player.currentBid = Number(player.basePrice) || 0;
+            player.current_bid = player.currentBid;
             await db.updatePlayer(playerId, player);
 
             io.to(tournamentId).emit('player_unsold', { player });
@@ -714,29 +779,47 @@ io.on('connection', (socket) => {
 
     socket.on('select_player', async ({ tournamentId, playerId }) => {
         try {
-            const tournament = await db.getTournamentById(tournamentId);
-            const updateObj = { currentBiddingPlayerId: playerId };
-            let statusChanged = false;
-            if (tournament && (tournament.status === 'upcoming' || tournament.biddingState === 'stopped')) {
-                updateObj.status = 'live';
-                updateObj.biddingState = 'active';
-                statusChanged = true;
+            if (tournamentId && finalBidTimers[tournamentId]) {
+                clearInterval(finalBidTimers[tournamentId].interval);
+                delete finalBidTimers[tournamentId];
             }
-            const updatedT = await db.updateTournament(tournamentId, updateObj);
-            const player = await db.getPlayerById(playerId);
-            if (player) {
-                player.status = 'bidding';
-                await db.updatePlayer(playerId, player);
-            }
-            if (statusChanged && updatedT) {
-                io.to(tournamentId).emit('auction_status_changed', {
-                    status: updatedT.status,
-                    biddingState: updatedT.biddingState,
-                    tournament: updatedT
-                });
-                io.to(tournamentId).emit('bidding_state_changed', { state: updatedT.biddingState });
-            }
-            io.to(tournamentId).emit('new_player', player);
+            await withTournamentLock(tournamentId, async () => {
+                const player = await db.getPlayerById(playerId);
+                if (player && (player.status === 'sold' || player.soldToTeamId || player.isCaptain)) {
+                    socket.emit('auction_error', {
+                        message: `${player.name} is already sold and cannot be re-opened for bidding.`
+                    });
+                    return;
+                }
+                const tournament = await db.getTournamentById(tournamentId);
+                const updateObj = { currentBiddingPlayerId: playerId };
+                let statusChanged = false;
+                if (tournament && (tournament.status === 'upcoming' || tournament.biddingState === 'stopped')) {
+                    updateObj.status = 'live';
+                    updateObj.biddingState = 'active';
+                    statusChanged = true;
+                }
+                const updatedT = await db.updateTournament(tournamentId, updateObj);
+                if (player) {
+                    const wasNotBidding = player.status !== 'bidding' || !player.currentLeadTeamId;
+                    player.status = 'bidding';
+                    if (wasNotBidding) {
+                        player.currentBid = Number(player.basePrice) || 0;
+                        player.current_bid = player.currentBid;
+                        player.currentLeadTeamId = null;
+                    }
+                    await db.updatePlayer(playerId, player);
+                }
+                if (statusChanged && updatedT) {
+                    io.to(tournamentId).emit('auction_status_changed', {
+                        status: updatedT.status,
+                        biddingState: updatedT.biddingState,
+                        tournament: updatedT
+                    });
+                    io.to(tournamentId).emit('bidding_state_changed', { state: updatedT.biddingState });
+                }
+                io.to(tournamentId).emit('new_player', player);
+            });
         } catch (err) {
             console.error('select_player error:', err);
         }
@@ -797,67 +880,29 @@ io.on('connection', (socket) => {
                     });
 
                     // Auto-sell to the highest bidding team, or mark unsold if no bids
-                    const freshPlayer = await db.getPlayerById(targetPlayerId);
-                    if (!freshPlayer) return;
+                    await withTournamentLock(tournamentId, async () => {
+                        const freshPlayer = await db.getPlayerById(targetPlayerId);
+                        if (!freshPlayer || freshPlayer.status === 'sold') return;
 
-                    if (freshPlayer.currentLeadTeamId) {
-                        const leadTeamId = freshPlayer.currentLeadTeamId._id || freshPlayer.currentLeadTeamId;
-                        const team = await db.getTeamById(leadTeamId);
-                        if (team) {
-                            const winningBid = Number(freshPlayer.currentBid) > 0 ? Number(freshPlayer.currentBid) : (Number(freshPlayer.basePrice) || 0);
-                            const autoSoldInCrores = Number((winningBid / 100).toFixed(2));
-                            team.spent = Number(((team.spent || 0) + autoSoldInCrores).toFixed(2));
-                            if (!team.players) team.players = [];
-                            if (!team.players.includes(freshPlayer._id)) team.players.push(freshPlayer._id);
-                            await db.updateTeam(team._id, team);
-
-                            freshPlayer.status = 'sold';
-                            freshPlayer.soldToTeamId = team._id;
-                            freshPlayer.soldToTeamName = team.name;
-                            freshPlayer.soldPrice = winningBid;
-                            freshPlayer.sold_price = winningBid;
-                            freshPlayer.currentBid = winningBid;
-                            freshPlayer.current_bid = winningBid;
-
-                            // If player was in re-auction unsold slot, restore slotId to category slot
-                            if (freshPlayer.slotId && (String(freshPlayer.slotId).includes('slot_unsold_') || freshPlayer.isReAuction)) {
-                                if (freshPlayer.originalSlotId) {
-                                    freshPlayer.slotId = freshPlayer.originalSlotId;
-                                } else if (tournamentId) {
-                                    const allSlots = await db.getTournamentSlots(tournamentId);
-                                    const matchingSlot = (allSlots || []).find(s => s.role === freshPlayer.category || s.name?.toLowerCase().includes(freshPlayer.category?.toLowerCase()));
-                                    if (matchingSlot) {
-                                        freshPlayer.slotId = matchingSlot._id;
-                                    }
-                                }
-                            }
+                        if (freshPlayer.currentLeadTeamId) {
+                            await finalizePlayerSale({
+                                tournamentId,
+                                playerId: targetPlayerId,
+                                emitTimerCompleted: true
+                            });
+                        } else {
+                            // Mark unsold
+                            freshPlayer.status = 'unsold';
+                            freshPlayer.currentLeadTeamId = null;
                             await db.updatePlayer(targetPlayerId, freshPlayer);
 
-                            io.to(tournamentId).emit('player_sold', {
-                                player: freshPlayer,
-                                team
-                            });
-                            io.to(tournamentId).emit('team_updated', {
-                                team
-                            });
+                            io.to(tournamentId).emit('player_unsold', { player: freshPlayer });
                             io.to(tournamentId).emit('timer_completed', {
-                                outcome: 'sold',
-                                player: freshPlayer,
-                                team
+                                outcome: 'unsold',
+                                player: freshPlayer
                             });
                         }
-                    } else {
-                        // Mark unsold
-                        freshPlayer.status = 'unsold';
-                        freshPlayer.currentLeadTeamId = null;
-                        await db.updatePlayer(targetPlayerId, freshPlayer);
-
-                        io.to(tournamentId).emit('player_unsold', { player: freshPlayer });
-                        io.to(tournamentId).emit('timer_completed', {
-                            outcome: 'unsold',
-                            player: freshPlayer
-                        });
-                    }
+                    });
                 }
             }, 1000);
 

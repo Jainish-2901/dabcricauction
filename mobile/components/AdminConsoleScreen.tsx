@@ -1430,7 +1430,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                                                 <View style={{ backgroundColor: '#7e22ce', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
                                                                     <Text style={{ fontSize: 9, fontWeight: '900', color: '#ffffff' }}>LIVE NOW</Text>
                                                                 </View>
-                                                            ) : p.status === 'sold' ? (
+                                                            ) : (p.status === 'sold' || p.isCaptain || Boolean(p.soldToTeamId)) ? (
                                                                 <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#4ade80' : '#16a34a' }}>
                                                                     SOLD {formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice)}
                                                                 </Text>

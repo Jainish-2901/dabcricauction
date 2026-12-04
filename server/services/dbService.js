@@ -482,6 +482,23 @@ const sortTeamsByCreationOrder = (teams = []) => {
     });
 };
 
+const fetchAllSupabaseRows = async (table, orderCol = null) => {
+    const all = [];
+    const pageSize = 1000;
+    let from = 0;
+    while (true) {
+        let query = supabase.from(table).select('*').range(from, from + pageSize - 1);
+        if (orderCol) query = query.order(orderCol, { ascending: true });
+        const { data, error } = await query;
+        if (error) return { data: all.length > 0 ? all : null, error };
+        if (!data || data.length === 0) break;
+        all.push(...data);
+        if (data.length < pageSize) break;
+        from += pageSize;
+    }
+    return { data: all, error: null };
+};
+
 // Hydrate local cache from Supabase on startup
 const hydrateFromSupabase = async () => {
     if (!supabase) return;
@@ -490,7 +507,7 @@ const hydrateFromSupabase = async () => {
             supabase.from('tournaments').select('*'),
             supabase.from('slots').select('*'),
             supabase.from('teams').select('*').order('_id', { ascending: true }),
-            supabase.from('players').select('*'),
+            fetchAllSupabaseRows('players'),
             supabase.from('users').select('*')
         ]);
 

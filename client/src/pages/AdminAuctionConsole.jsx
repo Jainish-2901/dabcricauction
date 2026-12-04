@@ -1690,16 +1690,17 @@ const AdminAuctionConsole = () => {
                                 ) : (
                                     filteredPlayers.map(p => {
                                         const isCurrent = currentPlayer?._id === p._id;
-                                        const isPassed = p.status === 'passed' || (p.status === 'bidding' && !isCurrent);
+                                        const isSold = p.status === 'sold' || p.isCaptain || Boolean(p.soldToTeamId);
+                                        const isPassed = !isSold && (p.status === 'passed' || (p.status === 'bidding' && !isCurrent));
 
                                         return (
                                             <div
                                                 key={p._id}
-                                                onClick={() => !isViewer && p.status !== 'sold' && selectPlayer(p)}
+                                                onClick={() => !isViewer && !isSold && selectPlayer(p)}
                                                 className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
                                                     isCurrent
                                                         ? 'border-blue-400 bg-blue-50'
-                                                        : p.status === 'sold'
+                                                        : isSold
                                                         ? 'border-slate-200 bg-slate-50 opacity-65 cursor-not-allowed'
                                                         : isViewer
                                                         ? 'border-slate-200 bg-white shadow-2xs'
@@ -1720,7 +1721,7 @@ const AdminAuctionConsole = () => {
                                                     <div className="min-w-0">
                                                         <div className="text-xs font-bold text-slate-900 truncate">{p.name}</div>
                                                         <div className="text-[11px] truncate">
-                                                            {p.status === 'sold' ? (
+                                                            {isSold ? (
                                                                 <span className="text-emerald-700 font-bold">
                                                                     {p.category} • Sold {formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice)}
                                                                 </span>
@@ -1734,7 +1735,7 @@ const AdminAuctionConsole = () => {
                                                 </div>
 
                                                 <div className="flex items-center gap-1.5 shrink-0">
-                                                    {!isViewer && p.status !== 'sold' && !isCurrent && (
+                                                    {!isViewer && !isSold && !isCurrent && (
                                                         <>
                                                             <button
                                                                 type="button"
@@ -1928,7 +1929,7 @@ const AdminAuctionConsole = () => {
                                                                             <span className="px-2 py-0.5 bg-purple-600 text-white rounded-lg text-[10px] font-black uppercase animate-pulse">
                                                                                 Live
                                                                             </span>
-                                                                        ) : p.status === 'sold' ? (
+                                                                        ) : (p.status === 'sold' || p.isCaptain || Boolean(p.soldToTeamId)) ? (
                                                                             <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-lg text-[10px] font-black">
                                                                                 Sold {formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice)}
                                                                             </span>
