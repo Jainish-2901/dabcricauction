@@ -6,16 +6,26 @@
     <meta name="google-site-verification" content="eslZEvUrD9L-wQW7E9wr5cJVGX384HVJwjx01eDMwoc" />
     <link rel="icon" type="image/png" href="/logo.png" />
     <link rel="apple-touch-icon" href="/logo.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="CricAuction" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <script>
       (function () {
         try {
           var t = localStorage.getItem('dab_cric_web_theme');
           var dark = t === 'dark' || (!t && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
           if (dark) {
             document.documentElement.classList.add('dark');
             document.documentElement.setAttribute('data-theme', 'dark');
             document.documentElement.style.colorScheme = 'dark';
+            if (metaTheme) metaTheme.setAttribute('content', '#0b1120');
+          } else {
+            if (metaTheme) metaTheme.setAttribute('content', '#ffffff');
           }
         } catch (e) {}
       })();
@@ -30,7 +40,6 @@
     <meta name="creator" content="Jainish Dabgar" />
     <meta name="publisher" content="Dab Cric Auction" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-    <meta name="theme-color" content="#0f172a" />
     <link rel="canonical" href="https://dabcricauction.vercel.app/" />
 
     <!-- Open Graph / Facebook / WhatsApp -->

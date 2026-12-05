@@ -31,6 +31,16 @@ export const ThemeProvider = ({ children }) => {
         root.classList.toggle('dark', isDark);
         root.setAttribute('data-theme', theme);
         root.style.colorScheme = isDark ? 'dark' : 'light';
+
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+            metaTheme.setAttribute('content', isDark ? '#0b1120' : '#ffffff');
+        }
+        const metaAppleBar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+        if (metaAppleBar) {
+            metaAppleBar.setAttribute('content', isDark ? 'black-translucent' : 'default');
+        }
+
         try {
             localStorage.setItem(THEME_STORAGE_KEY, theme);
         } catch {

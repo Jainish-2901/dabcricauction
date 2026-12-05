@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Gavel, Users, Wallet, Shield, LogOut, User, Timer, TrendingUp, Coffee, Clock, AlertCircle, Layers, Sparkles, Zap, X, ChevronRight, Eye, Crown, Radio, Trophy, Pause, Search, RotateCcw } from 'lucide-react';
+import { Gavel, Users, Wallet, Shield, LogOut, User, Timer, TrendingUp, Coffee, Clock, AlertCircle, Layers, Sparkles, Zap, X, ChevronRight, Eye, Crown, Radio, Trophy, Pause, Search, RotateCcw, Mic } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
@@ -23,7 +23,8 @@ const OwnerDashboard = () => {
     const [slots, setSlots] = useState([]);
     const [viewingTeam, setViewingTeam] = useState(null);
     const [announcementModal, setAnnouncementModal] = useState(null);
-    const [leftTab, setLeftTab] = useState('squad'); // 'squad' | 'slots' | 'unsold'
+    const [leftTab, setLeftTab] = useState('squad'); // 'squad' | 'slots' | 'unsold' | 'voice'
+    const [mobileNav, setMobileNav] = useState('live'); // 'live' | 'squad' | 'teams' | 'voice' | 'bids'
     const [selectedSlotFilter, setSelectedSlotFilter] = useState('all');
     const [slotSearchQuery, setSlotSearchQuery] = useState('');
     const [isRefreshing, setIsRefreshing] = useState(false);
@@ -482,10 +483,10 @@ const OwnerDashboard = () => {
     const unsoldPlayers = allPlayers.filter(p => p.status === 'unsold');
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-4 md:p-6">
-            <header className="flex flex-col md:flex-row justify-between items-center mb-6 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm gap-4">
-                <div className="flex items-center gap-4 w-full md:w-auto">
-                    <div className="w-14 h-14 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center font-black text-xl text-white shadow-sm uppercase overflow-hidden">
+        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-3 pb-24 md:p-6 md:pb-6">
+            <header className="flex flex-row justify-between items-center mb-3 md:mb-6 bg-white p-3 md:p-5 rounded-2xl border border-slate-200 shadow-sm gap-2 md:gap-4">
+                <div className="flex items-center gap-2.5 md:gap-4 min-w-0 flex-1">
+                    <div className="w-9 h-9 md:w-14 md:h-14 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl flex items-center justify-center font-black text-sm md:text-xl text-white shadow-sm uppercase overflow-hidden shrink-0">
                         <SafeImage
                             src={teamData.logo}
                             alt={teamData.name}
@@ -495,22 +496,22 @@ const OwnerDashboard = () => {
                             previewTitle={teamData.name}
                         />
                     </div>
-                    <div>
-                        <h1 className="text-xl font-black text-slate-900">{teamData.name}</h1>
-                        <p className="text-xs text-slate-500 font-semibold flex items-center gap-1.5 mt-0.5">
-                            <Shield className="w-3.5 h-3.5 text-blue-600" /> Dab Cric Auction • Team Owner Room
+                    <div className="min-w-0 flex-1">
+                        <h1 className="text-sm md:text-xl font-black text-slate-900 truncate">{teamData.name}</h1>
+                        <p className="text-[10px] md:text-xs text-slate-500 font-semibold flex items-center gap-1 mt-0.5 truncate">
+                            <Shield className="w-3 h-3 md:w-3.5 md:h-3.5 text-blue-600 shrink-0" /> Dab Cric Auction • Owner Room
                         </p>
                         {teamData.isOwnerCaptain && (
-                            <div className="flex items-center gap-1.5 mt-1">
+                            <div className="hidden md:flex items-center gap-1.5 mt-1">
                                 <SafeImage
                                     src={teamData.captainPhoto}
                                     alt="Captain"
                                     previewable={true}
                                     previewTitle={teamData.captainName || user.captainName || user.name || 'Owner & Captain'}
-                                    className="w-5 h-5 rounded-full object-cover border border-amber-300"
+                                    className="w-5 h-5 rounded-full object-cover border border-amber-300 shrink-0"
                                     fallback={<Crown className="w-3.5 h-3.5 text-amber-600" />}
                                 />
-                                <span className="text-[11px] font-black text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                                <span className="text-[11px] font-black text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 truncate">
                                     👑 Captain: {teamData.captainName || user.captainName || user.name || 'Owner & Captain'}
                                 </span>
                             </div>
@@ -518,15 +519,45 @@ const OwnerDashboard = () => {
                     </div>
                 </div>
 
-                <div className="flex gap-4 md:gap-8 w-full md:w-auto justify-between md:justify-end bg-slate-50 p-3 rounded-xl border border-slate-200 items-center">
-                    <div className="text-center md:text-right">
-                        <p className="text-[11px] text-slate-500 uppercase font-bold tracking-wider mb-0.5">Purse Left</p>
-                        <p className="text-xl md:text-2xl font-black text-emerald-700 tabular-nums">₹{remainingPurse} <span className="text-xs text-slate-500">{largeUnit}</span></p>
+                {/* Mobile Compact Purse Pill + Actions (matches APK header) */}
+                <div className="flex md:hidden items-center gap-1.5 shrink-0">
+                    <div className="px-2 py-1 bg-emerald-50 border border-emerald-200 rounded-xl text-center">
+                        <p className="text-[8px] text-emerald-700 uppercase font-black tracking-wider leading-none">Purse Left</p>
+                        <p className="text-xs font-black text-emerald-700 tabular-nums mt-0.5">₹{remainingPurse} {largeUnit}</p>
                     </div>
-                    <div className="w-px bg-slate-200 h-8 hidden md:block" />
-                    <div className="text-center md:text-right">
+                    <button
+                        onClick={async () => {
+                            setIsRefreshing(true);
+                            try {
+                                await fetchData();
+                                toast.success("Auction data refreshed!");
+                            } catch (e) {
+                                toast.error("Refresh failed");
+                            } finally {
+                                setTimeout(() => setIsRefreshing(false), 500);
+                            }
+                        }}
+                        disabled={isRefreshing}
+                        className="p-2 bg-slate-50 border border-slate-200 rounded-xl text-blue-600 transition-all cursor-pointer disabled:opacity-50"
+                        title="Refresh auction data"
+                    >
+                        <RotateCcw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                    </button>
+                    <button onClick={handleLogout} className="p-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-600 transition-all cursor-pointer" title="Logout">
+                        <LogOut className="w-3.5 h-3.5" />
+                    </button>
+                </div>
+
+                {/* Desktop Purse & Squad Bar */}
+                <div className="hidden md:flex gap-8 w-auto justify-end bg-slate-50 p-3 rounded-xl border border-slate-200 items-center">
+                    <div className="text-right">
+                        <p className="text-[11px] text-slate-500 uppercase font-bold tracking-wider mb-0.5">Purse Left</p>
+                        <p className="text-2xl font-black text-emerald-700 tabular-nums">₹{remainingPurse} <span className="text-xs text-slate-500">{largeUnit}</span></p>
+                    </div>
+                    <div className="w-px bg-slate-200 h-8" />
+                    <div className="text-right">
                         <p className="text-[11px] text-slate-500 uppercase font-bold tracking-wider mb-0.5">Squad</p>
-                        <p className="text-xl md:text-2xl font-black text-slate-800 tabular-nums">{squad.length} <span className="text-xs text-slate-500">/ {tournament?.squadSizeLimit || 25}</span></p>
+                        <p className="text-2xl font-black text-slate-800 tabular-nums">{squad.length} <span className="text-xs text-slate-500">/ {tournament?.squadSizeLimit || 25}</span></p>
                     </div>
                     <button
                         onClick={async () => {
@@ -554,9 +585,9 @@ const OwnerDashboard = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Live Auction Feed */}
-                <div className="lg:col-span-8 space-y-6">
-                    <div className="bg-white border border-slate-200 rounded-3xl p-8 relative overflow-hidden shadow-sm flex flex-col items-center justify-center min-h-[400px]">
-                        <div className="absolute top-4 right-4 z-10">
+                <div className={`lg:col-span-8 space-y-4 md:space-y-6 ${(mobileNav === 'live' || mobileNav === 'squad' || mobileNav === 'slots' || mobileNav === 'unsold' || mobileNav === 'voice') ? 'block' : 'hidden md:block'}`}>
+                    <div className={`${mobileNav === 'live' ? 'flex' : 'hidden md:flex'} bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 md:p-8 relative overflow-hidden shadow-sm flex-col items-center justify-center min-h-[340px] md:min-h-[400px]`}>
+                        <div className="hidden md:block absolute top-4 right-4 z-10">
                             {tournament?.status === 'completed' ? (
                                 <span className="flex items-center gap-1.5 px-3 py-1 bg-purple-100 border border-purple-300 text-purple-900 rounded-full text-xs font-bold">
                                     <Trophy className="w-3.5 h-3.5 text-purple-600" />
@@ -684,7 +715,7 @@ const OwnerDashboard = () => {
                                         fallback={<div className="w-full h-full flex items-center justify-center text-slate-400"><User className="w-16 h-16" /></div>}
                                     />
                                 </div>
-                                <h2 className="text-3xl font-black mb-1.5 text-slate-900">{currentPlayer.name}</h2>
+                                <h2 className="text-[17px] sm:text-3xl font-black mb-1.5 text-slate-900 text-center leading-snug">{currentPlayer.name}</h2>
                                 <div className="flex gap-2 mb-3 flex-wrap justify-center">
                                     {slots.find(s => s._id === tournament?.activeSlotId) && (
                                         <span className="px-3 py-1 bg-purple-50 rounded-lg text-xs font-black border border-purple-200 text-purple-700 flex items-center gap-1">
@@ -864,8 +895,8 @@ const OwnerDashboard = () => {
                     </div>
 
                     {/* My Squad, Slots & Unsold Tabs */}
-                    <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
-                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+                    <div className={`${(mobileNav === 'squad' || mobileNav === 'slots' || mobileNav === 'unsold' || mobileNav === 'voice') ? 'block' : 'hidden md:block'} bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 shadow-sm`}>
+                        <div className="hidden md:flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
                             <div className="flex p-1 bg-slate-100 rounded-xl gap-1 flex-wrap">
                                 <button
                                     type="button"
@@ -911,7 +942,85 @@ const OwnerDashboard = () => {
                         </div>
 
                         {leftTab === 'squad' ? (
-                            <div className="overflow-x-auto">
+                            <>
+                            {/* Mobile App-Like Squad Cards (matches APK Squad tab) */}
+                            <div className="md:hidden space-y-3">
+                                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                                    <div>
+                                        <h3 className="text-sm font-black text-slate-900">Acquired Squad ({squad.length} / {tournament?.squadSizeLimit || 25})</h3>
+                                        <p className="text-[10px] text-slate-500 font-semibold">Full Acquisition Ledger &amp; Balance</p>
+                                    </div>
+                                    <span className="px-2.5 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-[10px] font-black shrink-0">
+                                        Remaining: ₹{remainingPurse} {largeUnit}
+                                    </span>
+                                </div>
+                                {squad.length > 0 ? squad.map((p, idx) => (
+                                    <div key={p._id || idx} className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                            <span className="text-[11px] font-black text-slate-400 w-4 shrink-0">{idx + 1}</span>
+                                            <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                                                <SafeImage
+                                                    src={p.image}
+                                                    alt={p.name}
+                                                    previewable={true}
+                                                    previewTitle={p.name}
+                                                    className="w-full h-full object-cover"
+                                                    fallback={<User size={14} className="text-slate-400" />}
+                                                />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-center gap-1 flex-wrap">
+                                                    <span className="text-xs font-black text-slate-900 truncate">{p.name}</span>
+                                                    {p.isCaptain && (
+                                                        <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 text-[9px] font-black rounded">👑 C</span>
+                                                    )}
+                                                    {p.status === 'injured' && (
+                                                        <span className="px-1.5 py-0.5 bg-rose-100 text-rose-800 text-[9px] font-black rounded">🚑 INJ</span>
+                                                    )}
+                                                </div>
+                                                <div className="text-[10px] text-slate-500 font-semibold truncate">
+                                                    {p.category} • Base {formatPrice(p.basePrice || 0)}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="text-right shrink-0">
+                                            <span className="text-xs font-black text-emerald-700 tabular-nums">
+                                                {formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice || 0)}
+                                            </span>
+                                        </div>
+                                    </div>
+                                )) : (
+                                    <div className="p-8 text-center text-slate-400 text-xs italic">No players purchased yet.</div>
+                                )}
+                                {squad.length > 0 && (() => {
+                                    const budgetLarge = Number(teamData?.budget) || 100;
+                                    const spentLarge = Number(teamData?.spent) || 0;
+                                    const remLarge = Math.max(0, budgetLarge - spentLarge).toFixed(2);
+                                    return (
+                                        <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 mt-2">
+                                            <div className="text-[10px] font-black uppercase text-slate-700">
+                                                Total Squad Value ({squad.length} Players)
+                                            </div>
+                                            <div className="grid grid-cols-3 gap-2">
+                                                <div className="p-2 rounded-xl bg-white border border-slate-200">
+                                                    <div className="text-[8px] font-black uppercase text-slate-400">Total Budget</div>
+                                                    <div className="text-xs font-black text-slate-900 mt-0.5">₹{budgetLarge} {largeUnit}</div>
+                                                </div>
+                                                <div className="p-2 rounded-xl bg-white border border-slate-200">
+                                                    <div className="text-[8px] font-black uppercase text-slate-400">Total Spent</div>
+                                                    <div className="text-xs font-black text-rose-600 mt-0.5">₹{spentLarge.toFixed(2)} {largeUnit}</div>
+                                                </div>
+                                                <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200">
+                                                    <div className="text-[8px] font-black uppercase text-emerald-700">Remaining</div>
+                                                    <div className="text-xs font-black text-emerald-700 mt-0.5">₹{remLarge} {largeUnit}</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })()}
+                            </div>
+                            {/* Desktop Squad Table */}
+                            <div className="hidden md:block overflow-x-auto">
                                 <table className="w-full text-left text-xs border-collapse">
                                     <thead className="bg-slate-100 text-slate-600 uppercase tracking-wider text-[11px] font-black border-y border-slate-200">
                                         <tr>
@@ -1013,6 +1122,7 @@ const OwnerDashboard = () => {
                                     })()}
                                 </table>
                             </div>
+                            </>
                         ) : leftTab === 'slots' ? (
                             <div className="space-y-4">
                                 {/* Search & Slot filter */}
@@ -1160,13 +1270,78 @@ const OwnerDashboard = () => {
                                                             </div>
                                                         </div>
 
-                                                        {/* Slot Players Table */}
+                                                        {/* Slot Players: Mobile Cards + Desktop Table */}
                                                         {sPlayers.length === 0 ? (
                                                             <div className="p-6 text-center text-slate-400 text-xs italic">
                                                                 No players found in this slot matching criteria.
                                                             </div>
                                                         ) : (
-                                                            <div className="overflow-x-auto">
+                                                            <>
+                                                            <div className="md:hidden divide-y divide-slate-100">
+                                                                {sPlayers.map((p, idx) => {
+                                                                    const isCurrent = currentPlayer?._id === p._id;
+                                                                    const buyerTeam = otherTeams.find(t => t._id === p.soldToTeamId) || (teamData?._id === p.soldToTeamId ? teamData : null);
+                                                                    return (
+                                                                        <div
+                                                                            key={p._id || idx}
+                                                                            className={`p-3 flex items-center justify-between gap-2.5 ${isCurrent ? 'bg-purple-50/70' : ''}`}
+                                                                        >
+                                                                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                                                                <span className="text-[11px] font-bold text-slate-400 w-4 shrink-0 text-center">{idx + 1}</span>
+                                                                                <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                                                                                    <SafeImage
+                                                                                        src={p.image}
+                                                                                        alt={p.name}
+                                                                                        previewable={true}
+                                                                                        previewTitle={p.name}
+                                                                                        className="w-full h-full object-cover"
+                                                                                        fallback={<User size={16} className="text-slate-400" />}
+                                                                                    />
+                                                                                </div>
+                                                                                <div className="min-w-0 flex-1">
+                                                                                    <p className="text-xs font-extrabold text-slate-900 truncate">{p.name}</p>
+                                                                                    <p className="text-[10px] font-medium text-slate-500 truncate">
+                                                                                        {p.category} • Base {formatPrice(p.basePrice || slot.basePrice || 0)}
+                                                                                    </p>
+                                                                                    {isCurrent && (
+                                                                                        <span className="text-[9px] text-purple-700 font-black uppercase inline-flex items-center gap-1 mt-0.5">
+                                                                                            <span className="w-1.5 h-1.5 rounded-full bg-purple-600 animate-pulse" />
+                                                                                            Bidding Now
+                                                                                        </span>
+                                                                                    )}
+                                                                                </div>
+                                                                            </div>
+                                                                            <div className="shrink-0 text-right">
+                                                                                {p.status === 'sold' ? (
+                                                                                    <div className="inline-flex flex-col items-end">
+                                                                                        <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-lg font-black text-[10px] tabular-nums">
+                                                                                            {formatPrice(p.soldPrice || p.sold_price || p.finalPrice || p.currentBid || 0)}
+                                                                                        </span>
+                                                                                        {buyerTeam && (
+                                                                                            <span className="text-[9px] text-slate-500 font-bold mt-0.5 max-w-[90px] truncate">
+                                                                                                {buyerTeam.code || buyerTeam.name}
+                                                                                            </span>
+                                                                                        )}
+                                                                                    </div>
+                                                                                ) : p.status === 'unsold' ? (
+                                                                                    <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-lg font-black text-[9px] uppercase">
+                                                                                        Unsold
+                                                                                    </span>
+                                                                                ) : p.status === 'injured' ? (
+                                                                                    <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-lg font-black text-[9px] uppercase">
+                                                                                        Injured
+                                                                                    </span>
+                                                                                ) : (
+                                                                                    <span className="px-2 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg font-black text-[9px] uppercase">
+                                                                                        Upcoming
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                        </div>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                            <div className="hidden md:block overflow-x-auto">
                                                                 <table className="w-full text-left text-xs border-collapse">
                                                                     <thead className="bg-slate-50/60 text-slate-500 uppercase tracking-wider text-[10px] font-bold border-b border-slate-100">
                                                                         <tr>
@@ -1252,6 +1427,7 @@ const OwnerDashboard = () => {
                                                                     </tbody>
                                                                 </table>
                                                             </div>
+                                                            </>
                                                         )}
                                                     </div>
                                                 );
@@ -1279,7 +1455,37 @@ const OwnerDashboard = () => {
                                                                 </span>
                                                             </div>
                                                         </div>
-                                                        <div className="overflow-x-auto">
+                                                        <div className="md:hidden divide-y divide-slate-100">
+                                                            {unassigned.map((p, idx) => (
+                                                                <div key={p._id || idx} className="p-3 flex items-center justify-between gap-2.5">
+                                                                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                                                        <span className="text-[11px] font-bold text-slate-400 w-4 shrink-0 text-center">{idx + 1}</span>
+                                                                        <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                                                                            <SafeImage
+                                                                                src={p.image}
+                                                                                alt={p.name}
+                                                                                previewable={true}
+                                                                                previewTitle={p.name}
+                                                                                className="w-full h-full object-cover"
+                                                                                fallback={<User size={16} className="text-slate-400" />}
+                                                                            />
+                                                                        </div>
+                                                                        <div className="min-w-0 flex-1">
+                                                                            <p className="text-xs font-extrabold text-slate-900 truncate">{p.name}</p>
+                                                                            <p className="text-[10px] font-medium text-slate-500 truncate">
+                                                                                {p.category} • Base {formatPrice(p.basePrice || 0)}
+                                                                            </p>
+                                                                        </div>
+                                                                    </div>
+                                                                    <span className={`px-2 py-0.5 rounded-lg font-black text-[9px] uppercase shrink-0 ${
+                                                                        p.status === 'sold' ? 'bg-emerald-100 text-emerald-800' : p.status === 'unsold' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-800'
+                                                                    }`}>
+                                                                        {p.status || 'Pending'}
+                                                                    </span>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                        <div className="hidden md:block overflow-x-auto">
                                                             <table className="w-full text-left text-xs border-collapse">
                                                                 <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider text-[10px] font-bold border-b border-slate-100">
                                                                     <tr>
@@ -1331,7 +1537,40 @@ const OwnerDashboard = () => {
                         ) : leftTab === 'voice' ? (
                             <VoiceChatPanel voice={voice} isModerator={isOwnerModerator} />
                         ) : (
-                            <div className="overflow-x-auto">
+                            <>
+                            <div className="md:hidden space-y-2.5">
+                                {unsoldPlayers.length > 0 ? unsoldPlayers.map(p => (
+                                    <div key={p._id} className="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between gap-2.5">
+                                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                            <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                                                <SafeImage
+                                                    src={p.image}
+                                                    alt={p.name}
+                                                    previewable={true}
+                                                    previewTitle={p.name}
+                                                    className="w-full h-full object-cover"
+                                                    fallback={<User size={16} className="text-slate-400" />}
+                                                />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-xs font-extrabold text-slate-900 truncate">{p.name}</p>
+                                                <p className="text-[10px] font-medium text-slate-500 truncate">
+                                                    {p.category}{p.battingStyle ? ` • ${p.battingStyle}` : ''}
+                                                </p>
+                                                <span className="text-[9px] text-amber-600 font-extrabold uppercase">Unsold • Re-Auction</span>
+                                            </div>
+                                        </div>
+                                        <span className="px-2.5 py-1 bg-white border border-slate-200 text-slate-800 rounded-xl font-black text-[11px] tabular-nums shrink-0">
+                                            {formatPrice(p.basePrice)}
+                                        </span>
+                                    </div>
+                                )) : (
+                                    <div className="p-8 text-center text-slate-400 text-xs italic">
+                                        No unsold players yet in this auction.
+                                    </div>
+                                )}
+                            </div>
+                            <div className="hidden md:block overflow-x-auto">
                                 <table className="w-full text-left text-xs border-collapse">
                                     <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider text-[11px] font-bold">
                                         <tr>
@@ -1374,14 +1613,15 @@ const OwnerDashboard = () => {
                                     </tbody>
                                 </table>
                             </div>
+                            </>
                         )}
                     </div>
                 </div>
 
                 {/* Right Sidebar - Other Teams */}
-                <div className="lg:col-span-4 space-y-6">
+                <div className={`lg:col-span-4 space-y-4 md:space-y-6 ${(mobileNav === 'teams' || mobileNav === 'live') ? 'block' : 'hidden md:block'}`}>
                     {/* Live Bid Stream Card */}
-                    <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
+                    <div className={`${mobileNav === 'live' ? 'block' : 'hidden md:block'} bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm`}>
                         <div className="flex items-center justify-between mb-3">
                             <h3 className="font-extrabold text-sm flex items-center gap-2 text-slate-900">
                                 <Radio className="w-4 h-4 text-rose-500 animate-pulse" />
@@ -1439,7 +1679,7 @@ const OwnerDashboard = () => {
                         )}
                     </div>
 
-                    <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
+                    <div className={`${mobileNav === 'teams' ? 'block' : 'hidden md:block'} bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 shadow-sm`}>
                         <div className="flex items-center justify-between mb-4">
                             <h3 className="font-extrabold text-base flex items-center gap-2 text-slate-900">
                                 <Wallet className="w-4 h-4 text-emerald-600" />
@@ -1561,8 +1801,8 @@ const OwnerDashboard = () => {
                                         {teamSquad.length > 0 ? (
                                             <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
                                                 {teamSquad.map((p, idx) => (
-                                                    <div key={p._id || idx} className={`p-3.5 hover:bg-slate-50/80 transition-colors flex items-center justify-between gap-3 ${p.isCaptain ? 'bg-amber-50/40' : ''}`}>
-                                                        <div className="flex items-center gap-3">
+                                                    <div key={p._id || idx} className={`p-3 sm:p-3.5 hover:bg-slate-50/80 transition-colors flex items-center justify-between gap-2.5 ${p.isCaptain ? 'bg-amber-50/40' : ''}`}>
+                                                        <div className="flex items-center gap-3 min-w-0 flex-1">
                                                             <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
                                                                 <SafeImage
                                                                     src={p.image}
@@ -1573,12 +1813,12 @@ const OwnerDashboard = () => {
                                                                     previewTitle={p.name}
                                                                 />
                                                             </div>
-                                                            <div>
-                                                                <h4 className="text-sm font-bold text-slate-900 leading-snug flex items-center gap-1.5">
+                                                            <div className="min-w-0 flex-1">
+                                                                <h4 className="text-sm font-bold text-slate-900 leading-snug flex items-center gap-1.5 flex-wrap">
                                                                     {p.isCaptain && <Crown className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />}
-                                                                    {p.name}
+                                                                    <span className="truncate">{p.name}</span>
                                                                     {p.isCaptain && (
-                                                                        <span className="px-1.5 py-0.2 bg-amber-100 text-amber-800 text-[9px] font-black rounded border border-amber-300 uppercase">
+                                                                        <span className="px-1.5 py-0.2 bg-amber-100 text-amber-800 text-[9px] font-black rounded border border-amber-300 uppercase shrink-0 whitespace-nowrap">
                                                                             👑 CAPTAIN
                                                                         </span>
                                                                     )}
@@ -1754,6 +1994,90 @@ const OwnerDashboard = () => {
                     </div>
                 </div>
             )}
+
+            {/* Mobile App-Like Bottom Navigation Bar (All 6 APK Tabs) */}
+            <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+                <div className="grid grid-cols-6 gap-0.5 max-w-md mx-auto">
+                    <button
+                        type="button"
+                        onClick={() => setMobileNav('live')}
+                        className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-all ${
+                            mobileNav === 'live' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Gavel className="w-4 h-4" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate">Live</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileNav('squad');
+                            setLeftTab('squad');
+                        }}
+                        className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-all ${
+                            mobileNav === 'squad' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Shield className="w-4 h-4" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate">Squad ({squad.length})</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileNav('slots');
+                            setLeftTab('slots');
+                        }}
+                        className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-all ${
+                            mobileNav === 'slots' ? 'text-purple-600 bg-purple-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Layers className="w-4 h-4" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate">Slots ({slots.length})</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => setMobileNav('teams')}
+                        className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-all ${
+                            mobileNav === 'teams' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Users className="w-4 h-4" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate">Teams ({otherTeams.length})</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileNav('unsold');
+                            setLeftTab('unsold');
+                        }}
+                        className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-all ${
+                            mobileNav === 'unsold' ? 'text-amber-600 bg-amber-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <AlertCircle className="w-4 h-4" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate">Unsold ({unsoldPlayers.length})</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileNav('voice');
+                            setLeftTab('voice');
+                        }}
+                        className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl transition-all ${
+                            mobileNav === 'voice' ? 'text-emerald-600 bg-emerald-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        {voice.isJoined && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse absolute top-1 right-2.5" />}
+                        <Mic className="w-4 h-4" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate">Voice</span>
+                    </button>
+                </div>
+            </nav>
         </div>
     );
 };

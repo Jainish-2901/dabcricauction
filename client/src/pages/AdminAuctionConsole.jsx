@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { 
     Gavel, ArrowRight, User, Users, CheckCircle2, AlertCircle, 
-    Pause, Play, RotateCcw, Shuffle, Undo2, ArrowLeft, Timer, Coffee, Sparkles, TrendingUp, Layers, X, Flag, Trophy, Crown, FileText, Search, Download, LogOut
+    Pause, Play, RotateCcw, Shuffle, Undo2, ArrowLeft, Timer, Coffee, Sparkles, TrendingUp, Layers, X, Flag, Trophy, Crown, FileText, Search, Download, LogOut, Mic, Shield
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import socket from '../socket';
@@ -54,6 +54,7 @@ const AdminAuctionConsole = () => {
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [tournamentCredentials, setTournamentCredentials] = useState([]);
     const [roomActiveUsers, setRoomActiveUsers] = useState([]);
+    const [mobileNav, setMobileNav] = useState('stage'); // 'stage' | 'teams' | 'players' | 'slots' | 'voice'
 
     const voice = useVoiceChat({ tournamentId, user });
 
@@ -944,26 +945,26 @@ const AdminAuctionConsole = () => {
     }
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-6">
+        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-3 pb-24 md:p-6 md:pb-6">
             {/* Header */}
-            <header className="flex flex-wrap justify-between items-center gap-4 mb-5 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                <div className="flex items-center gap-4">
+            <header className="flex flex-wrap justify-between items-center gap-3 md:gap-4 mb-4 md:mb-5 bg-white p-3 md:p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <div className="flex items-center gap-2.5 md:gap-4 min-w-0 flex-1">
                     {!isViewer && (
                         <button
                             onClick={() => navigate(user?.role === 'auctioneer' ? '/auctioneer/dashboard' : '/admin')}
-                            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 rounded-xl font-extrabold text-xs flex items-center gap-2 transition-all"
+                            className="p-2 sm:px-3.5 sm:py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 rounded-xl font-extrabold text-xs flex items-center gap-2 transition-all shrink-0"
                             title="Back to Dashboard"
                         >
                             <ArrowLeft className="w-4 h-4" />
-                            <span>Back to Dashboard</span>
+                            <span className="hidden sm:inline">Back to Dashboard</span>
                         </button>
                     )}
 
-                    <img src="/logo.png" alt="Dab Cric Auction" className="w-10 h-10 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shadow-sm shrink-0" />
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-lg font-black text-slate-900">
-                                {tournament.name} <span className="text-blue-600 font-extrabold text-sm">— {isViewer ? 'Live Member View' : 'Dab Cric Auction Console'}</span>
+                    <img src="/logo.png" alt="Dab Cric Auction" className="w-9 h-9 md:w-10 md:h-10 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shadow-sm shrink-0" />
+                    <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <h1 className="text-sm sm:text-lg font-black text-slate-900 truncate">
+                                {tournament.name} <span className="hidden sm:inline text-blue-600 font-extrabold text-sm">— {isViewer ? 'Live Member View' : 'Dab Cric Auction Console'}</span>
                             </h1>
 
                             {!isViewer && allTournaments.length > 1 && (
@@ -993,7 +994,93 @@ const AdminAuctionConsole = () => {
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2.5 flex-wrap">
+                {/* Mobile Quick Icon Actions (Refresh) */}
+                <div className="flex lg:hidden items-center gap-1.5 shrink-0">
+                    <button
+                        onClick={() => fetchData(true)}
+                        disabled={isRefreshing}
+                        className="p-2 bg-blue-50 border border-blue-200 text-blue-700 rounded-xl transition-all disabled:opacity-60"
+                        title="Refresh Data"
+                    >
+                        <RotateCcw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                    </button>
+                    {isViewer && (
+                        <button
+                            onClick={() => {
+                                voice.leaveVoiceRoom();
+                                logout();
+                                navigate('/login');
+                            }}
+                            className="p-2 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl transition-all"
+                            title="Logout"
+                        >
+                            <LogOut className="w-4 h-4" />
+                        </button>
+                    )}
+                </div>
+
+                {/* Mobile 3-Column Master Controls: Pause/Resume | Break | End (Same as App) */}
+                {!isViewer && (
+                    <div className="w-full lg:hidden space-y-2 pt-1 border-t border-slate-100">
+                        <div className="grid grid-cols-3 gap-2">
+                            <button
+                                onClick={() => handleToggleBiddingState(biddingState === 'active' ? 'paused' : 'active')}
+                                className={`py-2 px-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 border transition-all ${
+                                    biddingState === 'active'
+                                        ? 'bg-amber-50 border-amber-200 text-amber-800'
+                                        : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                }`}
+                            >
+                                {biddingState === 'active' ? (
+                                    <>
+                                        <Pause className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                        <span>Pause</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Play className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                        <span>Resume</span>
+                                    </>
+                                )}
+                            </button>
+
+                            <button
+                                onClick={() => handleToggleBiddingState(biddingState === 'break' ? 'active' : 'break')}
+                                className={`py-2 px-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 border transition-all ${
+                                    biddingState === 'break'
+                                        ? 'bg-purple-600 border-purple-600 text-white'
+                                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                                }`}
+                            >
+                                <Coffee className="w-3.5 h-3.5 shrink-0" />
+                                <span>{biddingState === 'break' ? 'End Break' : 'Break'}</span>
+                            </button>
+
+                            <button
+                                onClick={handleEndAuction}
+                                className="py-2 px-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 bg-rose-50 border border-rose-200 text-rose-700 transition-all"
+                            >
+                                <Flag className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                                <span>End</span>
+                            </button>
+                        </div>
+
+                        {biddingState !== 'active' && slots.length > 0 && (
+                            <button
+                                onClick={() => {
+                                    setSlotModalContext('resume');
+                                    setShowSlotSelectModal(true);
+                                }}
+                                className="w-full py-2 px-3 bg-purple-50 border border-purple-200 text-purple-800 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+                            >
+                                <Layers className="w-3.5 h-3.5 text-purple-600" />
+                                <span>Choose Slot & Resume</span>
+                            </button>
+                        )}
+                    </div>
+                )}
+
+                <div className="hidden lg:flex items-center gap-2.5 flex-wrap">
                     {/* Master State Controls: Pause / Break / Resume */}
                     {!isViewer && (biddingState === 'active' ? (
                         <>
@@ -1290,10 +1377,10 @@ const AdminAuctionConsole = () => {
             </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 h-[calc(100vh-190px)]">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:h-[calc(100vh-190px)]">
                 {/* Center Stage */}
-                <div className="lg:col-span-8 flex flex-col gap-4">
-                    <div className="bg-white border border-slate-200 rounded-3xl p-8 flex-1 flex flex-col items-center justify-center relative overflow-hidden shadow-sm">
+                <div className={`lg:col-span-8 flex-col gap-4 ${mobileNav === 'stage' ? 'flex' : 'hidden lg:flex'}`}>
+                    <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-8 flex-1 flex flex-col items-center justify-center relative overflow-hidden shadow-sm">
                         {/* Paused Overlay Banner */}
                         {biddingState === 'paused' && (
                             <div className="absolute top-4 left-4 z-20 flex items-center gap-2 px-3.5 py-1.5 bg-amber-100 border border-amber-300 text-amber-900 rounded-full text-xs font-black animate-pulse">
@@ -1303,7 +1390,7 @@ const AdminAuctionConsole = () => {
 
                         {currentPlayer ? (
                             <>
-                                <div className="w-36 h-36 rounded-2xl border-2 border-slate-200 overflow-hidden mb-4 shadow-sm relative bg-slate-50">
+                                <div className="w-24 h-24 sm:w-36 sm:h-36 rounded-2xl border-2 border-slate-200 overflow-hidden mb-3 sm:mb-4 shadow-sm relative bg-slate-50">
                                     <SafeImage
                                         src={currentPlayer.image}
                                         alt={currentPlayer.name}
@@ -1318,7 +1405,7 @@ const AdminAuctionConsole = () => {
                                     />
                                 </div>
 
-                                <h2 className="text-3xl md:text-4xl font-black mb-2 text-slate-900">{currentPlayer.name}</h2>
+                                <h2 className="text-[17px] sm:text-3xl md:text-4xl font-black mb-2 text-slate-900 text-center leading-snug">{currentPlayer.name}</h2>
                                 <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
                                     <span className="px-3 py-1 bg-slate-100 rounded-xl text-xs font-bold uppercase tracking-wider text-slate-700 border border-slate-200">
                                         {currentPlayer.category}
@@ -1341,7 +1428,26 @@ const AdminAuctionConsole = () => {
 
                                 {/* Cricket Career Stats Bar */}
                                 {currentPlayer.stats && (
-                                    <div className="flex flex-wrap items-center justify-center gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200 mb-5 max-w-lg w-full">
+                                    <>
+                                    <div className="grid grid-cols-4 gap-1.5 w-full bg-slate-50 p-2 rounded-xl border border-slate-200 mb-3 sm:hidden">
+                                        <div className="bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center">
+                                            <span className="block text-[9px] font-bold text-slate-400 uppercase">M</span>
+                                            <span className="text-xs font-black text-slate-800">{currentPlayer.stats.matches || 0}</span>
+                                        </div>
+                                        <div className="bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center">
+                                            <span className="block text-[9px] font-bold text-slate-400 uppercase">Runs</span>
+                                            <span className="text-xs font-black text-slate-800">{currentPlayer.stats.runs || 0}</span>
+                                        </div>
+                                        <div className="bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center">
+                                            <span className="block text-[9px] font-bold text-slate-400 uppercase">Wkts</span>
+                                            <span className="text-xs font-black text-slate-800">{currentPlayer.stats.wickets || 0}</span>
+                                        </div>
+                                        <div className="bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center">
+                                            <span className="block text-[9px] font-bold text-slate-400 uppercase">Econ</span>
+                                            <span className="text-xs font-black text-slate-800">{currentPlayer.stats.economy || currentPlayer.economy || '-'}</span>
+                                        </div>
+                                    </div>
+                                    <div className="hidden sm:flex flex-wrap items-center justify-center gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200 mb-5 max-w-lg w-full">
                                         <span className="font-extrabold text-slate-400 text-[10px] uppercase mr-1">Career Stats:</span>
                                         <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-bold text-slate-700">Matches: {currentPlayer.stats.matches || 0}</span>
                                         <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-bold text-slate-700">Runs: {currentPlayer.stats.runs || 0}</span>
@@ -1358,12 +1464,13 @@ const AdminAuctionConsole = () => {
                                             </a>
                                         )}
                                     </div>
+                                    </>
                                 )}
 
                                 {/* Bidding Display */}
-                                <div className="text-center p-6 bg-slate-50 rounded-2xl w-full max-w-md border border-slate-200 shadow-inner relative">
-                                    <div className="text-xs text-slate-500 uppercase tracking-widest font-black mb-1">Current Bid</div>
-                                    <div className={`text-6xl font-black tabular-nums tracking-tight ${currentBid > currentPlayer.basePrice ? 'text-emerald-600' : 'text-slate-800'}`}>
+                                <div className="text-center p-4 sm:p-6 bg-slate-50 rounded-2xl w-full max-w-md border border-slate-200 shadow-inner relative">
+                                    <div className="text-[11px] sm:text-xs text-slate-500 uppercase tracking-widest font-black mb-1">Current Bid</div>
+                                    <div className={`text-4xl sm:text-6xl font-black tabular-nums tracking-tight ${currentBid > currentPlayer.basePrice ? 'text-emerald-600' : 'text-slate-800'}`}>
                                         {(() => {
                                             const { amount, unit } = formatPriceParts(currentBid);
                                             return (
@@ -1441,20 +1548,12 @@ const AdminAuctionConsole = () => {
 
                     {/* Stage Action Controls (Admin / Auctioneer Only) */}
                     {!isViewer && (
-                    <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap gap-3 justify-between items-center shadow-sm">
-                        <button
-                            onClick={handleUnsold}
-                            disabled={!currentPlayer}
-                            className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 rounded-xl font-bold text-xs transition-all"
-                        >
-                            Mark Unsold
-                        </button>
-
-                        {/* 10-Second Timer Trigger (Going Once, Twice...) */}
+                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-3 justify-between items-stretch sm:items-center shadow-sm">
+                        {/* 10-Second Timer Trigger (Full-width first on mobile like App) */}
                         <button
                             onClick={countdownTimer ? handleCancelTimer : handleTrigger10sTimer}
                             disabled={!currentPlayer}
-                            className={`px-5 py-2.5 rounded-xl font-black text-xs shadow-sm transition-all flex items-center gap-2 ${
+                            className={`sm:order-2 w-full sm:w-auto justify-center px-5 py-3 sm:py-2.5 rounded-xl font-black text-xs shadow-sm transition-all flex items-center gap-2 ${
                                 countdownTimer
                                     ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse'
                                     : 'bg-amber-500 hover:bg-amber-600 text-white'
@@ -1462,15 +1561,32 @@ const AdminAuctionConsole = () => {
                             title="Trigger 10s countdown. Sells player to lead team automatically if no one bids!"
                         >
                             <Timer className="w-4 h-4" />
-                            <span>{countdownTimer ? `Cancel 10s Timer (${countdownTimer.timeLeft}s)` : '⏱️ Final Call (10s Timer)'}</span>
+                            <span>{countdownTimer ? `Cancel 10s Timer (${countdownTimer.timeLeft}s)` : '⏱️ Trigger Final Call (10s Timer)'}</span>
                         </button>
 
+                        <div className="grid grid-cols-2 sm:contents gap-2">
+                            <button
+                                onClick={handleUnsold}
+                                disabled={!currentPlayer}
+                                className="sm:order-1 px-4 sm:px-5 py-2.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 rounded-xl font-bold text-xs transition-all text-center"
+                            >
+                                Mark Unsold
+                            </button>
+
+                            <button
+                                onClick={handlePassAndNext}
+                                className="sm:order-4 px-4 sm:px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5"
+                            >
+                                Pass / Next <ArrowRight className="w-4 h-4" />
+                            </button>
+                        </div>
+
                         {tournament?.auctionType === 'owner_driven' ? (
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="sm:order-3 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
                                 <button
                                     onClick={handleSellAtCurrentBid}
                                     disabled={!currentPlayer || !winningTeam}
-                                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-2 text-xs cursor-pointer"
+                                    className="w-full sm:w-auto justify-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-2 text-xs cursor-pointer"
                                 >
                                     <Gavel className="w-4 h-4" /> Hammer Sold to ({winningTeam?.shortName || winningTeam?.name || 'Leader'})
                                 </button>
@@ -1478,18 +1594,18 @@ const AdminAuctionConsole = () => {
                                     type="button"
                                     onClick={() => handleOpenDirectSellModal(currentPlayer)}
                                     disabled={!currentPlayer}
-                                    className="px-4 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-1.5 text-xs cursor-pointer"
+                                    className="w-full sm:w-auto justify-center px-4 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-1.5 text-xs cursor-pointer"
                                     title="Directly sell/assign this player to any team at an entered custom price"
                                 >
-                                    <Gavel className="w-3.5 h-3.5" /> Direct Sell...
+                                    <Gavel className="w-3.5 h-3.5" /> Direct Sell to Team...
                                 </button>
                             </div>
                         ) : (
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="sm:order-3 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
                                 <input
                                     type="number"
                                     placeholder={`Final Price (${smallUnit})`}
-                                    className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-slate-900 text-xs w-36 focus:border-blue-600 focus:outline-none"
+                                    className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-slate-900 text-xs w-full sm:w-36 focus:border-blue-600 focus:outline-none"
                                     value={adminPrice}
                                     onChange={e => setAdminPrice(e.target.value)}
                                 />
@@ -1497,29 +1613,132 @@ const AdminAuctionConsole = () => {
                                     type="button"
                                     onClick={() => handleOpenDirectSellModal(currentPlayer)}
                                     disabled={!currentPlayer}
-                                    className="px-4 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-1.5 text-xs cursor-pointer"
+                                    className="w-full sm:w-auto justify-center px-4 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-1.5 text-xs cursor-pointer"
                                     title="Directly sell/assign this player to any team at custom price"
                                 >
-                                    <Gavel className="w-3.5 h-3.5" /> Direct Sell...
+                                    <Gavel className="w-3.5 h-3.5" /> Direct Sell to Team...
                                 </button>
                                 <span className="text-[11px] text-slate-500 hidden sm:inline">or select a team in sidebar</span>
                             </div>
                         )}
-
-                        <button
-                            onClick={handlePassAndNext}
-                            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-sm transition-all flex items-center gap-1.5"
-                        >
-                            Pass / Next <ArrowRight className="w-4 h-4" />
-                        </button>
                     </div>
                     )}
+
+                    {/* Mobile App-Style Stage Stack: Live Bids, Connected Teams, Player Pool Status */}
+                    <div className="lg:hidden space-y-4">
+                        {/* Live Bids Stream */}
+                        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                            <div className="flex items-center justify-between mb-2.5">
+                                <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                                    <TrendingUp className="w-4 h-4 text-rose-500" />
+                                    Live Bids Stream
+                                </span>
+                                <span className="text-[11px] font-bold text-slate-400">{bidLogs.length} bids</span>
+                            </div>
+                            {bidLogs.length > 0 ? (
+                                <div className="space-y-2 max-h-44 overflow-y-auto">
+                                    {bidLogs.slice(0, 6).map((log, i) => (
+                                        <div key={i} className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${i === 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-100'}`}>
+                                            <span className="font-bold text-slate-800 truncate">{log.teamName || 'Team'}</span>
+                                            <span className="font-black text-emerald-700 tabular-nums shrink-0">{formatPrice(log.amount)}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="text-xs text-slate-400 italic text-center py-3">No bids placed on current player yet.</p>
+                            )}
+                        </div>
+
+                        {/* Connected Teams */}
+                        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                            <div className="flex items-center justify-between mb-3">
+                                <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                                    <Users className="w-4 h-4 text-blue-600" />
+                                    Connected Teams ({teams.length})
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => { setMobileNav('teams'); setSidebarTab('teams'); }}
+                                    className="text-[11px] font-extrabold text-blue-600"
+                                >
+                                    View All →
+                                </button>
+                            </div>
+                            <div className="space-y-2">
+                                {teams.map(team => {
+                                    const boughtCount = players.filter(p => (p.soldToTeamId === team._id || p.soldToTeamId === team.id) && !p.isCaptain).length + (team.isOwnerCaptain ? 1 : 0);
+                                    const remPurse = Math.max(0, (Number(team.budget) || 0) - (Number(team.spent) || 0));
+                                    return (
+                                        <button
+                                            key={team._id}
+                                            type="button"
+                                            onClick={() => setViewingTeam(team)}
+                                            className="w-full p-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200/80 rounded-xl flex items-center justify-between gap-2.5 text-left transition-all"
+                                        >
+                                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                                <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                                                    <SafeImage
+                                                        src={team.logo}
+                                                        alt={team.name}
+                                                        className="w-full h-full object-cover"
+                                                        fallback={<span className="text-[10px] font-black text-slate-500">{team.shortName || team.name?.substring(0, 2)}</span>}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="text-xs font-extrabold text-slate-900 truncate">{team.name}</p>
+                                                    <p className="text-[10px] text-slate-500 font-medium">{boughtCount} players • Tap squad</p>
+                                                </div>
+                                            </div>
+                                            <span className="px-2.5 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg text-[11px] font-black tabular-nums shrink-0">
+                                                ₹{remPurse.toFixed(2)} {largeUnit}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Player Pool Status */}
+                        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                            <div className="flex items-center justify-between mb-3">
+                                <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                                    <Users className="w-4 h-4 text-indigo-600" />
+                                    Player Pool Status ({players.length})
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => { setMobileNav('players'); setSidebarTab('players'); }}
+                                    className="text-[11px] font-extrabold text-blue-600"
+                                >
+                                    View List →
+                                </button>
+                            </div>
+                            <div className="grid grid-cols-4 gap-2">
+                                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                                    <div className="text-base font-black text-slate-900">{players.filter(p => !p.status || p.status === 'pending').length}</div>
+                                    <div className="text-[9px] font-extrabold text-slate-500 uppercase">Pending</div>
+                                </div>
+                                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-center">
+                                    <div className="text-base font-black text-amber-700">{players.filter(p => p.status === 'passed').length}</div>
+                                    <div className="text-[9px] font-extrabold text-amber-700 uppercase">Passed</div>
+                                </div>
+                                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-center">
+                                    <div className="text-base font-black text-rose-700">{unsoldPlayers.length}</div>
+                                    <div className="text-[9px] font-extrabold text-rose-700 uppercase">Unsold</div>
+                                </div>
+                                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+                                    <div className="text-base font-black text-emerald-700">{players.filter(p => p.status === 'sold').length}</div>
+                                    <div className="text-[9px] font-extrabold text-emerald-700 uppercase">Sold</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 {/* Sidebar: Teams & Player Queue Tabs */}
-                <div className="lg:col-span-4 bg-white border border-slate-200 rounded-3xl p-5 flex flex-col overflow-hidden shadow-sm">
-                    {/* Tab Selector */}
-                    <div className="flex p-1 bg-slate-100 rounded-xl mb-4 gap-1 overflow-x-auto">
+                <div className={`lg:col-span-4 bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 flex-col overflow-hidden shadow-sm ${mobileNav !== 'stage' ? 'flex' : 'hidden lg:flex'}`}>
+                    {/* Tab Selector (Desktop only — Mobile uses bottom navigation bar) */}
+                    <div className="hidden lg:flex p-1 bg-slate-100 rounded-xl mb-4 gap-1 overflow-x-auto">
                         <button
                             onClick={() => setSidebarTab('teams')}
                             className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 ${
@@ -2550,9 +2769,9 @@ const AdminAuctionConsole = () => {
                         onClick={e => e.stopPropagation()}
                     >
                         {/* Modal Header */}
-                        <div className="p-5 md:p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-                            <div className="flex items-center gap-3.5">
-                                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-black flex items-center justify-center text-lg shadow-xs uppercase overflow-hidden">
+                        <div className="p-4 sm:p-6 border-b border-slate-100 flex items-start sm:items-center justify-between gap-3 bg-slate-50/70">
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-black flex items-center justify-center text-lg shadow-xs uppercase overflow-hidden shrink-0">
                                     <SafeImage
                                         src={viewingTeam.logo}
                                         alt={viewingTeam.name}
@@ -2562,24 +2781,25 @@ const AdminAuctionConsole = () => {
                                         previewTitle={viewingTeam.name}
                                     />
                                 </div>
-                                <div>
-                                    <h3 className="text-lg md:text-xl font-black text-slate-900 flex items-center gap-2">
-                                        {viewingTeam.name}
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="text-base sm:text-xl font-black text-slate-900 flex items-center gap-1.5 flex-wrap">
+                                        <span className="truncate">{viewingTeam.name}</span>
                                         {viewingTeam.shortName && (
-                                            <span className="text-xs px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-extrabold uppercase">
+                                            <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-extrabold uppercase shrink-0">
                                                 {viewingTeam.shortName}
                                             </span>
                                         )}
                                     </h3>
-                                    <p className="text-xs text-slate-500 font-medium mt-0.5">
-                                        Purse Remaining: <strong className="text-emerald-700 font-black">₹{viewingTeam.budget - (viewingTeam.spent || 0)} {largeUnit}</strong> • Spent: ₹{viewingTeam.spent || 0} {largeUnit}
+                                    <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                        <span className="whitespace-nowrap">Purse Left: <strong className="text-emerald-700 font-black">₹{viewingTeam.budget - (viewingTeam.spent || 0)} {largeUnit}</strong></span>
+                                        <span className="whitespace-nowrap">• Spent: ₹{viewingTeam.spent || 0} {largeUnit}</span>
                                     </p>
                                 </div>
                             </div>
 
                             <button
                                 onClick={() => setViewingTeam(null)}
-                                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
                                 title="Close"
                             >
                                 <X className="w-5 h-5" />
@@ -2638,8 +2858,8 @@ const AdminAuctionConsole = () => {
                                         {teamSquad.length > 0 ? (
                                             <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
                                                 {teamSquad.map((p, idx) => (
-                                                    <div key={p._id || idx} className={`p-3.5 hover:bg-slate-50/80 transition-colors flex items-center justify-between gap-3 ${p.isCaptain ? 'bg-amber-50/40' : ''}`}>
-                                                        <div className="flex items-center gap-3">
+                                                    <div key={p._id || idx} className={`p-3 sm:p-3.5 hover:bg-slate-50/80 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${p.isCaptain ? 'bg-amber-50/40' : ''}`}>
+                                                        <div className="flex items-center gap-3 min-w-0 flex-1">
                                                             <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
                                                                 <SafeImage
                                                                     src={p.image}
@@ -2650,14 +2870,14 @@ const AdminAuctionConsole = () => {
                                                                     fallback={<User className="w-5 h-5 text-slate-400" />}
                                                                 />
                                                             </div>
-                                                            <div>
-                                                                <div className="flex items-center gap-1.5">
-                                                                    <h4 className="text-sm font-bold text-slate-900 leading-snug">{p.name}</h4>
+                                                            <div className="min-w-0 flex-1">
+                                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                                    <h4 className="text-sm font-bold text-slate-900 leading-snug truncate">{p.name}</h4>
                                                                     {p.isCaptain && (
-                                                                        <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 text-[9px] font-black rounded border border-amber-300">👑 CAPTAIN</span>
+                                                                        <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 text-[9px] font-black rounded border border-amber-300 shrink-0 whitespace-nowrap">👑 CAPTAIN</span>
                                                                     )}
                                                                 </div>
-                                                                <div className="flex items-center gap-2 mt-0.5">
+                                                                <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                                                     <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
                                                                         {p.category}
                                                                     </span>
@@ -2670,12 +2890,12 @@ const AdminAuctionConsole = () => {
                                                             </div>
                                                         </div>
 
-                                                        <div className="flex items-center gap-2.5">
-                                                            <div className="text-right shrink-0">
+                                                        <div className="flex items-center justify-between sm:justify-end gap-2.5 pl-13 sm:pl-0 shrink-0">
+                                                            <div className="text-left sm:text-right shrink-0">
                                                                 <div className="text-sm font-black text-slate-900 tabular-nums">
                                                                     {formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice || 0)}
                                                                 </div>
-                                                                <div className="text-[10px] text-slate-400">
+                                                                <div className="text-[10px] text-slate-400 whitespace-nowrap">
                                                                     {p.isCaptain ? 'Retention Fee' : `Base: ${formatPrice(p.basePrice || 0)}`}
                                                                 </div>
                                                             </div>
@@ -2684,9 +2904,9 @@ const AdminAuctionConsole = () => {
                                                                     type="button"
                                                                     onClick={() => handleReleasePlayerToPending(p, viewingTeam)}
                                                                     title="Remove from team and return to Unsold pool without exchange"
-                                                                    className="px-2 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-800 border border-rose-200 transition-all flex items-center gap-1 text-[11px] font-bold cursor-pointer active:scale-95 shadow-2xs"
+                                                                    className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-800 border border-rose-200 transition-all flex items-center gap-1 text-[11px] font-bold cursor-pointer active:scale-95 shadow-2xs whitespace-nowrap shrink-0"
                                                                 >
-                                                                    <RotateCcw className="w-3 h-3" />
+                                                                    <RotateCcw className="w-3 h-3 shrink-0" />
                                                                     <span>To Unsold</span>
                                                                 </button>
                                                             )}
@@ -2969,6 +3189,124 @@ const AdminAuctionConsole = () => {
                     </div>
                 </div>
             )}
+
+            {/* Mobile App-Like Bottom Navigation Bar (All Tabs: Stage, Teams, Players, Slots, Unsold, Bids, Logins for Auctioneer, Voice) */}
+            <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+                <div className="flex items-center justify-between gap-0.5 overflow-x-auto max-w-lg mx-auto no-scrollbar">
+                    <button
+                        type="button"
+                        onClick={() => setMobileNav('stage')}
+                        className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
+                            mobileNav === 'stage' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Gavel className="w-4 h-4 shrink-0" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Stage</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileNav('teams');
+                            setSidebarTab('teams');
+                        }}
+                        className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
+                            mobileNav === 'teams' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Shield className="w-4 h-4 shrink-0" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Teams</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileNav('players');
+                            setSidebarTab('players');
+                        }}
+                        className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
+                            mobileNav === 'players' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Users className="w-4 h-4 shrink-0" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Players</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileNav('slots');
+                            setSidebarTab('slots');
+                        }}
+                        className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
+                            mobileNav === 'slots' ? 'text-purple-600 bg-purple-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Layers className="w-4 h-4 shrink-0" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Slots</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileNav('unsold');
+                            setSidebarTab('unsold');
+                        }}
+                        className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
+                            mobileNav === 'unsold' ? 'text-amber-600 bg-amber-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <RotateCcw className="w-4 h-4 shrink-0" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Unsold</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileNav('bids');
+                            setSidebarTab('bids');
+                        }}
+                        className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
+                            mobileNav === 'bids' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <TrendingUp className="w-4 h-4 shrink-0" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Bids</span>
+                    </button>
+
+                    {!isViewer && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setMobileNav('attendance');
+                                setSidebarTab('attendance');
+                                socket.emit('get_room_presence', { tournamentId });
+                            }}
+                            className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
+                                mobileNav === 'attendance' ? 'text-indigo-600 bg-indigo-50/80' : 'text-slate-500'
+                            }`}
+                        >
+                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                            <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Logins</span>
+                        </button>
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileNav('voice');
+                            setSidebarTab('voice');
+                        }}
+                        className={`relative flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
+                            mobileNav === 'voice' ? 'text-emerald-600 bg-emerald-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        {voice.isJoined && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse absolute top-1 right-2" />}
+                        <Mic className="w-4 h-4 shrink-0" />
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Voice</span>
+                    </button>
+                </div>
+            </nav>
         </div>
     );
 };

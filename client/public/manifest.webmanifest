@@ -1,0 +1,25 @@
+{
+  "name": "Dab Cric Auction",
+  "short_name": "CricAuction",
+  "description": "Live Cricket Player Auction Management Platform for Web, Android, iPhone & Desktop",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1120",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

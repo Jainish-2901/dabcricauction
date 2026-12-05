@@ -41,7 +41,9 @@ import {
     FileText,
     User,
     Check,
-    Mic
+    Mic,
+    TrendingUp,
+    KeyRound
 } from 'lucide-react-native';
 import { safeStorage } from '../lib/storage';
 import socket from '../lib/socket';
@@ -95,7 +97,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
     const [notice, setNotice] = useState<string | null>(null);
     const [bidLogs, setBidLogs] = useState<any[]>([]);
     const [announcementModal, setAnnouncementModal] = useState<{ type: 'sold' | 'unsold'; player: any; team?: any; price?: number } | null>(null);
-    const [consoleTab, setConsoleTab] = useState<'stage' | 'players' | 'slots' | 'voice'>('stage');
+    const [consoleTab, setConsoleTab] = useState<'stage' | 'teams' | 'players' | 'slots' | 'unsold' | 'bids' | 'logins' | 'voice'>('stage');
     const [currentUser, setCurrentUser] = useState<any>(user || null);
 
     useEffect(() => {
@@ -1113,45 +1115,6 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                     </TouchableOpacity>
                 </View>
 
-                {/* Console View Tab Bar: Stage vs Players Pool vs Slots */}
-                <View style={styles.consoleTabRow}>
-                    <TouchableOpacity
-                        style={[styles.consoleTabBtn, consoleTab === 'stage' && styles.consoleTabBtnActive]}
-                        onPress={() => setConsoleTab('stage')}
-                    >
-                        <Gavel size={13} color={consoleTab === 'stage' ? '#ffffff' : '#64748b'} />
-                        <Text style={[styles.consoleTabText, consoleTab === 'stage' && styles.consoleTabTextActive]}>
-                            Live Stage
-                        </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        style={[styles.consoleTabBtn, consoleTab === 'players' && styles.consoleTabBtnActive]}
-                        onPress={() => setConsoleTab('players')}
-                    >
-                        <Users size={13} color={consoleTab === 'players' ? '#ffffff' : '#64748b'} />
-                        <Text style={[styles.consoleTabText, consoleTab === 'players' && styles.consoleTabTextActive]}>
-                            Players ({players.length})
-                        </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        style={[styles.consoleTabBtn, consoleTab === 'slots' && styles.consoleTabBtnActive]}
-                        onPress={() => setConsoleTab('slots')}
-                    >
-                        <Layers size={13} color={consoleTab === 'slots' ? '#ffffff' : '#64748b'} />
-                        <Text style={[styles.consoleTabText, consoleTab === 'slots' && styles.consoleTabTextActive]}>
-                            Slots ({slots.length})
-                        </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        style={[styles.consoleTabBtn, consoleTab === 'voice' && styles.consoleTabBtnActive]}
-                        onPress={() => setConsoleTab('voice')}
-                    >
-                        <Mic size={13} color={consoleTab === 'voice' ? '#ffffff' : voice.isJoined ? '#059669' : '#64748b'} />
-                        <Text style={[styles.consoleTabText, consoleTab === 'voice' && styles.consoleTabTextActive, ! (consoleTab === 'voice') && voice.isJoined && { color: '#059669' }]}>
-                            Voice {voice.participants.length > 0 ? `(${voice.participants.length})` : ''}
-                        </Text>
-                    </TouchableOpacity>
-                </View>
             </View>
 
             {/* In-App Notice */}
@@ -1501,6 +1464,237 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                             })
                         )}
                     </View>
+                </ScrollView>
+            ) : consoleTab === 'teams' ? (
+                <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+                    <View style={styles.teamsCard}>
+                        <View style={styles.teamsHeaderRow}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                <Shield size={16} color="#2563eb" />
+                                <Text style={styles.teamsTitle}>Connected Teams ({teams.length})</Text>
+                            </View>
+                            <TouchableOpacity
+                                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: isDark ? '#0f291e' : '#ecfdf5', borderWidth: 1, borderColor: isDark ? '#166534' : '#a7f3d0', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}
+                                onPress={() => handleExportCSVAction({
+                                    type: 'summary',
+                                    tournament,
+                                    teams,
+                                    players
+                                })}
+                            >
+                                <FileText size={12} color={isDark ? '#4ade80' : '#047857'} />
+                                <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#4ade80' : '#047857' }}>Summary CSV</Text>
+                            </TouchableOpacity>
+                        </View>
+                        {teams.map(t => {
+                            const tPlayers = players.filter(p => p.soldToTeamId === t._id || p.soldToTeamId === (t as any).id);
+                            const hasCap = t.isOwnerCaptain && !tPlayers.some(p => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
+                            const squadCount = tPlayers.length + (hasCap ? 1 : 0);
+                            return (
+                                <TouchableOpacity
+                                    key={t._id}
+                                    style={styles.teamRow}
+                                    onPress={() => setViewingTeam(t)}
+                                    activeOpacity={0.7}
+                                >
+                                    <View style={styles.teamLeft}>
+                                        <View style={styles.teamTag}>
+                                            <SafeImage
+                                                uri={t.logo}
+                                                style={{ width: '100%', height: '100%', resizeMode: 'contain' }}
+                                                fallback={<Text style={styles.teamTagText}>{t.shortName || t.name.substring(0, 2)}</Text>}
+                                                previewable={true}
+                                                previewTitle={t.name}
+                                            />
+                                        </View>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.teamRowName}>{t.name}</Text>
+                                            <Text style={styles.teamSquadCount}>
+                                                {squadCount} {squadCount === 1 ? 'player' : 'players'} • Tap squad
+                                            </Text>
+                                        </View>
+                                    </View>
+                                    <View style={styles.teamRight}>
+                                        <View style={styles.teamPursePill}>
+                                            <Text style={styles.teamRowPurse}>₹{Math.max(0, ((t.budget || 0) - (t.spent || 0))).toFixed(2)} {largeUnit}</Text>
+                                        </View>
+                                        <ChevronRight size={16} color="#94a3b8" />
+                                    </View>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+                </ScrollView>
+            ) : consoleTab === 'unsold' ? (
+                <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+                    <View style={styles.teamsCard}>
+                        <View style={styles.teamsHeaderRow}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                <RotateCcw size={16} color="#d97706" />
+                                <Text style={[styles.teamsTitle, { color: '#b45309' }]}>Unsold Pool ({unsoldPlayers.length})</Text>
+                            </View>
+                            <Text style={styles.teamsSub}>Tap Re-Auction to recall</Text>
+                        </View>
+                        {unsoldPlayers.length > 0 ? (
+                            <>
+                                <TouchableOpacity style={styles.bringAllUnsoldBtn} onPress={handleBringAllUnsoldToSlot}>
+                                    <RotateCcw size={14} color="#ffffff" />
+                                    <Text style={styles.bringAllUnsoldBtnText}>
+                                        ⚡ Bring All ({unsoldPlayers.length}) to Re-Auction Slot
+                                    </Text>
+                                </TouchableOpacity>
+                                {unsoldPlayers.map((p, idx) => (
+                                    <View key={p._id || idx} style={styles.unsoldRow}>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.unsoldPlayerName}>{p.name}</Text>
+                                            <Text style={styles.unsoldPlayerSub}>{p.category} • Base {formatPrice(p.basePrice)}</Text>
+                                        </View>
+                                        <TouchableOpacity
+                                            style={styles.reAuctionBtn}
+                                            onPress={() => {
+                                                selectPlayer(p);
+                                                setConsoleTab('stage');
+                                                showNotice(`Recalled ${p.name} for Re-Auction`);
+                                            }}
+                                        >
+                                            <RotateCcw size={12} color="#ffffff" />
+                                            <Text style={styles.reAuctionBtnText}>Re-Auction</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                ))}
+                            </>
+                        ) : (
+                            <Text style={{ fontSize: 12, color: colors.textMuted, fontStyle: 'italic', textAlign: 'center', paddingVertical: 20 }}>
+                                No unsold players yet in this auction.
+                            </Text>
+                        )}
+                    </View>
+                </ScrollView>
+            ) : consoleTab === 'bids' ? (
+                <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+                    <View style={styles.teamsCard}>
+                        <View style={styles.teamsHeaderRow}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                <TrendingUp size={16} color="#2563eb" />
+                                <Text style={styles.teamsTitle}>Live Bids Stream</Text>
+                            </View>
+                            <Text style={styles.teamsSub}>{bidLogs.length} {bidLogs.length === 1 ? 'bid' : 'bids'}</Text>
+                        </View>
+                        {bidLogs.length === 0 ? (
+                            <Text style={{ fontSize: 12, color: colors.textMuted, fontStyle: 'italic', textAlign: 'center', paddingVertical: 20 }}>
+                                No bids placed on current player yet.
+                            </Text>
+                        ) : (
+                            <View style={{ gap: 8 }}>
+                                {bidLogs.map((b, i) => (
+                                    <View
+                                        key={i}
+                                        style={{
+                                            flexDirection: 'row',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            padding: 10,
+                                            borderRadius: 12,
+                                            backgroundColor: colors.cardAlt,
+                                            borderWidth: 1,
+                                            borderColor: colors.border
+                                        }}
+                                    >
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                            <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+                                                <Text style={{ fontSize: 10, fontWeight: '900', color: colors.text }}>
+                                                    {b.team?.shortName || b.team?.name?.substring(0, 2) || 'TM'}
+                                                </Text>
+                                            </View>
+                                            <View>
+                                                <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }}>{b.team?.name || 'Bidder'}</Text>
+                                                <Text style={{ fontSize: 10, color: colors.textMuted }}>
+                                                    {b.time ? (typeof b.time.toLocaleTimeString === 'function' ? b.time.toLocaleTimeString() : new Date(b.time).toLocaleTimeString()) : ''}
+                                                </Text>
+                                            </View>
+                                        </View>
+                                        <Text style={{ fontSize: 12, fontWeight: '900', color: '#16a34a' }}>{formatPrice(b.amount)}</Text>
+                                    </View>
+                                ))}
+                            </View>
+                        )}
+                    </View>
+                </ScrollView>
+            ) : consoleTab === 'logins' ? (
+                <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+                    {(() => {
+                        const findActiveMatch = (cred: any) => roomActiveUsers.find((u: any) =>
+                            (cred._id && u.userId && String(u.userId) === String(cred._id)) ||
+                            (cred.username && u.username && String(u.username).toLowerCase() === String(cred.username).toLowerCase())
+                        );
+                        const joinedCreds = tournamentCredentials.filter(c => Boolean(findActiveMatch(c)));
+                        const pendingCreds = tournamentCredentials.filter(c => !findActiveMatch(c));
+                        const getRoleLabel = (role: string) => role === 'auctioneer' ? 'Auctioneer' : role === 'viewer' ? 'Member' : 'Owner';
+                        return (
+                            <View style={styles.teamsCard}>
+                                <View style={styles.teamsHeaderRow}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                        <KeyRound size={16} color={isDark ? '#818cf8' : '#4f46e5'} />
+                                        <Text style={styles.teamsTitle}>
+                                            Room Logins ({joinedCreds.length}/{tournamentCredentials.length} Joined)
+                                        </Text>
+                                    </View>
+                                    <TouchableOpacity onPress={() => socket.emit('get_room_presence', { tournamentId })}>
+                                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#2563eb' }}>Refresh</Text>
+                                    </TouchableOpacity>
+                                </View>
+
+                                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 12 }}>
+                                    <View style={{ flex: 1, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 8, alignItems: 'center' }}>
+                                        <Text style={{ fontSize: 15, fontWeight: '900', color: colors.text }}>{tournamentCredentials.length}</Text>
+                                        <Text style={{ fontSize: 9, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase' }}>Total</Text>
+                                    </View>
+                                    <View style={{ flex: 1, backgroundColor: isDark ? '#0f291e' : '#ecfdf5', borderWidth: 1, borderColor: isDark ? '#166534' : '#a7f3d0', borderRadius: 10, paddingVertical: 8, alignItems: 'center' }}>
+                                        <Text style={{ fontSize: 15, fontWeight: '900', color: isDark ? '#4ade80' : '#047857' }}>{joinedCreds.length}</Text>
+                                        <Text style={{ fontSize: 9, fontWeight: '800', color: isDark ? '#4ade80' : '#047857', textTransform: 'uppercase' }}>Joined</Text>
+                                    </View>
+                                    <View style={{ flex: 1, backgroundColor: isDark ? '#1c1917' : '#fffbeb', borderWidth: 1, borderColor: isDark ? '#78350f' : '#fde68a', borderRadius: 10, paddingVertical: 8, alignItems: 'center' }}>
+                                        <Text style={{ fontSize: 15, fontWeight: '900', color: isDark ? '#fbbf24' : '#b45309' }}>{pendingCreds.length}</Text>
+                                        <Text style={{ fontSize: 9, fontWeight: '800', color: isDark ? '#fbbf24' : '#b45309', textTransform: 'uppercase' }}>Pending</Text>
+                                    </View>
+                                </View>
+
+                                {tournamentCredentials.length === 0 ? (
+                                    <Text style={{ fontSize: 12, color: colors.textMuted, fontStyle: 'italic', textAlign: 'center', paddingVertical: 16 }}>
+                                        No credentials found for this tournament.
+                                    </Text>
+                                ) : (
+                                    <View style={{ gap: 8 }}>
+                                        <Text style={{ fontSize: 10, fontWeight: '900', color: isDark ? '#4ade80' : '#047857', textTransform: 'uppercase' }}>
+                                            ● Joined in Room ({joinedCreds.length})
+                                        </Text>
+                                        {joinedCreds.map((cred: any) => (
+                                            <View key={cred._id || cred.username} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 8, borderRadius: 10, backgroundColor: isDark ? '#0f291e' : '#ecfdf5', borderWidth: 1, borderColor: isDark ? '#166534' : '#a7f3d0' }}>
+                                                <View style={{ flex: 1 }}>
+                                                    <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }}>{cred.teamName || cred.name || cred.username}</Text>
+                                                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>@{cred.username} • {getRoleLabel(cred.role)}</Text>
+                                                </View>
+                                                <Text style={{ fontSize: 10, fontWeight: '900', color: isDark ? '#4ade80' : '#047857' }}>ONLINE</Text>
+                                            </View>
+                                        ))}
+
+                                        <Text style={{ fontSize: 10, fontWeight: '900', color: isDark ? '#fbbf24' : '#b45309', textTransform: 'uppercase', marginTop: 6 }}>
+                                            ○ Not Joined Yet ({pendingCreds.length})
+                                        </Text>
+                                        {pendingCreds.map((cred: any) => (
+                                            <View key={cred._id || cred.username} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 8, borderRadius: 10, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border }}>
+                                                <View style={{ flex: 1 }}>
+                                                    <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }}>{cred.teamName || cred.name || cred.username}</Text>
+                                                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>@{cred.username} • {getRoleLabel(cred.role)}</Text>
+                                                </View>
+                                                <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#fbbf24' : '#b45309' }}>PENDING</Text>
+                                            </View>
+                                        ))}
+                                    </View>
+                                )}
+                            </View>
+                        );
+                    })()}
                 </ScrollView>
             ) : consoleTab === 'voice' ? (
                 <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -2751,6 +2945,171 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                     </View>
                 </View>
             </Modal>
+            {/* Bottom Navigation Bar (All Tabs: Stage, Teams, Players, Slots, Unsold, Bids, Logins, Voice) */}
+            <View style={{
+                backgroundColor: colors.tabBarBg,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+                paddingTop: 6,
+                paddingBottom: Platform.OS === 'ios' ? 14 : 8,
+            }}>
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ paddingHorizontal: 6, gap: 4, flexGrow: 1, justifyContent: 'space-between' }}
+                >
+                    <TouchableOpacity
+                        style={{
+                            minWidth: 52,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 6,
+                            paddingHorizontal: 6,
+                            borderRadius: 12,
+                            backgroundColor: consoleTab === 'stage' ? colors.tabActiveBg : 'transparent',
+                        }}
+                        onPress={() => setConsoleTab('stage')}
+                    >
+                        <Gavel size={16} color={consoleTab === 'stage' ? '#2563eb' : colors.textMuted} />
+                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'stage' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                            Stage
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={{
+                            minWidth: 52,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 6,
+                            paddingHorizontal: 6,
+                            borderRadius: 12,
+                            backgroundColor: consoleTab === 'teams' ? colors.tabActiveBg : 'transparent',
+                        }}
+                        onPress={() => setConsoleTab('teams')}
+                    >
+                        <Shield size={16} color={consoleTab === 'teams' ? '#2563eb' : colors.textMuted} />
+                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'teams' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                            Teams
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={{
+                            minWidth: 52,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 6,
+                            paddingHorizontal: 6,
+                            borderRadius: 12,
+                            backgroundColor: consoleTab === 'players' ? colors.tabActiveBg : 'transparent',
+                        }}
+                        onPress={() => setConsoleTab('players')}
+                    >
+                        <Users size={16} color={consoleTab === 'players' ? '#2563eb' : colors.textMuted} />
+                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'players' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                            Players
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={{
+                            minWidth: 52,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 6,
+                            paddingHorizontal: 6,
+                            borderRadius: 12,
+                            backgroundColor: consoleTab === 'slots' ? (isDark ? '#2e1065' : '#f3e8ff') : 'transparent',
+                        }}
+                        onPress={() => setConsoleTab('slots')}
+                    >
+                        <Layers size={16} color={consoleTab === 'slots' ? '#7c3aed' : colors.textMuted} />
+                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'slots' ? '#7c3aed' : colors.textMuted }} numberOfLines={1}>
+                            Slots
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={{
+                            minWidth: 52,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 6,
+                            paddingHorizontal: 6,
+                            borderRadius: 12,
+                            backgroundColor: consoleTab === 'unsold' ? (isDark ? '#451a03' : '#fef3c7') : 'transparent',
+                        }}
+                        onPress={() => setConsoleTab('unsold')}
+                    >
+                        <RotateCcw size={16} color={consoleTab === 'unsold' ? '#d97706' : colors.textMuted} />
+                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'unsold' ? '#d97706' : colors.textMuted }} numberOfLines={1}>
+                            Unsold
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={{
+                            minWidth: 52,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 6,
+                            paddingHorizontal: 6,
+                            borderRadius: 12,
+                            backgroundColor: consoleTab === 'bids' ? colors.tabActiveBg : 'transparent',
+                        }}
+                        onPress={() => setConsoleTab('bids')}
+                    >
+                        <TrendingUp size={16} color={consoleTab === 'bids' ? '#2563eb' : colors.textMuted} />
+                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'bids' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                            Bids
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={{
+                            minWidth: 52,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 6,
+                            paddingHorizontal: 6,
+                            borderRadius: 12,
+                            backgroundColor: consoleTab === 'logins' ? (isDark ? '#1e1b4b' : '#eef2ff') : 'transparent',
+                        }}
+                        onPress={() => {
+                            setConsoleTab('logins');
+                            socket.emit('get_room_presence', { tournamentId });
+                        }}
+                    >
+                        <KeyRound size={16} color={consoleTab === 'logins' ? '#4f46e5' : colors.textMuted} />
+                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'logins' ? '#4f46e5' : colors.textMuted }} numberOfLines={1}>
+                            Logins
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={{
+                            minWidth: 52,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 6,
+                            paddingHorizontal: 6,
+                            borderRadius: 12,
+                            backgroundColor: consoleTab === 'voice' ? (isDark ? '#064e3b' : '#ecfdf5') : 'transparent',
+                            position: 'relative',
+                        }}
+                        onPress={() => setConsoleTab('voice')}
+                    >
+                        {voice.isJoined && (
+                            <View style={{ position: 'absolute', top: 4, right: 10, width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' }} />
+                        )}
+                        <Mic size={16} color={consoleTab === 'voice' ? '#059669' : voice.isJoined ? '#059669' : colors.textMuted} />
+                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'voice' ? '#059669' : voice.isJoined ? '#059669' : colors.textMuted }} numberOfLines={1}>
+                            Voice
+                        </Text>
+                    </TouchableOpacity>
+                </ScrollView>
+            </View>
         </SafeAreaView>
     );
 };

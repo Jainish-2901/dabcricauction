@@ -77,6 +77,7 @@ const normalizeTransfer = (t) => ({
 const SuperAdminDashboard = () => {
     const { user, logout } = useAuth();
     const [activeTab, setActiveTab] = useState('tournaments');
+    const [showMobileMore, setShowMobileMore] = useState(false);
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [showPlayerModal, setShowPlayerModal] = useState(false);
     const [showTeamModal, setShowTeamModal] = useState(false);
@@ -774,8 +775,8 @@ const SuperAdminDashboard = () => {
                                 return teamSquad.map((player, idx) => {
                                     const isCap = player.isCaptain || player.isDirectOwnerCaptain || String(player._id || '').startsWith('pl_cap_') || String(player._id || '').startsWith('owner_cap_');
                                     return (
-                                    <div key={player._id || idx} className="p-3.5 bg-white border border-slate-200/90 rounded-2xl flex items-center justify-between shadow-2xs hover:border-blue-300 transition-all">
-                                        <div className="flex items-center gap-3">
+                                    <div key={player._id || idx} className="p-3 sm:p-3.5 bg-white border border-slate-200/90 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs hover:border-blue-300 transition-all">
+                                        <div className="flex items-center gap-3 min-w-0 flex-1">
                                             <div className="w-10 h-10 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200 flex items-center justify-center">
                                                 <SafeImage
                                                     src={player.image}
@@ -786,14 +787,14 @@ const SuperAdminDashboard = () => {
                                                     fallback={<User className="w-5 h-5 text-slate-400" />}
                                                 />
                                             </div>
-                                            <div>
-                                                <h4 className="text-sm font-black text-slate-900">{player.name}</h4>
-                                                <div className="text-xs text-slate-500 font-semibold mt-0.5">
+                                            <div className="min-w-0 flex-1">
+                                                <h4 className="text-sm font-black text-slate-900 truncate">{player.name}</h4>
+                                                <div className="text-xs text-slate-500 font-semibold mt-0.5 truncate">
                                                     {player.category} • {player.battingStyle || 'Right-Hand Bat'}
                                                 </div>
                                             </div>
                                         </div>
-                                        <div className="flex items-center gap-3 text-right">
+                                        <div className="flex items-center justify-between sm:justify-end gap-2.5 text-right flex-wrap pl-13 sm:pl-0 shrink-0">
                                             <div>
                                                 <span className="text-[10px] font-bold text-slate-400 uppercase">Base Price</span>
                                                 <div className="text-xs font-bold text-slate-600">{formatPrice(player.basePrice || 0)}</div>
@@ -814,19 +815,19 @@ const SuperAdminDashboard = () => {
                                                             setReplacePlayer(player);
                                                             setShowReplaceModal(true);
                                                         }}
-                                                        className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-all cursor-pointer active:scale-95"
+                                                        className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-all cursor-pointer active:scale-95 whitespace-nowrap shrink-0"
                                                         title="Mark Injured & Substitute from Unsold Pool"
                                                     >
-                                                        <HeartPulse className="w-3.5 h-3.5 text-rose-600" />
+                                                        <HeartPulse className="w-3.5 h-3.5 text-rose-600 shrink-0" />
                                                         <span>Replace</span>
                                                     </button>
                                                     {!isCap && (
                                                         <button
                                                             onClick={() => handleReleasePlayerToPending(player, selectedTeamForRoster)}
-                                                            className="px-2.5 py-1.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-all cursor-pointer active:scale-95 shadow-2xs"
+                                                            className="px-2.5 py-1.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 hover:border-rose-200 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition-all cursor-pointer active:scale-95 shadow-2xs whitespace-nowrap shrink-0"
                                                             title="Remove player from team and return to Unsold pool (No exchange needed)"
                                                         >
-                                                            <RotateCcw className="w-3.5 h-3.5" />
+                                                            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                                                             <span>To Unsold</span>
                                                         </button>
                                                     )}
@@ -916,8 +917,8 @@ const SuperAdminDashboard = () => {
                 </>
             )}
 
-            {/* Sidebar */}
-            <aside className="w-72 bg-white border-r border-slate-200/90 flex flex-col shrink-0 shadow-xs">
+            {/* Sidebar (Desktop) */}
+            <aside className="hidden md:flex w-72 bg-white border-r border-slate-200/90 flex-col shrink-0 shadow-xs">
                 {/* Brand Header */}
                 <div className="p-6 border-b border-slate-100 flex items-center gap-3">
                     <img src="/logo.png" alt="Dab Cric Auction" className="w-10 h-10 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shadow-sm" />
@@ -1103,19 +1104,19 @@ const SuperAdminDashboard = () => {
             {/* Main Content Area */}
             <main className="flex-1 overflow-y-auto h-screen bg-slate-50 flex flex-col">
                 {/* Executive Topbar */}
-                <header className="sticky top-0 z-10 bg-white/90 backdrop-blur-md border-b border-slate-200/90 px-8 py-4 flex justify-between items-center shadow-2xs">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                <header className="sticky top-0 z-10 bg-white/90 backdrop-blur-md border-b border-slate-200/90 px-4 py-3 md:px-8 md:py-4 flex justify-between items-center gap-2 shadow-2xs">
+                    <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-widest truncate">
                                 {activeTab === 'tournaments' ? 'Operations Overview' : selectedTournament?.name}
                             </span>
                             {selectedTournament && activeTab !== 'tournaments' && (
-                                <span className="px-2 py-0.5 bg-blue-100/70 text-blue-800 text-[10px] font-extrabold rounded-md uppercase">
+                                <span className="hidden sm:inline-block px-2 py-0.5 bg-blue-100/70 text-blue-800 text-[10px] font-extrabold rounded-md uppercase shrink-0">
                                     Per-Tournament Scoped
                                 </span>
                             )}
                         </div>
-                        <h1 className="text-xl font-black text-slate-900 tracking-tight">
+                        <h1 className="text-base sm:text-xl font-black text-slate-900 tracking-tight truncate">
                             {activeTab === 'tournaments' ? 'Tournament Control Hub' :
                                 activeTab === 'players' ? `Auction Players Pool (${allDisplayPlayers.length})` :
                                 activeTab === 'transfers' ? `Trades & Replacements History (${transfers.length})` :
@@ -1125,10 +1126,10 @@ const SuperAdminDashboard = () => {
                         </h1>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                         <button
                             onClick={() => navigate('/profile')}
-                            className="px-3 py-2 bg-slate-100 hover:bg-slate-200/80 text-slate-700 rounded-xl font-bold text-xs flex items-center gap-1.5 border border-slate-200 transition-all cursor-pointer"
+                            className="p-2 sm:px-3 sm:py-2 bg-slate-100 hover:bg-slate-200/80 text-slate-700 rounded-xl font-bold text-xs flex items-center gap-1.5 border border-slate-200 transition-all cursor-pointer"
                             title="Manage Profile & Security"
                         >
                             <User className="w-3.5 h-3.5 text-slate-500" />
@@ -1137,84 +1138,92 @@ const SuperAdminDashboard = () => {
                         {activeTab === 'tournaments' && (
                             <button 
                                 onClick={() => { setEditTournament(null); setShowCreateModal(true); }} 
-                                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-extrabold text-xs flex items-center gap-2 shadow-sm shadow-blue-600/30 transition-all cursor-pointer"
+                                className="px-3 py-2 sm:px-4 sm:py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-extrabold text-[11px] sm:text-xs flex items-center gap-1.5 sm:gap-2 shadow-sm shadow-blue-600/30 transition-all cursor-pointer whitespace-nowrap"
                             >
-                                <Plus className="w-4 h-4" /> Create Tournament
+                                <Plus className="w-4 h-4 shrink-0" />
+                                <span className="sm:hidden">Create</span>
+                                <span className="hidden sm:inline">Create Tournament</span>
                             </button>
                         )}
                         {activeTab === 'players' && selectedTournament && (
                             <button 
                                 onClick={() => { setEditPlayer(null); setShowPlayerModal(true); }} 
-                                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-extrabold text-xs flex items-center gap-2 shadow-sm shadow-blue-600/30 transition-all"
+                                className="px-3 py-2 md:px-4 md:py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-extrabold text-xs flex items-center gap-1.5 md:gap-2 shadow-sm shadow-blue-600/30 transition-all whitespace-nowrap shrink-0"
                             >
-                                <Plus className="w-4 h-4" /> Add Player to Tournament
+                                <Plus className="w-4 h-4 shrink-0" />
+                                <span className="hidden sm:inline">Add Player to Tournament</span>
+                                <span className="sm:hidden">Add Player</span>
                             </button>
                         )}
                         {activeTab === 'transfers' && selectedTournament && (
                             <button 
                                 onClick={() => setShowTradeModal(true)} 
-                                className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-extrabold text-xs flex items-center gap-2 shadow-sm shadow-indigo-600/25 transition-all"
+                                className="px-3 py-2 md:px-4 md:py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-extrabold text-xs flex items-center gap-1.5 md:gap-2 shadow-sm shadow-indigo-600/25 transition-all whitespace-nowrap shrink-0"
                             >
-                                <ArrowLeftRight className="w-4 h-4" /> Trade / Exchange
+                                <ArrowLeftRight className="w-4 h-4 shrink-0" />
+                                <span className="hidden sm:inline">Trade / Exchange</span>
+                                <span className="sm:hidden">Trade</span>
                             </button>
                         )}
                         {activeTab === 'teams' && selectedTournament && (
                             <button 
                                 onClick={() => { setEditTeam(null); setShowTeamModal(true); }} 
-                                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-extrabold text-xs flex items-center gap-2 shadow-sm shadow-blue-600/30 transition-all"
+                                className="px-3 py-2 md:px-4 md:py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-extrabold text-xs flex items-center gap-1.5 md:gap-2 shadow-sm shadow-blue-600/30 transition-all whitespace-nowrap shrink-0"
                             >
-                                <Plus className="w-4 h-4" /> Register Team
+                                <Plus className="w-4 h-4 shrink-0" />
+                                <span className="hidden sm:inline">Register Team</span>
+                                <span className="sm:hidden">Add Team</span>
                             </button>
                         )}
                     </div>
                 </header>
 
-                <div className="p-8 pb-32 flex-1 max-w-7xl w-full mx-auto">
+                <div className="p-4 pb-28 md:p-8 md:pb-32 flex-1 max-w-7xl w-full mx-auto">
                     {/* Top KPI Metrics (when viewing tournaments) */}
                     {activeTab === 'tournaments' && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                            <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-                                <div className="flex items-center justify-between mb-3">
-                                    <span className="text-slate-400 text-xs font-black uppercase tracking-wider">Tournaments</span>
-                                    <span className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                                        <Trophy className="w-4 h-4" />
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6 md:mb-8">
+                            <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 md:p-5 shadow-xs">
+                                <div className="flex items-center justify-between mb-2 md:mb-3">
+                                    <span className="text-slate-400 text-[10px] md:text-xs font-black uppercase tracking-wider">Tournaments</span>
+                                    <span className="w-7 h-7 md:w-8 md:h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                                        <Trophy className="w-3.5 h-3.5 md:w-4 md:h-4" />
                                     </span>
                                 </div>
-                                <div className="text-3xl font-black text-slate-900">{tournaments.length}</div>
-                                <p className="text-[11px] text-slate-500 font-semibold mt-1">Organized events</p>
+                                <div className="text-2xl md:text-3xl font-black text-slate-900">{tournaments.length}</div>
+                                <p className="text-[10px] md:text-[11px] text-slate-500 font-semibold mt-0.5 md:mt-1">Organized events</p>
                             </div>
 
-                            <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-                                <div className="flex items-center justify-between mb-3">
-                                    <span className="text-slate-400 text-xs font-black uppercase tracking-wider">Live Broadcasts</span>
-                                    <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                                        <Radio className="w-4 h-4" />
+                            <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 md:p-5 shadow-xs">
+                                <div className="flex items-center justify-between mb-2 md:mb-3">
+                                    <span className="text-slate-400 text-[10px] md:text-xs font-black uppercase tracking-wider">Live</span>
+                                    <span className="w-7 h-7 md:w-8 md:h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                                        <Radio className="w-3.5 h-3.5 md:w-4 md:h-4" />
                                     </span>
                                 </div>
-                                <div className="text-3xl font-black text-emerald-600">{liveCount}</div>
-                                <p className="text-[11px] text-emerald-700 font-semibold mt-1">Real-time auction rooms</p>
+                                <div className="text-2xl md:text-3xl font-black text-emerald-600">{liveCount}</div>
+                                <p className="text-[10px] md:text-[11px] text-emerald-700 font-semibold mt-0.5 md:mt-1">Live rooms</p>
                             </div>
 
-                            <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-                                <div className="flex items-center justify-between mb-3">
-                                    <span className="text-slate-400 text-xs font-black uppercase tracking-wider">Active Teams</span>
-                                    <span className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                                        <Shield className="w-4 h-4" />
+                            <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 md:p-5 shadow-xs">
+                                <div className="flex items-center justify-between mb-2 md:mb-3">
+                                    <span className="text-slate-400 text-[10px] md:text-xs font-black uppercase tracking-wider">Active Teams</span>
+                                    <span className="w-7 h-7 md:w-8 md:h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                                        <Shield className="w-3.5 h-3.5 md:w-4 md:h-4" />
                                     </span>
                                 </div>
-                                <div className="text-3xl font-black text-slate-900">{teams.length}</div>
-                                <p className="text-[11px] text-slate-500 font-semibold mt-1">In active tournament</p>
+                                <div className="text-2xl md:text-3xl font-black text-slate-900">{teams.length}</div>
+                                <p className="text-[10px] md:text-[11px] text-slate-500 font-semibold mt-0.5 md:mt-1">Active tourney</p>
                             </div>
 
-                            <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-                                <div className="flex items-center justify-between mb-3">
-                                    <span className="text-slate-400 text-xs font-black uppercase tracking-wider">Players Pool</span>
-                                    <span className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                                        <Users className="w-4 h-4" />
+                            <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 md:p-5 shadow-xs">
+                                <div className="flex items-center justify-between mb-2 md:mb-3">
+                                    <span className="text-slate-400 text-[10px] md:text-xs font-black uppercase tracking-wider">Players Pool</span>
+                                    <span className="w-7 h-7 md:w-8 md:h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                                        <Users className="w-3.5 h-3.5 md:w-4 md:h-4" />
                                     </span>
                                 </div>
-                                <div className="text-3xl font-black text-slate-900">{allDisplayPlayers.length}</div>
-                                <p className="text-[11px] text-slate-500 font-semibold mt-1">Including retained captains</p>
+                                <div className="text-2xl md:text-3xl font-black text-slate-900">{allDisplayPlayers.length}</div>
+                                <p className="text-[10px] md:text-[11px] text-slate-500 font-semibold mt-0.5 md:mt-1">With captains</p>
                             </div>
                         </div>
                     )}
@@ -1263,7 +1272,7 @@ const SuperAdminDashboard = () => {
                                                                 />
                                                             </div>
                                                         ) : (
-                                                            <div className="w-12 h-12 bg-gradient-to-tr from-blue-700 to-indigo-600 rounded-2xl flex items-center justify-center text-white text-base font-black shadow-xs">
+                                                            <div className="w-12 h-12 shrink-0 bg-gradient-to-tr from-blue-700 to-indigo-600 rounded-2xl flex items-center justify-center text-white text-base font-black shadow-xs">
                                                                 {t.name.substring(0, 2).toUpperCase()}
                                                             </div>
                                                         )}
@@ -1359,33 +1368,33 @@ const SuperAdminDashboard = () => {
                                             </div>
 
                                             {/* Action Buttons Row */}
-                                            <div className="flex items-center gap-2 pt-3 border-t border-slate-100" onClick={e => e.stopPropagation()}>
+                                            <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100" onClick={e => e.stopPropagation()}>
                                                 <button
                                                     onClick={() => navigate(`/admin/console/${t._id}`)}
-                                                    className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 rounded-xl text-white font-extrabold text-xs shadow-sm shadow-blue-600/25 transition-all flex items-center justify-center gap-1.5"
+                                                    className="flex-1 min-w-[calc(50%-0.25rem)] sm:min-w-0 py-2.5 px-3 bg-blue-600 hover:bg-blue-700 rounded-xl text-white font-extrabold text-xs shadow-sm shadow-blue-600/25 transition-all flex items-center justify-center gap-1.5 whitespace-nowrap"
                                                 >
-                                                    <PlayCircle className="w-4 h-4" />
+                                                    <PlayCircle className="w-4 h-4 shrink-0" />
                                                     <span>Console</span>
                                                 </button>
                                                 <button
-                                                    onClick={() => { setSelectedTournament(t); setShowSlotModal(true); }}
-                                                    className="px-3.5 py-2.5 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl text-purple-900 font-extrabold text-xs transition-all flex items-center gap-1.5"
+                                                    onClick={() => { setSelectedTournament(t); setActiveTab('slots'); fetchSlots(); }}
+                                                    className="flex-1 sm:flex-initial px-3 py-2.5 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl text-purple-900 font-extrabold text-xs transition-all flex items-center justify-center gap-1.5 whitespace-nowrap"
                                                     title="Manage Slots / Tiers for this tournament"
                                                 >
-                                                    <Layers className="w-3.5 h-3.5 text-purple-600" />
+                                                    <Layers className="w-3.5 h-3.5 text-purple-600 shrink-0" />
                                                     <span>Slots</span>
                                                 </button>
                                                 <button
-                                                    onClick={() => handleOpenCredentials(t)}
-                                                    className="px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl text-amber-900 font-extrabold text-xs transition-all flex items-center gap-1.5"
+                                                    onClick={() => { setSelectedTournament(t); setActiveTab('credentials'); fetchTeams(); fetchPlayers(); fetchUsers(); }}
+                                                    className="flex-1 sm:flex-initial px-3 py-2.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl text-amber-900 font-extrabold text-xs transition-all flex items-center justify-center gap-1.5 whitespace-nowrap"
                                                     title="Manage Auctioneer & Owner Credentials"
                                                 >
-                                                    <Key className="w-3.5 h-3.5 text-amber-600" />
+                                                    <Key className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                                                     <span>Credentials</span>
                                                 </button>
                                                 <button
                                                     onClick={() => handleOpenHub(t)}
-                                                    className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all"
+                                                    className="flex-1 sm:flex-initial px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all whitespace-nowrap text-center"
                                                 >
                                                     Action Hub →
                                                 </button>
@@ -1417,20 +1426,20 @@ const SuperAdminDashboard = () => {
                         /* PLAYERS DIRECTORY - STRICTLY PER TOURNAMENT */
                         <div>
                             {/* Tournament Context Header */}
-                            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 font-black">
+                            <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 md:p-4 mb-4 md:mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 md:gap-4">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 font-black shrink-0">
                                         <Users className="w-4 h-4" />
                                     </div>
-                                    <div>
-                                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">TOURNAMENT SCOPE</span>
-                                        <h3 className="text-sm font-black text-slate-900">{selectedTournament?.name}</h3>
+                                    <div className="min-w-0 flex-1">
+                                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">TOURNAMENT SCOPE</span>
+                                        <h3 className="text-sm font-black text-slate-900 truncate">{selectedTournament?.name}</h3>
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2 flex-wrap">
                                     <select
-                                        className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                                        className="w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                                         value={selectedTournament?._id || ''}
                                         onChange={(e) => {
                                             const match = tournaments.find(t => t._id === e.target.value);
@@ -1443,34 +1452,34 @@ const SuperAdminDashboard = () => {
                                     </select>
                                     <button
                                         onClick={() => setExportModalState({ open: true, type: 'players' })}
-                                        className="px-3.5 py-2 bg-gradient-to-r from-slate-900 to-indigo-900 hover:from-slate-800 hover:to-indigo-800 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                                        className="flex-1 sm:flex-initial px-3 py-2 bg-gradient-to-r from-slate-900 to-indigo-900 hover:from-slate-800 hover:to-indigo-800 text-white rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer whitespace-nowrap"
                                         title="Open Interactive Export Center (Excel, PDF, CSV)"
                                     >
-                                        <Download className="w-3.5 h-3.5 text-amber-300" /> Export Reports
+                                        <Download className="w-3.5 h-3.5 text-amber-300 shrink-0" /> Export Reports
                                     </button>
                                     <button
-                                        onClick={() => setShowSlotModal(true)}
-                                        className="px-3.5 py-2 bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all"
+                                        onClick={() => { setActiveTab('slots'); fetchSlots(); }}
+                                        className="flex-1 sm:flex-initial px-3 py-2 bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap"
                                         title="Create Slots/Sets and shift players to auto-set base price"
                                     >
-                                        <Layers className="w-3.5 h-3.5 text-purple-600" /> Manage Slots
+                                        <Layers className="w-3.5 h-3.5 text-purple-600 shrink-0" /> Manage Slots
                                     </button>
                                     <button
                                         onClick={() => setShowPlayerModal(true)}
-                                        className="px-3.5 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+                                        className="w-full sm:w-auto px-3.5 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap"
                                     >
-                                        <Plus className="w-3.5 h-3.5" /> Add Player
+                                        <Plus className="w-3.5 h-3.5 shrink-0" /> Add Player
                                     </button>
                                 </div>
                             </div>
 
                             {/* Search & Filter Bar for Players */}
-                            <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 mb-5 flex flex-wrap items-center gap-3">
-                                <div className="relative flex-1 min-w-[200px]">
+                            <div className="bg-white border border-slate-200/90 rounded-2xl p-3 md:p-3.5 mb-5 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 md:gap-3">
+                                <div className="relative flex-1 min-w-0 sm:min-w-[200px]">
                                     <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                                     <input
                                         type="text"
-                                        placeholder="Search by name, city, role, team, mobile, price, status..."
+                                        placeholder="Search name, city, role, team..."
                                         value={playerSearchQuery}
                                         onChange={(e) => setPlayerSearchQuery(e.target.value)}
                                         className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-2 text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
@@ -1487,29 +1496,31 @@ const SuperAdminDashboard = () => {
                                     )}
                                 </div>
 
-                                <select
-                                    value={playerRoleFilter}
-                                    onChange={(e) => setPlayerRoleFilter(e.target.value)}
-                                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500"
-                                >
-                                    <option value="ALL">All Roles</option>
-                                    <option value="Batsman">Batsman</option>
-                                    <option value="Bowler">Bowler</option>
-                                    <option value="All-Rounder">All-Rounder</option>
-                                    <option value="Wicket Keeper">Wicket Keeper</option>
-                                </select>
+                                <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                                    <select
+                                        value={playerRoleFilter}
+                                        onChange={(e) => setPlayerRoleFilter(e.target.value)}
+                                        className="w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-xl px-2.5 sm:px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500"
+                                    >
+                                        <option value="ALL">All Roles</option>
+                                        <option value="Batsman">Batsman</option>
+                                        <option value="Bowler">Bowler</option>
+                                        <option value="All-Rounder">All-Rounder</option>
+                                        <option value="Wicket Keeper">Wicket Keeper</option>
+                                    </select>
 
-                                <select
-                                    value={playerStatusFilter === 'Available' ? 'Pending' : playerStatusFilter}
-                                    onChange={(e) => setPlayerStatusFilter(e.target.value)}
-                                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500"
-                                >
-                                    <option value="ALL">All Status ({allDisplayPlayers.length})</option>
-                                    <option value="Pending">Pending / In Queue ({pendingPlayersCount})</option>
-                                    <option value="Sold">Sold / Retained ({soldPlayersCount})</option>
-                                    <option value="Unsold">Unsold ({unsoldPlayersCount})</option>
-                                    <option value="Injured">Injured ({injuredPlayersCount})</option>
-                                </select>
+                                    <select
+                                        value={playerStatusFilter === 'Available' ? 'Pending' : playerStatusFilter}
+                                        onChange={(e) => setPlayerStatusFilter(e.target.value)}
+                                        className="w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-xl px-2.5 sm:px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500"
+                                    >
+                                        <option value="ALL">All ({allDisplayPlayers.length})</option>
+                                        <option value="Pending">Pending ({pendingPlayersCount})</option>
+                                        <option value="Sold">Sold ({soldPlayersCount})</option>
+                                        <option value="Unsold">Unsold ({unsoldPlayersCount})</option>
+                                        <option value="Injured">Injured ({injuredPlayersCount})</option>
+                                    </select>
+                                </div>
 
                                 {/* Quick Pool Filter Pills */}
                                 <div className="flex flex-wrap items-center gap-1.5 w-full pt-2 border-t border-slate-100">
@@ -1726,9 +1737,9 @@ const SuperAdminDashboard = () => {
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-2 flex-wrap">
+                                <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto">
                                     <select
-                                        className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                                        className="flex-1 sm:flex-initial bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 min-w-0"
                                         value={selectedTournament?._id || ''}
                                         onChange={(e) => {
                                             const match = tournaments.find(t => t._id === e.target.value);
@@ -1742,9 +1753,9 @@ const SuperAdminDashboard = () => {
 
                                     <button
                                         onClick={() => setShowTradeModal(true)}
-                                        className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all"
+                                        className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-all whitespace-nowrap"
                                     >
-                                        <ArrowLeftRight className="w-3.5 h-3.5" /> Execute Trade
+                                        <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" /> Execute Trade
                                     </button>
                                 </div>
                             </div>
@@ -2021,20 +2032,20 @@ const SuperAdminDashboard = () => {
                         /* TEAMS DIRECTORY & ROSTER - STRICTLY PER TOURNAMENT */
                         <div>
                             {/* Tournament Context Header with CSV Export */}
-                            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 font-black">
+                            <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 md:p-4 mb-4 md:mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 md:gap-4">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 font-black shrink-0">
                                         <Shield className="w-4 h-4" />
                                     </div>
-                                    <div>
-                                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">TOURNAMENT SCOPE</span>
-                                        <h3 className="text-sm font-black text-slate-900">{selectedTournament?.name}</h3>
+                                    <div className="min-w-0 flex-1">
+                                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">TOURNAMENT SCOPE</span>
+                                        <h3 className="text-sm font-black text-slate-900 truncate">{selectedTournament?.name}</h3>
                                     </div>
                                 </div>
 
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <select
-                                        className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                                        className="w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                                         value={selectedTournament?._id || ''}
                                         onChange={(e) => {
                                             const match = tournaments.find(t => t._id === e.target.value);
@@ -2048,25 +2059,25 @@ const SuperAdminDashboard = () => {
 
                                     <button
                                         onClick={() => setExportModalState({ open: true, type: 'summary' })}
-                                        className="px-3.5 py-2 bg-gradient-to-r from-slate-900 to-indigo-900 hover:from-slate-800 hover:to-indigo-800 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                                        className="flex-1 sm:flex-initial px-3 py-2 bg-gradient-to-r from-slate-900 to-indigo-900 hover:from-slate-800 hover:to-indigo-800 text-white rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer whitespace-nowrap"
                                         title="Open Interactive Export Center (Summary / Teams Excel, PDF, CSV)"
                                     >
-                                        <Download className="w-3.5 h-3.5 text-amber-300" /> Export Reports
+                                        <Download className="w-3.5 h-3.5 text-amber-300 shrink-0" /> Export Reports
                                     </button>
 
                                     <button
                                         onClick={() => setShowTradeModal(true)}
-                                        className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all"
+                                        className="flex-1 sm:flex-initial px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-all whitespace-nowrap"
                                         title="Trade / Exchange Players Between Franchises"
                                     >
-                                        <ArrowLeftRight className="w-3.5 h-3.5" /> Trade Players
+                                        <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" /> Trade Players
                                     </button>
 
                                     <button
                                         onClick={() => setShowTeamModal(true)}
-                                        className="px-3.5 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+                                        className="w-full sm:w-auto px-3.5 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap"
                                     >
-                                        <Plus className="w-3.5 h-3.5" /> Add Team
+                                        <Plus className="w-3.5 h-3.5 shrink-0" /> Add Team
                                     </button>
                                 </div>
                             </div>
@@ -2608,6 +2619,133 @@ const SuperAdminDashboard = () => {
                     </div>
                 </div>
             )}
+
+            {/* Mobile More Sheet */}
+            {showMobileMore && (
+                <div
+                    className="md:hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-end"
+                    onClick={() => setShowMobileMore(false)}
+                >
+                    <div
+                        className="w-full bg-white rounded-t-3xl border-t border-slate-200 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-2.5 shadow-2xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between mb-2">
+                            <div>
+                                <div className="text-xs font-black text-slate-900 uppercase tracking-wider">Quick Actions</div>
+                                {selectedTournament && (
+                                    <div className="text-[11px] font-bold text-slate-500">{selectedTournament.name}</div>
+                                )}
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowMobileMore(false)}
+                                className="p-1.5 rounded-xl bg-slate-100 text-slate-600"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {selectedTournament && (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() => { setActiveTab('transfers'); fetchTransfers(); setShowMobileMore(false); }}
+                                    className="w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-extrabold text-slate-800"
+                                >
+                                    <span className="flex items-center gap-2.5"><ArrowLeftRight className="w-4 h-4 text-blue-600" /> Trades & Replacements</span>
+                                    <span className="text-slate-400">({transfers.length})</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => { setActiveTab('credentials'); fetchTeams(); fetchPlayers(); fetchUsers(); setShowMobileMore(false); }}
+                                    className="w-full flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-900"
+                                >
+                                    <Key className="w-4 h-4 text-amber-600" /> Manage Credentials
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => { setShowMobileMore(false); navigate(`/admin/console/${selectedTournament._id}`); }}
+                                    className="w-full flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-extrabold text-emerald-900"
+                                >
+                                    <PlayCircle className="w-4 h-4 text-emerald-600" /> Open Auction Console
+                                </button>
+                            </>
+                        )}
+
+                        <button
+                            type="button"
+                            onClick={() => { setShowMobileMore(false); handleLogout(); }}
+                            className="w-full flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-extrabold text-rose-700"
+                        >
+                            <LogOut className="w-4 h-4" /> Sign Out
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Mobile App-Like Bottom Navigation Bar */}
+            <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+                <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('tournaments')}
+                        className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-all ${
+                            activeTab === 'tournaments' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Trophy className="w-4 h-4" />
+                        <span className="text-[10px] font-extrabold mt-0.5">Hub</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        disabled={!selectedTournament}
+                        onClick={() => { setActiveTab('teams'); fetchTeams(); }}
+                        className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-all disabled:opacity-40 ${
+                            activeTab === 'teams' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Shield className="w-4 h-4" />
+                        <span className="text-[10px] font-extrabold mt-0.5">Teams</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        disabled={!selectedTournament}
+                        onClick={() => { setActiveTab('players'); fetchPlayers(); }}
+                        className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-all disabled:opacity-40 ${
+                            activeTab === 'players' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Users className="w-4 h-4" />
+                        <span className="text-[10px] font-extrabold mt-0.5">Players</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        disabled={!selectedTournament}
+                        onClick={() => { setActiveTab('slots'); fetchSlots(); }}
+                        className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-all disabled:opacity-40 ${
+                            activeTab === 'slots' ? 'text-purple-600 bg-purple-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Layers className="w-4 h-4" />
+                        <span className="text-[10px] font-extrabold mt-0.5">Slots</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => setShowMobileMore(true)}
+                        className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-all ${
+                            (activeTab === 'credentials' || activeTab === 'transfers') ? 'text-amber-600 bg-amber-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Key className="w-4 h-4" />
+                        <span className="text-[10px] font-extrabold mt-0.5">More</span>
+                    </button>
+                </div>
+            </nav>
         </div>
     );
 };

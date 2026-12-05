@@ -62,8 +62,13 @@
 - **Admin & Auctioneer Moderation**: Per-participant Mute/Unmute, 1-click **Mute All / Unmute All**, and strict separation of personal mute vs. admin-enforced mute (**"Muted by Admin"**).
 - **Raise Hand Queue & Speaking Indicators**: Real-time synchronized Raise/Lower Hand queue, light-theme participant square cards with live speaking waveforms, and native Android **Speakerphone / Earpiece** routing (`AudioRouter`).
 
-### 📱 Android Mobile App & Cross-Platform Parity
-- **100% Full Access on Both Platforms (Web & Mobile)**: All roles (SuperAdmin, Auctioneer, Team Owner, Spectator) have full feature parity across both Desktop Web and Android Mobile App. Use any device, or mix them simultaneously for the same tournament (e.g. Auctioneer on laptop, Owners on mobile). Good internet speed (Wi-Fi or 4G/5G) is recommended for seamless real-time sub-second synchronization.
+### 📱 Android Mobile App, Installable PWA & Cross-Platform Parity
+- **Installable Progressive Web App (PWA)**:
+  - Installable on **Laptop (Windows/Mac), Tablet, iPhone/iPad (Safari Share → Add to Home Screen), and Android** without conflicting with the standalone Android APK flow.
+  - Uses the uncropped OG `/logo.png` (`purpose: "any"`) and dynamically syncs the mobile notification/status bar (`theme-color`) with the global **Light / Dark Theme**.
+- **Native-App-Parity Mobile Web UI (`< 768px`)**:
+  - Bottom Navigation Bars with icons + labels across SuperAdmin, Auctioneer/Member (`Stage`, `Teams`, `Players`, `Slots`, `Unsold`, `Bids`, `Logins`, `Voice`), Owner (`Live`, `Squad`, `Slots`, `Teams`, `Unsold`, `Voice`), and Public Spectator views, with mobile card lists replacing cramped tables.
+- **100% Full Access on Both Platforms (Web & Mobile)**: All roles (SuperAdmin, Auctioneer, Team Owner, Spectator) have full feature parity across both Desktop Web and Android Mobile App (with unified Bottom Navigation Tabs across all role screens). Use any device, or mix them simultaneously for the same tournament (e.g. Auctioneer on laptop, Owners on mobile). Good internet speed (Wi-Fi or 4G/5G) is recommended for seamless real-time sub-second synchronization.
 - **Standalone Android APK (v1.4.0)**:
   - Download Link: [Download dab-cric-auction-v1.4.0.apk](https://github.com/Jainish-2901/dabcricauction/releases/download/v1.4.0/dab-cric-auction-v1.4.0.apk)
   - Standalone build for Android smartphones (Android 8.0+).

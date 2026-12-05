@@ -480,7 +480,7 @@ const LandingPage = () => {
                             <div className="p-3.5 bg-slate-900 rounded-2xl border border-emerald-500/30 text-xs text-slate-100 mb-6 text-left">
                                 <p className="flex items-start gap-2">
                                     <span className="text-emerald-400 font-bold shrink-0">📱 Compatibility:</span>
-                                    <span>Supports <strong className="text-white">Android 8.0+</strong> (Oreo to Android 15). <em className="text-amber-300 font-semibold not-italic">Apple iPhone / iOS users can use our responsive Web App directly in Safari or Chrome without installing an APK.</em></span>
+                                    <span>Supports <strong className="text-white">Android 8.0+</strong> (Oreo to Android 15) via standalone APK or PWA. <em className="text-amber-300 font-semibold not-italic">Apple iPhone / iPad, Windows & Mac users can install our Progressive Web App (PWA) with full app-like Bottom Tabs & Light/Dark Theme directly from Safari or Chrome!</em></span>
                                 </p>
                             </div>
 

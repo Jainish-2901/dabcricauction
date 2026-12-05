@@ -31,6 +31,12 @@ The application is configured with `expo-updates` to allow instant over-the-air 
 
 ## 🌟 Key Mobile Modules & Features
 
+- **🧭 Unified Bottom Navigation Tabs Across All Roles**:
+  - Bottom icon + label navigation tabs across all role screens:
+    - **Owner / Member** ([`components/LiveBiddingRoom.tsx`](./components/LiveBiddingRoom.tsx)): `Live`, `Squad` (Owner only), `Slots`, `Teams`, `Unsold`, `Voice`.
+    - **Auctioneer Console** ([`components/AdminConsoleScreen.tsx`](./components/AdminConsoleScreen.tsx)): `Stage`, `Teams`, `Players`, `Slots`, `Unsold`, `Bids`, `Logins` (live room attendance), `Voice`.
+    - **Super Admin** ([`components/SuperAdminScreen.tsx`](./components/SuperAdminScreen.tsx)): `Hub`, `Teams`, `Players`, `Trades`, `Slots`, `Logins`.
+    - **Spectator** ([`components/SpectatorScreen.tsx`](./components/SpectatorScreen.tsx)): `Live`, `Teams`, `Slots`, `Sold`, `Unsold`.
 - **🔄 Franchise Trades & Injury Replacements** ([`components/TradePlayersModal.tsx`](./components/TradePlayersModal.tsx), [`components/ReplaceInjuredModal.tsx`](./components/ReplaceInjuredModal.tsx)):
   - Team purse re-balancing and price differential calculations.
   - Full Supabase Cloud DB direct sync via [`lib/supabaseService.ts`](./lib/supabaseService.ts).

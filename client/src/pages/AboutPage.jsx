@@ -101,9 +101,9 @@ export default function AboutPage() {
                                 <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
                                     <Smartphone className="w-4 h-4" />
                                 </div>
-                                <h3 className="text-sm font-black text-slate-900 mb-1">Android Mobile App</h3>
+                                <h3 className="text-sm font-black text-slate-900 mb-1">Android App & Installable PWA</h3>
                                 <p className="text-xs text-slate-800 leading-relaxed font-medium">
-                                    Dedicated native Android app with 1-tap quick bid keypad, live budget counters, 1:1 camera crop, and instant team owner controls.
+                                    Native Android APK & cross-platform Progressive Web App (iOS, Tablet, Desktop) with bottom navigation tabs, 1-tap quick bid keypad, live budget counters, and Light/Dark theme sync.
                                 </p>
                             </div>
 

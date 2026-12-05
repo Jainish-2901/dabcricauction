@@ -586,7 +586,7 @@ const PublicAuctionView = () => {
                                                     {currentPlayer.category}
                                                 </div>
                                             </div>
-                                            <h2 className="text-xl sm:text-2xl md:text-5xl font-black mb-1.5 md:mb-2 tracking-tight text-slate-900 leading-tight">{currentPlayer.name}</h2>
+                                            <h2 className="text-[17px] sm:text-2xl md:text-5xl font-black mb-1.5 md:mb-2 tracking-tight text-slate-900 leading-tight">{currentPlayer.name}</h2>
 
                                             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3 md:mb-4 mt-3 md:mt-5">
                                                 <div className="p-2 md:p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
@@ -1454,8 +1454,8 @@ const PublicAuctionView = () => {
                                         {teamSquad.length > 0 ? (
                                             <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
                                                 {teamSquad.map((p, idx) => (
-                                                    <div key={p._id || idx} className={`p-3.5 flex items-center justify-between gap-3 transition-colors ${p.isCaptain ? 'bg-amber-50/70 border-b border-amber-200/90' : 'hover:bg-slate-50/80'}`}>
-                                                        <div className="flex items-center gap-3">
+                                                    <div key={p._id || idx} className={`p-3 sm:p-3.5 flex items-center justify-between gap-2.5 transition-colors ${p.isCaptain ? 'bg-amber-50/70 border-b border-amber-200/90' : 'hover:bg-slate-50/80'}`}>
+                                                        <div className="flex items-center gap-3 min-w-0 flex-1">
                                                             <div className={`w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center shrink-0 border ${p.isCaptain ? 'bg-amber-100 border-amber-300' : 'bg-slate-100 border-slate-200'}`}>
                                                                 <SafeImage
                                                                     src={p.image}
@@ -1466,11 +1466,11 @@ const PublicAuctionView = () => {
                                                                     fallback={p.isCaptain ? <Crown className="w-5 h-5 text-amber-600" /> : <User className="w-5 h-5 text-slate-400" />}
                                                                 />
                                                             </div>
-                                                            <div>
-                                                                <div className="flex items-center gap-1.5">
-                                                                    <h4 className="text-sm font-black text-slate-900 leading-snug">{p.name}</h4>
+                                                            <div className="min-w-0 flex-1">
+                                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                                    <h4 className="text-sm font-black text-slate-900 leading-snug truncate">{p.name}</h4>
                                                                     {p.isCaptain && (
-                                                                        <span className="px-1.5 py-0.5 bg-amber-200 text-amber-900 text-[9px] font-black rounded uppercase flex items-center gap-0.5">
+                                                                        <span className="px-1.5 py-0.5 bg-amber-200 text-amber-900 text-[9px] font-black rounded uppercase flex items-center gap-0.5 shrink-0 whitespace-nowrap">
                                                                             <Crown className="w-2.5 h-2.5" /> Captain
                                                                         </span>
                                                                     )}

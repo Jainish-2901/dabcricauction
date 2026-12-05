@@ -44,38 +44,38 @@ const AuctioneerDashboard = () => {
     }
 
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-6 md:p-12 flex flex-col items-center justify-center relative">
+        <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-4 md:p-12 flex flex-col items-center justify-center relative">
             <motion.div
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="max-w-2xl w-full relative z-10"
             >
-                <header className="flex justify-between items-center mb-8 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                    <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center shadow-md shadow-blue-500/20">
-                            <Trophy className="w-6 h-6 text-white" />
+                <header className="flex justify-between items-center gap-3 mb-5 md:mb-8 bg-white p-4 md:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="w-10 h-10 md:w-12 md:h-12 bg-blue-600 rounded-xl flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
+                            <Trophy className="w-5 h-5 md:w-6 md:h-6 text-white" />
                         </div>
-                        <div>
-                            <h1 className="text-xl font-extrabold text-slate-900">Hello, {user?.username}</h1>
-                            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Official Auctioneer Console</p>
+                        <div className="min-w-0 flex-1">
+                            <h1 className="text-base md:text-xl font-extrabold text-slate-900 truncate">Hello, {user?.username}</h1>
+                            <p className="text-[10px] md:text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Official Auctioneer Console</p>
                         </div>
                     </div>
                     <button
                         onClick={handleLogout}
-                        className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition-all flex items-center gap-1.5"
+                        className="px-3 py-2 md:px-4 md:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs md:text-sm transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
                         title="Logout"
                     >
-                        <LogOut className="w-4 h-4" /> Sign Out
+                        <LogOut className="w-4 h-4 shrink-0" /> Sign Out
                     </button>
                 </header>
 
                 {tournament ? (
-                    <div className="bg-white border border-slate-200 rounded-3xl p-8 shadow-sm relative overflow-hidden">
+                    <div className="bg-white border border-slate-200 rounded-3xl p-5 md:p-8 shadow-sm relative overflow-hidden">
                         <span className="inline-block px-3 py-1 bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold uppercase tracking-wider rounded-full mb-4">
                             Assigned Tournament
                         </span>
 
-                        <h2 className="text-3xl font-extrabold text-slate-900 mb-6">
+                        <h2 className="text-xl md:text-3xl font-extrabold text-slate-900 mb-5 md:mb-6 leading-tight">
                             {tournament.name}
                         </h2>
 

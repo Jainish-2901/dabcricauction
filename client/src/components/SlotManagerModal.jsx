@@ -419,7 +419,7 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                     </div>
                 )}
 
-                <div className="p-6 overflow-y-auto flex-1 grid grid-cols-1 md:grid-cols-12 gap-6">
+                <div className="p-3.5 md:p-6 overflow-y-auto flex-1 grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6">
                     
                     {/* Left Column: Create & List Slots */}
                     <div className="md:col-span-5 space-y-4">

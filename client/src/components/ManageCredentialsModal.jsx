@@ -350,19 +350,19 @@ const ManageCredentialsModal = ({
             <div className={embedded ? "bg-white border border-slate-200 rounded-3xl w-full shadow-sm relative overflow-hidden flex flex-col min-h-[75vh]" : "bg-white border border-slate-200 rounded-3xl w-full max-w-4xl shadow-2xl relative overflow-hidden flex flex-col max-h-[92vh]"}>
                 
                 {/* Header */}
-                <div className="p-6 border-b border-slate-100 bg-slate-50/80 flex justify-between items-center shrink-0">
-                    <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-600 flex items-center justify-center text-white shadow-md shadow-amber-500/20">
+                <div className="p-4 md:p-6 border-b border-slate-100 bg-slate-50/80 flex justify-between items-start sm:items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 md:w-11 md:h-11 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-600 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
                             <Key className="w-5 h-5" />
                         </div>
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <h2 className="text-lg font-black text-slate-900">Tournament Credentials & Captain Manager</h2>
-                                <span className="px-2 py-0.5 bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-black uppercase rounded-md tracking-wider">
+                        <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
+                                <h2 className="text-base md:text-lg font-black text-slate-900 leading-tight">Tournament Credentials & Captain Manager</h2>
+                                <span className="px-2 py-0.5 bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-black uppercase rounded-md tracking-wider whitespace-nowrap">
                                     Owner = Captain
                                 </span>
                             </div>
-                            <p className="text-slate-500 text-xs font-medium">
+                            <p className="text-slate-500 text-[11px] md:text-xs font-medium mt-0.5 truncate">
                                 Manage logins for Auctioneer & Team Owners for <strong className="text-slate-700">{activeTournament?.name}</strong>
                             </p>
                         </div>
@@ -371,7 +371,7 @@ const ManageCredentialsModal = ({
                     {!embedded && onClose && (
                         <button 
                             onClick={onClose}
-                            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-all"
+                            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-all shrink-0"
                         >
                             <X className="w-5 h-5" />
                         </button>
@@ -379,11 +379,11 @@ const ManageCredentialsModal = ({
                 </div>
 
                 {/* Subheader Action Bar with Tournament Selector */}
-                <div className="px-6 py-3.5 bg-white border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 shrink-0">
-                    <div className="flex items-center gap-3">
+                <div className="px-4 md:px-6 py-3 md:py-3.5 bg-white border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2.5 md:gap-3">
                         {tournaments && tournaments.length > 0 && (
-                            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-                                <span className="text-[10px] font-black uppercase text-slate-400">Tournament:</span>
+                            <div className="w-full sm:w-auto flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
+                                <span className="text-[10px] font-black uppercase text-slate-400 shrink-0">Tournament:</span>
                                 <select
                                     value={activeTournament?._id || ''}
                                     onChange={(e) => {
@@ -393,7 +393,7 @@ const ManageCredentialsModal = ({
                                             if (onSelectTournament) onSelectTournament(match);
                                         }
                                     }}
-                                    className="bg-transparent text-xs font-black text-slate-900 focus:outline-none cursor-pointer"
+                                    className="w-full sm:w-auto bg-transparent text-xs font-black text-slate-900 focus:outline-none cursor-pointer min-w-0"
                                 >
                                     {tournaments.map(t => (
                                         <option key={t._id} value={t._id}>{t.name}</option>
@@ -402,7 +402,7 @@ const ManageCredentialsModal = ({
                             </div>
                         )}
 
-                        <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] md:text-xs font-bold text-slate-600">
                             <span>Total Logins: <strong className="text-slate-900">{credentialsList.length}</strong></span>
                             <span className="text-slate-300">•</span>
                             <span>Captains / Owners: <strong className="text-blue-700">{credentialsList.filter(c => c.role === 'team_owner').length}</strong></span>
@@ -413,11 +413,11 @@ const ManageCredentialsModal = ({
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                         <button
                             type="button"
                             onClick={handleCopyAll}
-                            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200/80 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
+                            className="flex-1 sm:flex-initial px-3 py-2 bg-slate-100 hover:bg-slate-200/80 text-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap"
                         >
                             {copiedAll ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-slate-500" />}
                             <span>{copiedAll ? 'Copied Summary' : 'Share WhatsApp'}</span>
@@ -426,9 +426,9 @@ const ManageCredentialsModal = ({
                         <button
                             type="button"
                             onClick={handleOpenAdd}
-                            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm shadow-blue-600/30 transition-all"
+                            className="flex-1 sm:flex-initial px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm shadow-blue-600/30 transition-all whitespace-nowrap"
                         >
-                            <Plus className="w-4 h-4" />
+                            <Plus className="w-4 h-4 shrink-0" />
                             <span>Add Owner & Captain</span>
                         </button>
                     </div>
@@ -443,7 +443,7 @@ const ManageCredentialsModal = ({
                 )}
 
                 {/* Content Area */}
-                <div className="p-6 overflow-y-auto flex-1">
+                <div className="p-4 md:p-6 overflow-y-auto flex-1">
                     {loading ? (
                         <div className="text-center py-16 text-slate-400 font-bold text-sm">
                             Loading credentials...
@@ -599,7 +599,7 @@ const ManageCredentialsModal = ({
                             )}
 
                             <form onSubmit={handleSaveForm} className="space-y-4 overflow-y-auto flex-1 pr-1">
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div>
                                         <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">Role Type</label>
                                         <select
@@ -664,7 +664,7 @@ const ManageCredentialsModal = ({
                                 })()}
 
                                 {/* Username & Password */}
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div>
                                         <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">Login Username *</label>
                                         <input

@@ -81,16 +81,16 @@ export default function DownloadPage() {
                         </p>
                     </div>
 
-                    {/* Notice for iOS / iPhone Users */}
+                    {/* PWA Install Card for iPhone / Desktop / Tablet */}
                     <div className="mb-8 max-w-3xl mx-auto p-4 sm:p-5 bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-300 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div className="flex items-start gap-3">
                             <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
                             <div>
                                 <h3 className="text-xs sm:text-sm font-black text-amber-950">
-                                    Using an Apple iPhone or iPad?
+                                    Using iPhone, iPad, Tablet or Laptop? (Install Web App / PWA)
                                 </h3>
                                 <p className="text-[11px] sm:text-xs text-amber-950 font-semibold mt-0.5">
-                                    This APK file is <strong>strictly for Android devices</strong>. iOS users can open our high-speed responsive Web App directly in Safari or Chrome without installing an APK.
+                                    The APK above is <strong>for Android phones</strong>. On <strong>iPhone/iPad (Safari)</strong>, tap <strong>Share ⬆️ → Add to Home Screen</strong>. On <strong>Laptop / Tablet (Chrome/Edge)</strong>, use the browser Install icon or button to install the standalone Web App!
                                 </p>
                             </div>
                         </div>

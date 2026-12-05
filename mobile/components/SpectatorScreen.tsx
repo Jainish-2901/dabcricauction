@@ -30,7 +30,9 @@ import {
     Search,
     User,
     Layers,
-    Pause
+    Pause,
+    Shield,
+    CheckCircle2
 } from 'lucide-react-native';
 import socket from '../lib/socket';
 import { sortSoldPlayersChronologically } from '../lib/playerOrder';
@@ -349,54 +351,6 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                         <Text style={styles.loginPillText}>Login</Text>
                     </TouchableOpacity>
                 </View>
-            </View>
-
-            {/* Navigation Tabs */}
-            <View style={styles.tabBar}>
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'live' && styles.activeTabItem]}
-                    onPress={() => setActiveTab('live')}
-                >
-                    <Text style={[styles.tabText, activeTab === 'live' && styles.activeTabText]}>
-                        Live
-                    </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'teams' && styles.activeTabItem]}
-                    onPress={() => setActiveTab('teams')}
-                >
-                    <Text style={[styles.tabText, activeTab === 'teams' && styles.activeTabText]}>
-                        Teams ({teams.length})
-                    </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'slots' && styles.activeTabItem]}
-                    onPress={() => setActiveTab('slots')}
-                >
-                    <Text style={[styles.tabText, activeTab === 'slots' && styles.activeTabText]}>
-                        Slots ({slots.length})
-                    </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'sold' && styles.activeTabItem]}
-                    onPress={() => setActiveTab('sold')}
-                >
-                    <Text style={[styles.tabText, activeTab === 'sold' && styles.activeTabText]}>
-                        Sold ({soldPlayers.length})
-                    </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'unsold' && styles.activeTabItem]}
-                    onPress={() => setActiveTab('unsold')}
-                >
-                    <Text style={[styles.tabText, activeTab === 'unsold' && styles.activeTabText]}>
-                        Unsold ({unsoldPlayers.length})
-                    </Text>
-                </TouchableOpacity>
             </View>
 
             {/* Content Tabs */}
@@ -1116,6 +1070,102 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                     </View>
                 </View>
             </Modal>
+            {/* Bottom Navigation Bar */}
+            <View style={{
+                flexDirection: 'row',
+                backgroundColor: colors.tabBarBg,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+                paddingHorizontal: 6,
+                paddingTop: 6,
+                paddingBottom: Platform.OS === 'ios' ? 14 : 8,
+                gap: 2,
+            }}>
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'live' ? colors.tabActiveBg : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('live')}
+                >
+                    <Radio size={17} color={activeTab === 'live' ? '#2563eb' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'live' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                        Live
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'teams' ? colors.tabActiveBg : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('teams')}
+                >
+                    <Shield size={17} color={activeTab === 'teams' ? '#2563eb' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'teams' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                        Teams ({teams.length})
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'slots' ? (isDark ? '#2e1065' : '#f3e8ff') : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('slots')}
+                >
+                    <Layers size={17} color={activeTab === 'slots' ? '#7c3aed' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'slots' ? '#7c3aed' : colors.textMuted }} numberOfLines={1}>
+                        Slots ({slots.length})
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'sold' ? (isDark ? '#064e3b' : '#ecfdf5') : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('sold')}
+                >
+                    <CheckCircle2 size={17} color={activeTab === 'sold' ? '#059669' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'sold' ? '#059669' : colors.textMuted }} numberOfLines={1}>
+                        Sold ({soldPlayers.length})
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'unsold' ? (isDark ? '#451a03' : '#fef3c7') : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('unsold')}
+                >
+                    <RotateCcw size={17} color={activeTab === 'unsold' ? '#d97706' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'unsold' ? '#d97706' : colors.textMuted }} numberOfLines={1}>
+                        Unsold ({unsoldPlayers.length})
+                    </Text>
+                </TouchableOpacity>
+            </View>
         </SafeAreaView>
     );
 };

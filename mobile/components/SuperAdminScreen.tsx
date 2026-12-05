@@ -1463,71 +1463,6 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                 </TouchableOpacity>
             </View>
 
-            {/* Navigation Tab Bar with Trades / Replacements */}
-            <View style={styles.tabBarContainer}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabScroll}>
-                    <TouchableOpacity
-                        style={[styles.tabItem, activeTab === 'tournaments' && styles.tabItemActive]}
-                        onPress={() => setActiveTab('tournaments')}
-                    >
-                        <Trophy size={14} color={activeTab === 'tournaments' ? '#2563eb' : '#64748b'} />
-                        <Text style={[styles.tabText, activeTab === 'tournaments' && styles.tabTextActive]} numberOfLines={1}>
-                            Tournament ({tournaments.length})
-                        </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.tabItem, activeTab === 'teams' && styles.tabItemActive]}
-                        onPress={() => setActiveTab('teams')}
-                    >
-                        <Shield size={14} color={activeTab === 'teams' ? '#2563eb' : '#64748b'} />
-                        <Text style={[styles.tabText, activeTab === 'teams' && styles.tabTextActive]} numberOfLines={1}>
-                            Teams ({teams.length})
-                        </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.tabItem, activeTab === 'players' && styles.tabItemActive]}
-                        onPress={() => setActiveTab('players')}
-                    >
-                        <Users size={14} color={activeTab === 'players' ? '#2563eb' : '#64748b'} />
-                        <Text style={[styles.tabText, activeTab === 'players' && styles.tabTextActive]} numberOfLines={1}>
-                            Players ({allDisplayPlayers.length})
-                        </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.tabItem, activeTab === 'transfers' && styles.tabItemActiveIndigo]}
-                        onPress={() => setActiveTab('transfers')}
-                    >
-                        <ArrowLeftRight size={14} color={activeTab === 'transfers' ? '#4f46e5' : '#64748b'} />
-                        <Text style={[styles.tabText, activeTab === 'transfers' && { color: '#4f46e5', fontWeight: '900' }]} numberOfLines={1}>
-                            Trades ({transfers.length})
-                        </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.tabItem, activeTab === 'slots' && styles.tabItemActivePurple]}
-                        onPress={() => setActiveTab('slots')}
-                    >
-                        <Layers size={14} color={activeTab === 'slots' ? '#7c3aed' : '#64748b'} />
-                        <Text style={[styles.tabText, activeTab === 'slots' && { color: '#7c3aed', fontWeight: '900' }]} numberOfLines={1}>
-                            Slots ({slots.length})
-                        </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.tabItem, activeTab === 'credentials' && styles.tabItemActiveAmber]}
-                        onPress={() => setActiveTab('credentials')}
-                    >
-                        <KeyRound size={14} color={activeTab === 'credentials' ? '#d97706' : '#64748b'} />
-                        <Text style={[styles.tabText, activeTab === 'credentials' && { color: '#d97706', fontWeight: '900' }]} numberOfLines={1}>
-                            Logins ({credentialsList.length})
-                        </Text>
-                    </TouchableOpacity>
-                </ScrollView>
-            </View>
-
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 style={{ flex: 1 }}
@@ -4474,6 +4409,119 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                     </View>
                 </KeyboardAvoidingView>
             </Modal>
+            {/* Bottom Navigation Bar */}
+            <View style={{
+                flexDirection: 'row',
+                backgroundColor: colors.tabBarBg,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+                paddingHorizontal: 6,
+                paddingTop: 6,
+                paddingBottom: Platform.OS === 'ios' ? 12 : 8,
+                gap: 2,
+            }}>
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'tournaments' ? colors.tabActiveBg : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('tournaments')}
+                >
+                    <Trophy size={16} color={activeTab === 'tournaments' ? '#2563eb' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'tournaments' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                        Hub
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'teams' ? colors.tabActiveBg : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('teams')}
+                >
+                    <Shield size={16} color={activeTab === 'teams' ? '#2563eb' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'teams' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                        Teams
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'players' ? colors.tabActiveBg : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('players')}
+                >
+                    <Users size={16} color={activeTab === 'players' ? '#2563eb' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'players' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                        Players
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'transfers' ? (isDark ? '#1e1b4b' : '#eef2ff') : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('transfers')}
+                >
+                    <ArrowLeftRight size={16} color={activeTab === 'transfers' ? '#4f46e5' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'transfers' ? '#4f46e5' : colors.textMuted }} numberOfLines={1}>
+                        Trades
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'slots' ? (isDark ? '#2e1065' : '#f3e8ff') : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('slots')}
+                >
+                    <Layers size={16} color={activeTab === 'slots' ? '#7c3aed' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'slots' ? '#7c3aed' : colors.textMuted }} numberOfLines={1}>
+                        Slots
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'credentials' ? (isDark ? '#451a03' : '#fef3c7') : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('credentials')}
+                >
+                    <KeyRound size={16} color={activeTab === 'credentials' ? '#d97706' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'credentials' ? '#d97706' : colors.textMuted }} numberOfLines={1}>
+                        Logins
+                    </Text>
+                </TouchableOpacity>
+            </View>
         </SafeAreaView>
     );
 };

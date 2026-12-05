@@ -604,58 +604,6 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                 </View>
             </View>
 
-            {/* Navigation Tabs */}
-            <View style={styles.tabBar}>
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'auction' && styles.activeTabItem]}
-                    onPress={() => setActiveTab('auction')}
-                >
-                    <Text style={[styles.tabText, activeTab === 'auction' && styles.activeTabText]}>Live Auction</Text>
-                </TouchableOpacity>
-                {!isViewer && (
-                    <TouchableOpacity
-                        style={[styles.tabItem, activeTab === 'squad' && styles.activeTabItem]}
-                        onPress={() => setActiveTab('squad')}
-                    >
-                        <Text style={[styles.tabText, activeTab === 'squad' && styles.activeTabText]}>
-                            Squad ({squad.length})
-                        </Text>
-                    </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'slots' && styles.activeTabItem]}
-                    onPress={() => setActiveTab('slots')}
-                >
-                    <Text style={[styles.tabText, activeTab === 'slots' && styles.activeTabText]}>
-                        Slots ({slots.length})
-                    </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'teams' && styles.activeTabItem]}
-                    onPress={() => setActiveTab('teams')}
-                >
-                    <Text style={[styles.tabText, activeTab === 'teams' && styles.activeTabText]}>
-                        Teams ({otherTeams.length})
-                    </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'unsold' && styles.activeTabItem]}
-                    onPress={() => setActiveTab('unsold')}
-                >
-                    <Text style={[styles.tabText, activeTab === 'unsold' && styles.activeTabText]}>
-                        Unsold ({unsoldPlayers.length})
-                    </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                    style={[styles.tabItem, activeTab === 'voice' && styles.activeTabItem]}
-                    onPress={() => setActiveTab('voice')}
-                >
-                    <Text style={[styles.tabText, activeTab === 'voice' && styles.activeTabText, voice.isJoined && { color: '#059669' }]}>
-                        🎙️ Voice {voice.participants.length > 0 ? `(${voice.participants.length})` : ''}
-                    </Text>
-                </TouchableOpacity>
-            </View>
-
             {/* In-App Notice Banner */}
             {notice && (
                 <View style={styles.noticeBanner}>
@@ -1643,6 +1591,125 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                     </View>
                 </View>
             </Modal>
+            {/* Bottom Navigation Bar */}
+            <View style={{
+                flexDirection: 'row',
+                backgroundColor: colors.tabBarBg,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+                paddingHorizontal: 6,
+                paddingTop: 6,
+                paddingBottom: Platform.OS === 'ios' ? 16 : 8,
+                gap: 2,
+            }}>
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'auction' ? colors.tabActiveBg : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('auction')}
+                >
+                    <Gavel size={17} color={activeTab === 'auction' ? '#2563eb' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'auction' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                        Live
+                    </Text>
+                </TouchableOpacity>
+
+                {!isViewer && (
+                    <TouchableOpacity
+                        style={{
+                            flex: 1,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 6,
+                            borderRadius: 12,
+                            backgroundColor: activeTab === 'squad' ? colors.tabActiveBg : 'transparent',
+                        }}
+                        onPress={() => setActiveTab('squad')}
+                    >
+                        <Users size={17} color={activeTab === 'squad' ? '#2563eb' : colors.textMuted} />
+                        <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'squad' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                            Squad ({squad.length})
+                        </Text>
+                    </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'slots' ? (isDark ? '#2e1065' : '#f3e8ff') : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('slots')}
+                >
+                    <Layers size={17} color={activeTab === 'slots' ? '#7c3aed' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'slots' ? '#7c3aed' : colors.textMuted }} numberOfLines={1}>
+                        Slots ({slots.length})
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'teams' ? colors.tabActiveBg : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('teams')}
+                >
+                    <Shield size={17} color={activeTab === 'teams' ? '#2563eb' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'teams' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                        Teams ({otherTeams.length})
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'unsold' ? (isDark ? '#451a03' : '#fef3c7') : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('unsold')}
+                >
+                    <RotateCcw size={17} color={activeTab === 'unsold' ? '#d97706' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'unsold' ? '#d97706' : colors.textMuted }} numberOfLines={1}>
+                        Unsold ({unsoldPlayers.length})
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'voice' ? (isDark ? '#064e3b' : '#ecfdf5') : 'transparent',
+                        position: 'relative',
+                    }}
+                    onPress={() => setActiveTab('voice')}
+                >
+                    {voice.isJoined && (
+                        <View style={{ position: 'absolute', top: 4, right: 10, width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' }} />
+                    )}
+                    <Mic size={17} color={activeTab === 'voice' ? '#059669' : voice.isJoined ? '#059669' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'voice' ? '#059669' : voice.isJoined ? '#059669' : colors.textMuted }} numberOfLines={1}>
+                        Voice{voice.participants.length > 0 ? ` (${voice.participants.length})` : ''}
+                    </Text>
+                </TouchableOpacity>
+            </View>
         </SafeAreaView>
     );
 };
