@@ -645,6 +645,7 @@ const SuperAdminDashboard = () => {
                     setHubTournament(t);
                 }}
                 teams={teams}
+                players={allDisplayPlayers}
             />
 
             {/* Team Squad & Sold Prices Modal */}
@@ -2014,6 +2015,7 @@ const SuperAdminDashboard = () => {
                                 setHubTournament(t);
                             }}
                             teams={teams}
+                            players={allDisplayPlayers}
                         />
                     ) : (
                         /* TEAMS DIRECTORY & ROSTER - STRICTLY PER TOURNAMENT */

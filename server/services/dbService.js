@@ -155,7 +155,8 @@ const supaSync = {
                 supabase.from('players').delete().eq('tournament_id', id),
                 supabase.from('slots').delete().eq('tournament_id', id),
                 supabase.from('users').delete().eq('tournament_id', id),
-                supabase.from('bids').delete().eq('tournament_id', id)
+                supabase.from('bids').delete().eq('tournament_id', id),
+                supabase.from('transfers').delete().eq('tournament_id', id)
             ]);
             console.log('⚡ Supabase cloud: Tournament and cascaded records deleted ->', id);
         } catch (e) {
@@ -1534,11 +1535,13 @@ const db = {
     async deleteTournament(id) {
         const state = readData();
         state.tournaments = state.tournaments.filter(t => t._id !== id);
-        // Also cascade delete tournament's teams, players, credentials, and slots
+        // Also cascade delete tournament's teams, players, credentials, slots, transfers, and bids
         state.teams = state.teams.filter(t => t.tournamentId !== id);
         state.players = state.players.filter(p => p.tournamentId !== id);
         state.users = state.users.filter(u => u.tournamentId !== id);
         state.slots = state.slots.filter(s => s.tournamentId !== id);
+        state.transfers = (state.transfers || []).filter(tr => tr.tournamentId !== id);
+        state.bids = (state.bids || []).filter(b => b.tournamentId !== id);
         writeData(state);
         await supaSync.deleteTournament(id);
         return true;

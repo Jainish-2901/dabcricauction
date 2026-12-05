@@ -17,6 +17,7 @@ const ManageCredentialsModal = ({
     tournaments = [], 
     onSelectTournament, 
     teams = [],
+    players = [],
     embedded = false
 }) => {
     const [activeTournament, setActiveTournament] = useState(tournament);
@@ -119,14 +120,41 @@ const ManageCredentialsModal = ({
 
     const applyTeamCaptainDefaults = (teamIdVal) => {
         const matched = (teams || []).find(t => (t._id || t.id) === teamIdVal);
-        if (matched && (matched.isOwnerCaptain || matched.captainName)) {
-            setCaptainName(matched.captainName || '');
-            setCaptainPhoto(matched.captainPhoto || matched.captainImage || '');
-            setCaptainPrice(String(matched.captainPrice ?? 0));
+        const capPlayer = (players || []).find(
+            p => (p.soldToTeamId === teamIdVal || p.teamId === teamIdVal || p._id === matched?.captainPlayerId) &&
+                (p.isCaptain || String(p._id || '').startsWith('pl_cap_'))
+        );
+        const capCred = (credentialsList || []).find(
+            c => c.role === 'team_owner' && ((c.teamId?._id || c.teamId) === teamIdVal)
+        );
+        if (matched && (matched.isOwnerCaptain || matched.captainName || capPlayer)) {
+            setCaptainName(matched.captainName || capPlayer?.name || capCred?.captainName || '');
+            setCaptainPhoto(matched.captainPhoto || matched.captainImage || capPlayer?.image || capCred?.captainPhoto || '');
+            setCaptainPrice(String(matched.captainPrice ?? capPlayer?.soldPrice ?? capPlayer?.basePrice ?? 0));
+            setCity(capPlayer?.city || capPlayer?.stats?.city || capCred?.city || capCred?.stats?.city || '');
+            setCategory(capPlayer?.category || capCred?.category || 'All-Rounder');
+            setBattingStyle(capPlayer?.battingStyle || capCred?.battingStyle || 'Right Handed');
+            setBowlingStyle(capPlayer?.bowlingStyle || capCred?.bowlingStyle || 'Right-arm Medium');
+            setAge(String(capPlayer?.age ?? capCred?.age ?? 28));
+            setCricHeroesProfileUrl(capPlayer?.cricHeroesProfileUrl || capCred?.cricHeroesProfileUrl || '');
+            setMatches(String(capPlayer?.stats?.matches ?? capCred?.stats?.matches ?? 0));
+            setRuns(String(capPlayer?.stats?.runs ?? capCred?.stats?.runs ?? 0));
+            setWickets(String(capPlayer?.stats?.wickets ?? capCred?.stats?.wickets ?? 0));
+            setEconomy(capPlayer?.stats?.economy ?? capCred?.stats?.economy ?? '');
         } else {
             setCaptainName('');
             setCaptainPhoto('');
             setCaptainPrice('15');
+            setCity('');
+            setCategory('All-Rounder');
+            setBattingStyle('Right Handed');
+            setBowlingStyle('Right-arm Medium');
+            setAge('28');
+            setCricHeroesProfileUrl('');
+            setMatches('0');
+            setRuns('0');
+            setWickets('0');
+            setEconomy('');
         }
     };
 
