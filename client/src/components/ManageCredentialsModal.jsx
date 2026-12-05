@@ -374,12 +374,14 @@ const ManageCredentialsModal = ({
                             </div>
                         )}
 
-                        <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
                             <span>Total Logins: <strong className="text-slate-900">{credentialsList.length}</strong></span>
                             <span className="text-slate-300">•</span>
                             <span>Captains / Owners: <strong className="text-blue-700">{credentialsList.filter(c => c.role === 'team_owner').length}</strong></span>
                             <span className="text-slate-300">•</span>
                             <span>Auctioneers: <strong className="text-amber-700">{credentialsList.filter(c => c.role === 'auctioneer').length}</strong></span>
+                            <span className="text-slate-300">•</span>
+                            <span>Members: <strong className="text-emerald-700">{credentialsList.filter(c => c.role === 'viewer').length}</strong></span>
                         </div>
                     </div>
 

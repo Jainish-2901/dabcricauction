@@ -48,7 +48,7 @@ export const VoiceChatPanel: React.FC<VoiceChatPanelProps> = ({
         isAdminMuted,
         isHandRaised,
         isSpeakerOn,
-        audioRoute = 'auto',
+        audioRoute = 'speaker',
         moderatorNotice,
         p2pState,
         isNativeWebRTCAvailable,

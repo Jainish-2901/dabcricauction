@@ -62,7 +62,7 @@ const OwnerDashboard = () => {
 
             // Socket setup - ensure room join on connect and reconnect
             const handleConnect = () => {
-                socket.emit('join_auction', tourneyId);
+                socket.emit('join_auction', { tournamentId: tourneyId, user });
             };
             socket.on('connect', handleConnect);
             if (socket.connected) {

@@ -52,6 +52,8 @@ const AdminAuctionConsole = () => {
     const [directSellTeamId, setDirectSellTeamId] = useState('');
     const [directSellPrice, setDirectSellPrice] = useState('');
     const [isRefreshing, setIsRefreshing] = useState(false);
+    const [tournamentCredentials, setTournamentCredentials] = useState([]);
+    const [roomActiveUsers, setRoomActiveUsers] = useState([]);
 
     const voice = useVoiceChat({ tournamentId, user });
 
@@ -73,13 +75,20 @@ const AdminAuctionConsole = () => {
         fetchData();
 
         const handleConnect = () => {
-            socket.emit('join_auction', tournamentId);
+            socket.emit('join_auction', { tournamentId, user });
+            socket.emit('get_room_presence', { tournamentId });
             fetchData();
         };
         socket.on('connect', handleConnect);
         if (socket.connected) {
             handleConnect();
         }
+
+        socket.on('room_presence_updated', (data) => {
+            if (!data?.tournamentId || String(data.tournamentId) === String(tournamentId)) {
+                setRoomActiveUsers(Array.isArray(data?.activeUsers) ? data.activeUsers : []);
+            }
+        });
 
         socket.on('bid_update', (data) => {
             setCurrentBid(data.amount);
@@ -278,6 +287,7 @@ const AdminAuctionConsole = () => {
             socket.off('unsold_reopened_to_slot');
             socket.off('player_passed');
             socket.off('passed_reopened');
+            socket.off('room_presence_updated');
             socket.off('connect', handleConnect);
         };
     }, [tournamentId]);
@@ -290,13 +300,48 @@ const AdminAuctionConsole = () => {
     const fetchData = async (isManualRefresh = false) => {
         if (isManualRefresh) setIsRefreshing(true);
         try {
-            const [tRes, pRes, teamRes, sRes, allTRes] = await Promise.all([
+            const [tRes, pRes, teamRes, sRes, allTRes, credRes] = await Promise.all([
                 axios.get(`/api/tournaments/${tournamentId}`),
                 axios.get(`/api/players/${tournamentId}`),
                 axios.get(`/api/teams/${tournamentId}`),
                 axios.get(`/api/tournaments/${tournamentId}/slots`).catch(() => ({ data: [] })),
-                axios.get('/api/tournaments').catch(() => ({ data: [] }))
+                axios.get('/api/tournaments').catch(() => ({ data: [] })),
+                axios.get(`/api/tournaments/${tournamentId}/credentials`).catch(() => ({ data: null }))
             ]);
+
+            if (credRes?.data) {
+                const cData = credRes.data;
+                if (Array.isArray(cData.credentials)) {
+                    setTournamentCredentials(cData.credentials);
+                } else if (Array.isArray(cData)) {
+                    setTournamentCredentials(cData);
+                } else {
+                    const list = [];
+                    if (cData.auctioneer) {
+                        list.push({
+                            _id: cData.auctioneer.userId || 'auc_default',
+                            username: cData.auctioneer.username,
+                            role: 'auctioneer',
+                            teamName: 'Official Auctioneer'
+                        });
+                    }
+                    if (Array.isArray(cData.teams)) {
+                        cData.teams.forEach(t => {
+                            if (t.ownerCredentials?.username) {
+                                list.push({
+                                    _id: t.ownerCredentials.userId || t._id,
+                                    username: t.ownerCredentials.username,
+                                    role: 'team_owner',
+                                    teamId: t._id,
+                                    teamName: t.name,
+                                    captainName: t.captainName
+                                });
+                            }
+                        });
+                    }
+                    setTournamentCredentials(list);
+                }
+            }
 
             const tourneyData = tRes.data || {};
             const playersList = Array.isArray(pRes.data) ? pRes.data : [];
@@ -1524,6 +1569,27 @@ const AdminAuctionConsole = () => {
                             {voice.isJoined && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
                             🎙️ Voice {voice.participants.length > 0 ? `(${voice.participants.length})` : ''}
                         </button>
+                        {!isViewer && (() => {
+                            const isCredOnline = (cred) => roomActiveUsers.some(u =>
+                                (cred._id && u.userId && String(u.userId) === String(cred._id)) ||
+                                (cred.username && u.username && String(u.username).toLowerCase() === String(cred.username).toLowerCase())
+                            );
+                            const joinedCount = tournamentCredentials.filter(isCredOnline).length;
+                            return (
+                                <button
+                                    onClick={() => {
+                                        setSidebarTab('attendance');
+                                        socket.emit('get_room_presence', { tournamentId });
+                                    }}
+                                    className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 flex items-center justify-center gap-1 ${
+                                        sidebarTab === 'attendance' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                    Logins ({joinedCount}/{tournamentCredentials.length})
+                                </button>
+                            );
+                        })()}
                     </div>
 
                     {/* Tab 1: Teams List */}
@@ -2084,6 +2150,94 @@ const AdminAuctionConsole = () => {
                             <VoiceChatPanel voice={voice} isModerator={!isViewer} />
                         </div>
                     )}
+
+                    {/* Tab 6: Credential Attendance Log (Joined vs Pending) */}
+                    {sidebarTab === 'attendance' && !isViewer && (() => {
+                        const findActiveMatch = (cred) => roomActiveUsers.find(u =>
+                            (cred._id && u.userId && String(u.userId) === String(cred._id)) ||
+                            (cred.username && u.username && String(u.username).toLowerCase() === String(cred.username).toLowerCase())
+                        );
+                        const joinedCreds = tournamentCredentials.filter(c => Boolean(findActiveMatch(c)));
+                        const pendingCreds = tournamentCredentials.filter(c => !findActiveMatch(c));
+                        const getRoleLabel = (role) => role === 'auctioneer' ? 'Auctioneer' : role === 'viewer' ? 'Member' : 'Owner';
+
+                        return (
+                            <div className="space-y-3 overflow-y-auto flex-1 pr-1">
+                                <div className="grid grid-cols-3 gap-2">
+                                    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                                        <div className="text-base font-black text-slate-900">{tournamentCredentials.length}</div>
+                                        <div className="text-[10px] font-bold uppercase text-slate-500">Total</div>
+                                    </div>
+                                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+                                        <div className="text-base font-black text-emerald-700">{joinedCreds.length}</div>
+                                        <div className="text-[10px] font-bold uppercase text-emerald-700">Joined</div>
+                                    </div>
+                                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-center">
+                                        <div className="text-base font-black text-amber-700">{pendingCreds.length}</div>
+                                        <div className="text-[10px] font-bold uppercase text-amber-700">Pending</div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <h4 className="text-[11px] font-black uppercase tracking-wider text-emerald-700 mb-1.5 flex items-center gap-1.5">
+                                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                                        Joined in Auction Room ({joinedCreds.length})
+                                    </h4>
+                                    {joinedCreds.length === 0 ? (
+                                        <p className="text-[11px] text-slate-400 italic py-2">No credentialed users joined yet.</p>
+                                    ) : (
+                                        <div className="space-y-1.5">
+                                            {joinedCreds.map(cred => {
+                                                const match = findActiveMatch(cred);
+                                                return (
+                                                    <div key={cred._id || cred.username} className="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200 flex items-center justify-between gap-2">
+                                                        <div className="min-w-0">
+                                                            <div className="text-xs font-bold text-slate-900 truncate">
+                                                                {cred.teamName || cred.name || cred.username}
+                                                            </div>
+                                                            <div className="text-[10px] text-slate-500 font-semibold truncate">
+                                                                @{cred.username} • {getRoleLabel(cred.role)}
+                                                            </div>
+                                                        </div>
+                                                        <span className="px-2 py-0.5 bg-emerald-600 text-white rounded-md text-[10px] font-black shrink-0">
+                                                            ONLINE{match?.joinedAt ? ` • ${new Date(match.joinedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                                                        </span>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <h4 className="text-[11px] font-black uppercase tracking-wider text-amber-700 mb-1.5">
+                                        Pending / Not Joined ({pendingCreds.length})
+                                    </h4>
+                                    {pendingCreds.length === 0 ? (
+                                        <p className="text-[11px] text-emerald-600 font-bold py-2">All credentialed users have joined!</p>
+                                    ) : (
+                                        <div className="space-y-1.5">
+                                            {pendingCreds.map(cred => (
+                                                <div key={cred._id || cred.username} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                                                    <div className="min-w-0">
+                                                        <div className="text-xs font-bold text-slate-800 truncate">
+                                                            {cred.teamName || cred.name || cred.username}
+                                                        </div>
+                                                        <div className="text-[10px] text-slate-500 font-semibold truncate">
+                                                            @{cred.username} • {getRoleLabel(cred.role)}
+                                                        </div>
+                                                    </div>
+                                                    <span className="px-2 py-0.5 bg-slate-200 text-slate-700 rounded-md text-[10px] font-black shrink-0">
+                                                        PENDING
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })()}
                 </div>
             </div>
 

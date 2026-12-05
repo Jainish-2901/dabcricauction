@@ -65,7 +65,7 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
     const [isAdminMuted, setIsAdminMuted] = useState(false);
     const [isHandRaised, setIsHandRaised] = useState(false);
     const [isSpeaking, setIsSpeaking] = useState(false);
-    const [audioRoute, setAudioRoute] = useState<'auto' | 'speaker' | 'earpiece'>('auto');
+    const [audioRoute, setAudioRoute] = useState<'auto' | 'speaker' | 'earpiece'>('speaker');
     const [micPermissionDenied, setMicPermissionDenied] = useState(false);
     const [moderatorNotice, setModeratorNotice] = useState<string | null>(null);
     const [p2pState, setP2pState] = useState<'idle' | 'connecting' | 'connected' | 'failed'>('idle');
@@ -527,7 +527,7 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
 
     const toggleSpeaker = useCallback(() => {
         const next: 'auto' | 'speaker' | 'earpiece' =
-            audioRoute === 'auto' ? 'speaker' : audioRoute === 'speaker' ? 'earpiece' : 'auto';
+            audioRoute === 'speaker' ? 'earpiece' : audioRoute === 'earpiece' ? 'auto' : 'speaker';
         setAudioRoute(next);
         applyAudioRoute(next);
     }, [audioRoute, applyAudioRoute]);

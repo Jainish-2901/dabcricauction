@@ -123,6 +123,9 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
     const [showDirectSellModal, setShowDirectSellModal] = useState(false);
     const [directSellTargetPlayer, setDirectSellTargetPlayer] = useState<any>(null);
     const [directSellTeamId, setDirectSellTeamId] = useState<string>('');
+    const [tournamentCredentials, setTournamentCredentials] = useState<any[]>([]);
+    const [roomActiveUsers, setRoomActiveUsers] = useState<any[]>([]);
+    const [showAttendanceDetails, setShowAttendanceDetails] = useState<boolean>(false);
     const [directSellPrice, setDirectSellPrice] = useState<string>('');
     const currentPlayerRef = React.useRef<any>(null);
     useEffect(() => {
@@ -176,7 +179,8 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
         socket.connect();
         
         const handleConnect = () => {
-            socket.emit('join_auction', tournamentId);
+            socket.emit('join_auction', { tournamentId, user: user || currentUser });
+            socket.emit('get_room_presence', { tournamentId });
             fetchAuctionData();
             fetchTournament();
         };
@@ -184,6 +188,12 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
         if (socket.connected) {
             handleConnect();
         }
+
+        socket.on('room_presence_updated', (data: any) => {
+            if (!data?.tournamentId || String(data.tournamentId) === String(tournamentId)) {
+                setRoomActiveUsers(Array.isArray(data?.activeUsers) ? data.activeUsers : []);
+            }
+        });
 
         socket.on('bid_update', (data: { amount: number; team: any; timestamp?: string }) => {
             setCurrentBid(data.amount);
@@ -368,6 +378,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
             socket.off('timer_tick');
             socket.off('timer_cancelled');
             socket.off('timer_completed');
+            socket.off('room_presence_updated');
             socket.off('player_sold');
             socket.off('player_unsold');
             socket.off('team_updated');
@@ -425,11 +436,45 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
 
     const fetchAuctionData = async (isManual: boolean = false) => {
         try {
-            const [pRes, tRes, tourneyRes] = await Promise.all([
+            const [pRes, tRes, tourneyRes, credRes] = await Promise.all([
                 apiFetch(`/api/players/${tournamentId}`).then(r => r.json()).catch(() => []),
                 apiFetch(`/api/teams/${tournamentId}`).then(r => r.json()).catch(() => []),
-                apiFetch(`/api/tournaments/${tournamentId}`).then(r => r.json()).catch(() => null)
+                apiFetch(`/api/tournaments/${tournamentId}`).then(r => r.json()).catch(() => null),
+                apiFetch(`/api/tournaments/${tournamentId}/credentials`).then(r => r.json()).catch(() => null)
             ]);
+
+            if (credRes) {
+                if (Array.isArray(credRes.credentials)) {
+                    setTournamentCredentials(credRes.credentials);
+                } else if (Array.isArray(credRes)) {
+                    setTournamentCredentials(credRes);
+                } else {
+                    const list: any[] = [];
+                    if (credRes.auctioneer) {
+                        list.push({
+                            _id: credRes.auctioneer.userId || 'auc_default',
+                            username: credRes.auctioneer.username,
+                            role: 'auctioneer',
+                            teamName: 'Official Auctioneer'
+                        });
+                    }
+                    if (Array.isArray(credRes.teams)) {
+                        credRes.teams.forEach((t: any) => {
+                            if (t.ownerCredentials?.username) {
+                                list.push({
+                                    _id: t.ownerCredentials.userId || t._id,
+                                    username: t.ownerCredentials.username,
+                                    role: 'team_owner',
+                                    teamId: t._id,
+                                    teamName: t.name,
+                                    captainName: t.captainName
+                                });
+                            }
+                        });
+                    }
+                    setTournamentCredentials(list);
+                }
+            }
 
             if (Array.isArray(tRes)) {
                 setTeams(tRes);
@@ -1920,6 +1965,105 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                         );
                     })}
                 </View>
+
+                {/* Live Room Attendance Log (Joined vs Pending Credentials) */}
+                {tournamentCredentials.length > 0 && (() => {
+                    const findActiveMatch = (cred: any) => roomActiveUsers.find((u: any) =>
+                        (cred._id && u.userId && String(u.userId) === String(cred._id)) ||
+                        (cred.username && u.username && String(u.username).toLowerCase() === String(cred.username).toLowerCase())
+                    );
+                    const joinedCreds = tournamentCredentials.filter(c => Boolean(findActiveMatch(c)));
+                    const pendingCreds = tournamentCredentials.filter(c => !findActiveMatch(c));
+                    const getRoleLabel = (role: string) => role === 'auctioneer' ? 'Auctioneer' : role === 'viewer' ? 'Member' : 'Owner';
+
+                    return (
+                        <View style={[styles.teamsCard, { marginTop: 14 }]}>
+                            <TouchableOpacity
+                                style={styles.teamsHeaderRow}
+                                onPress={() => {
+                                    setShowAttendanceDetails(prev => !prev);
+                                    socket.emit('get_room_presence', { tournamentId });
+                                }}
+                                activeOpacity={0.75}
+                            >
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                    <Users size={16} color={isDark ? '#818cf8' : '#4f46e5'} />
+                                    <Text style={styles.teamsTitle}>
+                                        Room Logins ({joinedCreds.length}/{tournamentCredentials.length} Joined)
+                                    </Text>
+                                </View>
+                                <Text style={{ fontSize: 11, fontWeight: '800', color: isDark ? '#93c5fd' : '#2563eb' }}>
+                                    {showAttendanceDetails ? 'Hide ▲' : 'View Log ▼'}
+                                </Text>
+                            </TouchableOpacity>
+
+                            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                                <View style={{ flex: 1, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 8, alignItems: 'center' }}>
+                                    <Text style={{ fontSize: 15, fontWeight: '900', color: colors.text }}>{tournamentCredentials.length}</Text>
+                                    <Text style={{ fontSize: 9, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase' }}>Total</Text>
+                                </View>
+                                <View style={{ flex: 1, backgroundColor: isDark ? '#0f291e' : '#ecfdf5', borderWidth: 1, borderColor: isDark ? '#166534' : '#a7f3d0', borderRadius: 10, paddingVertical: 8, alignItems: 'center' }}>
+                                    <Text style={{ fontSize: 15, fontWeight: '900', color: isDark ? '#4ade80' : '#047857' }}>{joinedCreds.length}</Text>
+                                    <Text style={{ fontSize: 9, fontWeight: '800', color: isDark ? '#4ade80' : '#047857', textTransform: 'uppercase' }}>Joined</Text>
+                                </View>
+                                <View style={{ flex: 1, backgroundColor: isDark ? '#1c1917' : '#fffbeb', borderWidth: 1, borderColor: isDark ? '#78350f' : '#fde68a', borderRadius: 10, paddingVertical: 8, alignItems: 'center' }}>
+                                    <Text style={{ fontSize: 15, fontWeight: '900', color: isDark ? '#fbbf24' : '#b45309' }}>{pendingCreds.length}</Text>
+                                    <Text style={{ fontSize: 9, fontWeight: '800', color: isDark ? '#fbbf24' : '#b45309', textTransform: 'uppercase' }}>Pending</Text>
+                                </View>
+                            </View>
+
+                            {showAttendanceDetails && (
+                                <View style={{ marginTop: 12, gap: 8 }}>
+                                    <Text style={{ fontSize: 10, fontWeight: '900', color: isDark ? '#4ade80' : '#047857', textTransform: 'uppercase' }}>
+                                        ● Joined in Room ({joinedCreds.length})
+                                    </Text>
+                                    {joinedCreds.length === 0 ? (
+                                        <Text style={{ fontSize: 11, color: colors.textMuted, fontStyle: 'italic' }}>No credentialed users joined yet.</Text>
+                                    ) : (
+                                        joinedCreds.map((cred: any) => (
+                                            <View key={cred._id || cred.username} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 8, borderRadius: 10, backgroundColor: isDark ? '#0f291e' : '#ecfdf5', borderWidth: 1, borderColor: isDark ? '#166534' : '#a7f3d0' }}>
+                                                <View style={{ flex: 1, marginRight: 8 }}>
+                                                    <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }} numberOfLines={1}>
+                                                        {cred.teamName || cred.name || cred.username}
+                                                    </Text>
+                                                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>
+                                                        @{cred.username} • {getRoleLabel(cred.role)}
+                                                    </Text>
+                                                </View>
+                                                <View style={{ backgroundColor: '#16a34a', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 }}>
+                                                    <Text style={{ fontSize: 9, fontWeight: '900', color: '#ffffff' }}>ONLINE</Text>
+                                                </View>
+                                            </View>
+                                        ))
+                                    )}
+
+                                    <Text style={{ fontSize: 10, fontWeight: '900', color: isDark ? '#fbbf24' : '#b45309', textTransform: 'uppercase', marginTop: 4 }}>
+                                        ○ Pending / Not Joined ({pendingCreds.length})
+                                    </Text>
+                                    {pendingCreds.length === 0 ? (
+                                        <Text style={{ fontSize: 11, color: isDark ? '#4ade80' : '#047857', fontWeight: '700' }}>All credentialed users have joined!</Text>
+                                    ) : (
+                                        pendingCreds.map((cred: any) => (
+                                            <View key={cred._id || cred.username} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 8, borderRadius: 10, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border }}>
+                                                <View style={{ flex: 1, marginRight: 8 }}>
+                                                    <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }} numberOfLines={1}>
+                                                        {cred.teamName || cred.name || cred.username}
+                                                    </Text>
+                                                    <Text style={{ fontSize: 10, color: colors.textSecondary }}>
+                                                        @{cred.username} • {getRoleLabel(cred.role)}
+                                                    </Text>
+                                                </View>
+                                                <View style={{ backgroundColor: isDark ? '#334155' : '#e2e8f0', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 }}>
+                                                    <Text style={{ fontSize: 9, fontWeight: '900', color: colors.textSecondary }}>PENDING</Text>
+                                                </View>
+                                            </View>
+                                        ))
+                                    )}
+                                </View>
+                            )}
+                        </View>
+                    );
+                })()}
 
                 {/* Unsold Pool Card */}
                 {unsoldPlayers.length > 0 && (

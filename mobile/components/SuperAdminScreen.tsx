@@ -2873,7 +2873,9 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                             </TouchableOpacity>
 
                             <Text style={styles.listTitle}>Registered Credentials ({credentialsList.length})</Text>
-                            <Text style={styles.listHint}>Credentials for Team Owners and Official Auctioneers</Text>
+                            <Text style={styles.listHint}>
+                                Owners: {credentialsList.filter(c => c.role === 'team_owner').length} • Auctioneers: {credentialsList.filter(c => c.role === 'auctioneer').length} • Members: {credentialsList.filter(c => c.role === 'viewer').length}
+                            </Text>
 
                             {credentialsList.length === 0 ? (
                                 <View style={styles.emptySlotBox}>
@@ -2882,6 +2884,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                             ) : (
                                 credentialsList.map(cred => {
                                     const isAuctioneer = cred.role === 'auctioneer';
+                                    const isViewer = cred.role === 'viewer';
                                     const pwShown = !!showPasswords[cred._id];
 
                                     return (
@@ -2890,10 +2893,10 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                 <View style={{ flex: 1 }}>
                                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                                                         <Text style={styles.cardTitle}>
-                                                            {isAuctioneer ? 'Official Auctioneer' : (cred.teamName || 'Team Owner')}
+                                                            {isAuctioneer ? 'Official Auctioneer' : isViewer ? (cred.name || cred.username || 'Member / Viewer') : (cred.teamName || 'Team Owner')}
                                                         </Text>
                                                         <View style={{
-                                                            backgroundColor: isAuctioneer ? '#eff6ff' : '#fef3c7',
+                                                            backgroundColor: isAuctioneer ? (isDark ? '#172554' : '#eff6ff') : isViewer ? (isDark ? '#0f291e' : '#ecfdf5') : (isDark ? '#1c1917' : '#fef3c7'),
                                                             paddingHorizontal: 6,
                                                             paddingVertical: 2,
                                                             borderRadius: 4

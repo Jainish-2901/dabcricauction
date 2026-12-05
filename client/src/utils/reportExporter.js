@@ -398,6 +398,17 @@ export const exportTournamentSummaryExcel = async ({ tournament, teams = [], pla
         [{ values: ['TOTAL ACQUIRED', `${acqRows.length} Players`, '', '', '', '', '', '', '', '', formatTotalSmall(acqBaseTotal, isKtoL), formatTotalSmall(acqSoldTotal, isKtoL), ''], bgArgb: 'FFD1FAE5', textArgb: 'FF065F46' }]
     );
 
+    // Tab 2B: Chronological Sold Log (Auction Order, excluding retained captains)
+    const soldLogList = sortSoldPlayersChronologically(soldPlayers.filter(p => !p.isCaptain && !String(p._id || '').startsWith('pl_cap_')));
+    const soldLogWs = wb.addWorksheet(sanitizeSheetName('Sold Log (Order)', usedSheets), { views: [{ state: 'frozen', ySplit: 4 }] });
+    styleBanner(soldLogWs, `${tournament?.name || 'Tournament'} — Sold Players Log (Auction Order)`, `Chronological order of ${soldLogList.length} sold players`, 8, 'FF1D4ED8');
+    const soldLogRows = soldLogList.map((p, idx) => {
+        const team = teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
+        const soldVal = Number(p.soldPrice || p.sold_price || p.currentBid || p.basePrice || 0);
+        return [idx + 1, p.name || '', p.category || '', p.city || p.stats?.city || '-', formatSmallPrice(p.basePrice || 0, isKtoL), formatSmallPrice(soldVal, isKtoL), team ? team.name : (p.soldToTeamName || '-'), p.soldAt || p.stats?.soldAt ? formatDateStr(p.soldAt || p.stats?.soldAt) : '-'];
+    });
+    addStyledTable(soldLogWs, 4, ['#', 'Player Name', 'Role', 'City', 'Base Price', 'Sold Price', 'Sold To Team', 'Sold Time'], soldLogRows, 'FF1D4ED8');
+
     // Tab 3..N: Separate Tab per Team
     teams.forEach((t, idx) => {
         const { ownerName, captainName } = getTeamOwnerAndCaptainInfo(t, users, players);
@@ -509,6 +520,26 @@ export const exportTournamentSummaryPDF = ({ tournament, teams = [], players = [
         alternateRowStyles: { fillColor: [248, 250, 252] }
     });
 
+    // Chronological Sold Players Log Page (Auction Order, excluding retained captains)
+    const soldLogList = sortSoldPlayersChronologically(soldPlayers.filter(p => !p.isCaptain && !String(p._id || '').startsWith('pl_cap_')));
+    doc.addPage();
+    addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Sold Players Log (${soldLogList.length})`, `Chronological Auction Sell Order  |  Scale: ${scaleLabel}`);
+    autoTable(doc, {
+        startY: 32,
+        head: [['#', 'Player Name', 'Role', 'City', 'Base Price', 'Sold Price', 'Sold To Team']],
+        body: soldLogList.length
+            ? soldLogList.map((p, i) => {
+                const team = teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
+                const soldVal = Number(p.soldPrice || p.sold_price || p.currentBid || p.basePrice || 0);
+                return [i + 1, p.name, p.category || '', p.city || p.stats?.city || '-', formatSmallPrice(p.basePrice || 0, isKtoL), formatSmallPrice(soldVal, isKtoL), team ? (team.shortName || team.name) : (p.soldToTeamName || '-')];
+            })
+            : [['-', 'No players sold yet', '', '', '', '', '']],
+        theme: 'grid',
+        headStyles: { fillColor: [29, 78, 216], textColor: 255, fontSize: 8, fontStyle: 'bold' },
+        bodyStyles: { fontSize: 7.6 },
+        alternateRowStyles: { fillColor: [248, 250, 252] }
+    });
+
     teams.forEach((t) => renderTeamSquadPdfPage(doc, t, users, players, isKtoL));
 
     // Unsold Players Page
@@ -584,8 +615,13 @@ export const exportPlayersPDF = ({ tournament, teams = [], players = [], slots =
     const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
-    addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Players Directory (${players.length})`, `Organizer: ${organizer}  |  Scale: ${scaleLabel}  |  Exported: ${formatDateStr(new Date())}`);
-    const body = players.map((p, idx) => {
+    const captainsList = players.filter(p => p.isCaptain || String(p._id || '').startsWith('pl_cap_'));
+    const soldOrdered = sortSoldPlayersChronologically(players.filter(p => p.status === 'sold' && !p.isCaptain && !String(p._id || '').startsWith('pl_cap_')));
+    const otherList = players.filter(p => p.status !== 'sold' && !p.isCaptain && !String(p._id || '').startsWith('pl_cap_'));
+    const orderedPlayers = [...captainsList, ...soldOrdered, ...otherList];
+
+    addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Players Directory (${orderedPlayers.length})`, `Organizer: ${organizer}  |  Scale: ${scaleLabel}  |  Exported: ${formatDateStr(new Date())}`);
+    const body = orderedPlayers.map((p, idx) => {
         const team = teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
         const slot = slots.find(s => s._id === p.slotId || s.id === p.slotId);
         const soldVal = p.soldPrice || (p.status === 'sold' ? (p.currentBid || p.basePrice || 0) : 0);
@@ -680,6 +716,26 @@ export const exportTeamsPDF = ({ tournament, teams = [], players = [], users = [
         bodyStyles: { fontSize: 8 },
         alternateRowStyles: { fillColor: [248, 250, 252] }
     });
+    // Chronological Sold Players Log Page (Auction Order, excluding retained captains)
+    const soldLogList = sortSoldPlayersChronologically(soldPlayers.filter(p => !p.isCaptain && !String(p._id || '').startsWith('pl_cap_')));
+    doc.addPage();
+    addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Sold Players Log (${soldLogList.length})`, `Chronological Auction Sell Order  |  Scale: ${scaleLabel}`);
+    autoTable(doc, {
+        startY: 32,
+        head: [['#', 'Player Name', 'Role', 'City', 'Base Price', 'Sold Price', 'Sold To Team']],
+        body: soldLogList.length
+            ? soldLogList.map((p, i) => {
+                const team = teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
+                const soldVal = Number(p.soldPrice || p.sold_price || p.currentBid || p.basePrice || 0);
+                return [i + 1, p.name, p.category || '', p.city || p.stats?.city || '-', formatSmallPrice(p.basePrice || 0, isKtoL), formatSmallPrice(soldVal, isKtoL), team ? (team.shortName || team.name) : (p.soldToTeamName || '-')];
+            })
+            : [['-', 'No players sold yet', '', '', '', '', '']],
+        theme: 'grid',
+        headStyles: { fillColor: [29, 78, 216], textColor: 255, fontSize: 8, fontStyle: 'bold' },
+        bodyStyles: { fontSize: 7.6 },
+        alternateRowStyles: { fillColor: [248, 250, 252] }
+    });
+
     teams.forEach((t) => renderTeamSquadPdfPage(doc, t, users, players, isKtoL));
     doc.save(`${safeName}_Teams_Report.pdf`);
 };
@@ -709,29 +765,35 @@ export const exportSlotsExcel = async ({ tournament, slots = [], players = [] })
     const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const wb = new ExcelJS.Workbook();
     const usedSheets = new Set();
+    const sortedSlots = [...slots].sort((a, b) => Number(a.order ?? 999) - Number(b.order ?? 999));
+    const getSlotPlayers = (s) => {
+        const isUnsoldSlot = Boolean(s.isDefaultUnsold || s.slotType === 'unsold');
+        return players.filter(p => p.slotId === s._id || p.slotId === s.id || (isUnsoldSlot && p.status === 'unsold'));
+    };
+    const getSlotBaseLabel = (s) => (s.isDefaultUnsold || s.slotType === 'unsold' || s.basePrice == null) ? 'Player Base' : formatSmallPrice(s.basePrice || 0, isKtoL);
 
     const overview = wb.addWorksheet(sanitizeSheetName('Slots Overview', usedSheets), { views: [{ state: 'frozen', ySplit: 4 }] });
-    styleBanner(overview, `${tournament?.name || 'Tournament'} — Auction Slots Overview (${slots.length})`, `Organizer: ${organizer}  |  Scale: ${scaleLabel}  |  Exported: ${formatDateStr(new Date())}`, 8, 'FF5B21B6');
+    styleBanner(overview, `${tournament?.name || 'Tournament'} — Auction Slots Overview (${sortedSlots.length})`, `Organizer: ${organizer}  |  Scale: ${scaleLabel}  |  Exported: ${formatDateStr(new Date())}`, 8, 'FF5B21B6');
     addStyledTable(
         overview,
         4,
         ['Order', 'Slot Name', 'Target Role', 'Base Price', 'Total Players', 'Pending', 'Sold', 'Unsold'],
-        slots.map((s, idx) => {
-            const sp = players.filter(p => p.slotId === s._id || p.slotId === s.id);
-            return [s.order ?? idx + 1, s.name, s.role || 'All', formatSmallPrice(s.basePrice || 0, isKtoL), sp.length, sp.filter(p => !p.status || p.status === 'pending').length, sp.filter(p => p.status === 'sold').length, sp.filter(p => p.status === 'unsold').length];
+        sortedSlots.map((s, idx) => {
+            const sp = getSlotPlayers(s);
+            return [s.order ?? idx + 1, s.name, s.role || 'All', getSlotBaseLabel(s), sp.length, sp.filter(p => !p.status || p.status === 'pending').length, sp.filter(p => p.status === 'sold').length, sp.filter(p => p.status === 'unsold').length];
         }),
         'FF6D28D9'
     );
 
-    slots.forEach((s, idx) => {
-        const sp = players.filter(p => p.slotId === s._id || p.slotId === s.id);
+    sortedSlots.forEach((s, idx) => {
+        const sp = getSlotPlayers(s);
         const ws = wb.addWorksheet(sanitizeSheetName(`${idx + 1}. ${s.name}`, usedSheets), { views: [{ state: 'frozen', ySplit: 4 }] });
-        styleBanner(ws, `Slot: ${s.name} (${s.role || 'All'})`, `Base Price: ${formatSmallPrice(s.basePrice || 0, isKtoL)}  |  Assigned Players: ${sp.length}`, 11, 'FF6D28D9');
+        styleBanner(ws, `Slot: ${s.name} (${s.role || 'All'})`, `Base Price: ${getSlotBaseLabel(s)}  |  Assigned Players: ${sp.length}`, 12, 'FF6D28D9');
         addStyledTable(
             ws,
             4,
-            ['#', 'Player Name', 'Role', 'City', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Status'],
-            sp.map((p, i) => [i + 1, p.name, p.category || '', p.city || p.stats?.city || '', p.battingStyle || '', p.bowlingStyle || '', Number(p.stats?.matches || 0), Number(p.stats?.runs || 0), Number(p.stats?.wickets || 0), p.stats?.economy || '', String(p.status || 'pending').toUpperCase()]),
+            ['#', 'Player Name', 'Role', 'City', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Base Price', 'Status'],
+            sp.map((p, i) => [i + 1, p.name, p.category || '', p.city || p.stats?.city || '', p.battingStyle || '', p.bowlingStyle || '', Number(p.stats?.matches || 0), Number(p.stats?.runs || 0), Number(p.stats?.wickets || 0), p.stats?.economy || '', formatSmallPrice(p.basePrice || s.basePrice || 0, isKtoL), String(p.status || 'pending').toUpperCase()]),
             'FF7C3AED'
         );
     });
@@ -744,11 +806,17 @@ export const exportSlotsPDF = ({ tournament, slots = [], players = [] }) => {
     const organizer = getOrganizer(tournament);
     const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const sortedSlots = [...slots].sort((a, b) => Number(a.order ?? 999) - Number(b.order ?? 999));
+    const getSlotPlayers = (s) => {
+        const isUnsoldSlot = Boolean(s.isDefaultUnsold || s.slotType === 'unsold');
+        return players.filter(p => p.slotId === s._id || p.slotId === s.id || (isUnsoldSlot && p.status === 'unsold'));
+    };
+    const getSlotBaseLabel = (s) => (s.isDefaultUnsold || s.slotType === 'unsold' || s.basePrice == null) ? 'Player Base' : formatSmallPrice(s.basePrice || 0, isKtoL);
 
-    addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Slots & Sets Report (${slots.length})`, `Organizer: ${organizer}  |  Scale: ${scaleLabel}  |  Exported: ${formatDateStr(new Date())}`);
-    const overviewBody = slots.map((s, idx) => {
-        const sp = players.filter(p => p.slotId === s._id || p.slotId === s.id);
-        return [s.order ?? idx + 1, s.name, s.role || 'All', formatSmallPrice(s.basePrice || 0, isKtoL), sp.length, sp.filter(p => p.status === 'sold').length, sp.filter(p => p.status === 'unsold').length];
+    addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Slots & Sets Report (${sortedSlots.length})`, `Organizer: ${organizer}  |  Scale: ${scaleLabel}  |  Exported: ${formatDateStr(new Date())}`);
+    const overviewBody = sortedSlots.map((s, idx) => {
+        const sp = getSlotPlayers(s);
+        return [s.order ?? idx + 1, s.name, s.role || 'All', getSlotBaseLabel(s), sp.length, sp.filter(p => p.status === 'sold').length, sp.filter(p => p.status === 'unsold').length];
     });
     autoTable(doc, {
         startY: 32,
@@ -760,19 +828,19 @@ export const exportSlotsPDF = ({ tournament, slots = [], players = [] }) => {
         alternateRowStyles: { fillColor: [248, 250, 252] }
     });
 
-    slots.forEach((s) => {
-        const sp = players.filter(p => p.slotId === s._id || p.slotId === s.id);
+    sortedSlots.forEach((s) => {
+        const sp = getSlotPlayers(s);
         if (sp.length === 0) return;
         const nextY = (doc.lastAutoTable?.finalY || 40) + 10;
         if (nextY > 250) doc.addPage();
         const startY = nextY > 250 ? 20 : nextY;
         doc.setFontSize(10);
         doc.setFont('helvetica', 'bold');
-        doc.text(`${s.name} (${s.role || 'All'} • Base: ${formatSmallPrice(s.basePrice || 0, isKtoL)})`, 14, startY);
+        doc.text(`${s.name} (${s.role || 'All'} • Base: ${getSlotBaseLabel(s)})`, 14, startY);
         autoTable(doc, {
             startY: startY + 3,
-            head: [['#', 'Player', 'Role', 'City', 'M', 'R', 'W', 'Econ', 'Status']],
-            body: sp.map((p, i) => [i + 1, p.name, p.category || '', p.city || p.stats?.city || '-', p.stats?.matches || 0, p.stats?.runs || 0, p.stats?.wickets || 0, p.stats?.economy || '-', String(p.status || 'pending').toUpperCase()]),
+            head: [['#', 'Player', 'Role', 'City', 'M', 'R', 'W', 'Base', 'Status']],
+            body: sp.map((p, i) => [i + 1, p.name, p.category || '', p.city || p.stats?.city || '-', p.stats?.matches || 0, p.stats?.runs || 0, p.stats?.wickets || 0, formatSmallPrice(p.basePrice || s.basePrice || 0, isKtoL), String(p.status || 'pending').toUpperCase()]),
             theme: 'grid',
             headStyles: { fillColor: [109, 40, 217], textColor: 255, fontSize: 7.5 },
             bodyStyles: { fontSize: 7.5 },

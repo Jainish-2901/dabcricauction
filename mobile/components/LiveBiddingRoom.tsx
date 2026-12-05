@@ -181,7 +181,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
         socket.connect();
         
         const handleConnect = () => {
-            socket.emit('join_auction', tournamentId);
+            socket.emit('join_auction', { tournamentId, user });
             fetchTournament();
         };
         socket.on('connect', handleConnect);

@@ -200,6 +200,27 @@ const PORT = process.env.PORT || 5001;
 const finalBidTimers = {};
 // Anti-spam bid cooldown tracker (per socket connection)
 const socketBidCooldown = new Map();
+// Live auction room presence per tournament: Map<tournamentId, Map<socketId, userInfo>>
+const auctionRoomPresence = new Map();
+const getActiveRoomUsers = (tournamentId) => {
+    const roomMap = auctionRoomPresence.get(String(tournamentId));
+    if (!roomMap) return [];
+    const dedup = new Map();
+    for (const entry of roomMap.values()) {
+        const key = String(entry.userId || entry.username || entry.socketId);
+        if (!dedup.has(key)) {
+            dedup.set(key, entry);
+        }
+    }
+    return Array.from(dedup.values());
+};
+const broadcastRoomPresence = (tournamentId) => {
+    if (!tournamentId) return;
+    io.to(String(tournamentId)).emit('room_presence_updated', {
+        tournamentId: String(tournamentId),
+        activeUsers: getActiveRoomUsers(tournamentId)
+    });
+};
 // Per-tournament async mutex to serialize bids, sales, and timer expirations
 const tournamentLocks = new Map();
 const withTournamentLock = async (tournamentId, fn) => {
@@ -322,8 +343,49 @@ io.on('connection', (socket) => {
     // Modular WebRTC voice signaling & moderation handlers
     registerVoiceHandlers(io, socket);
 
-    socket.on('join_auction', (tournamentId) => {
-        socket.join(tournamentId);
+    socket.on('join_auction', (payload) => {
+        const isObj = payload && typeof payload === 'object';
+        const tournamentId = isObj ? payload.tournamentId : payload;
+        if (!tournamentId) return;
+        const tId = String(tournamentId);
+        socket.join(tId);
+        socket.data.auctionRoom = tId;
+
+        const u = isObj ? (payload.user || payload) : null;
+        if (u && (u._id || u.id || u.userId || u.username)) {
+            if (!auctionRoomPresence.has(tId)) {
+                auctionRoomPresence.set(tId, new Map());
+            }
+            const rawTeamId = typeof u.teamId === 'object' ? (u.teamId?._id || u.teamId?.id) : u.teamId;
+            auctionRoomPresence.get(tId).set(socket.id, {
+                socketId: socket.id,
+                userId: u._id || u.id || u.userId || null,
+                username: u.username || '',
+                name: u.name || u.captainName || u.username || '',
+                role: u.role || 'viewer',
+                teamId: rawTeamId || null,
+                teamName: u.teamName || '',
+                joinedAt: new Date().toISOString()
+            });
+            broadcastRoomPresence(tId);
+        } else {
+            socket.emit('room_presence_updated', {
+                tournamentId: tId,
+                activeUsers: getActiveRoomUsers(tId)
+            });
+        }
+    });
+
+    socket.on('get_room_presence', ({ tournamentId } = {}, callback) => {
+        if (!tournamentId) return;
+        const activeUsers = getActiveRoomUsers(tournamentId);
+        if (typeof callback === 'function') {
+            callback({ tournamentId: String(tournamentId), activeUsers });
+        }
+        socket.emit('room_presence_updated', {
+            tournamentId: String(tournamentId),
+            activeUsers
+        });
     });
 
     socket.on('start_auction', async ({ tournamentId, activeSlotId, slotDrawMode }) => {
@@ -955,6 +1017,17 @@ io.on('connection', (socket) => {
 
     socket.on('disconnect', () => {
         socketBidCooldown.delete(socket.id);
+        const tId = socket.data?.auctionRoom;
+        if (tId && auctionRoomPresence.has(tId)) {
+            auctionRoomPresence.get(tId).delete(socket.id);
+            broadcastRoomPresence(tId);
+        } else {
+            for (const [roomId, roomMap] of auctionRoomPresence.entries()) {
+                if (roomMap.delete(socket.id)) {
+                    broadcastRoomPresence(roomId);
+                }
+            }
+        }
     });
 });
 
