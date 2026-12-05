@@ -1320,10 +1320,18 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                                         activeOpacity={0.7}
                                     >
                                         <View style={styles.competitorLeft}>
-                                            <View style={styles.competitorLogoBadge}>
-                                                <Text style={styles.competitorLogoText}>
-                                                    {t.shortName?.substring(0, 3) || t.name.substring(0, 2)}
-                                                </Text>
+                                            <View style={[styles.competitorLogoBadge, { overflow: 'hidden' }]}>
+                                                <SafeImage
+                                                    uri={t.logo}
+                                                    style={{ width: '100%', height: '100%', resizeMode: 'contain' }}
+                                                    fallback={
+                                                        <Text style={styles.competitorLogoText}>
+                                                            {t.shortName?.substring(0, 3) || t.name.substring(0, 2)}
+                                                        </Text>
+                                                    }
+                                                    previewable={true}
+                                                    previewTitle={t.name}
+                                                />
                                             </View>
                                             <View>
                                                 <Text style={styles.competitorName}>{t.name}</Text>

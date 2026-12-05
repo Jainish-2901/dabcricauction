@@ -79,7 +79,7 @@ async function authenticateVoiceUser({ token, userId, tournamentId }) {
 
     let hasAccess = false;
     let teamName = dbUser.teamName || '';
-    let avatar = dbUser.avatar || '';
+    let avatar = dbUser.avatar || dbUser.profilePhoto || dbUser.photo || dbUser.image || dbUser.captainPhoto || '';
 
     if (isModerator) {
         // Superadmin/Admin/Auctioneer: must either belong to this tournament, have created it, or be superadmin
@@ -102,7 +102,7 @@ async function authenticateVoiceUser({ token, userId, tournamentId }) {
         if (matchedTeam) {
             hasAccess = true;
             teamName = matchedTeam.name || matchedTeam.shortName || teamName;
-            avatar = matchedTeam.logo || avatar;
+            avatar = matchedTeam.captainPhoto || matchedTeam.logo || avatar;
         }
     }
 
@@ -120,7 +120,7 @@ async function authenticateVoiceUser({ token, userId, tournamentId }) {
             roleLabel: getRoleLabel(role),
             isModerator,
             teamName,
-            avatar: avatar || tournament.logo || ''
+            avatar: avatar || ''
         }
     };
 }
