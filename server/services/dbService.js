@@ -2040,7 +2040,7 @@ const db = {
                 current_bid: finalCurrentBid
             };
             writeData(state);
-            await supaSync.updatePlayer(id, { ...update, ...extra, soldPrice: finalSoldPrice, currentBid: finalCurrentBid });
+            await supaSync.updatePlayer(id, { ...update, ...extra, stats: state.players[idx].stats, soldPrice: finalSoldPrice, currentBid: finalCurrentBid });
             return state.players[idx];
         }
         return null;

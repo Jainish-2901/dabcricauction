@@ -716,26 +716,6 @@ export const exportTeamsPDF = ({ tournament, teams = [], players = [], users = [
         bodyStyles: { fontSize: 8 },
         alternateRowStyles: { fillColor: [248, 250, 252] }
     });
-    // Chronological Sold Players Log Page (Auction Order, excluding retained captains)
-    const soldLogList = sortSoldPlayersChronologically(soldPlayers.filter(p => !p.isCaptain && !String(p._id || '').startsWith('pl_cap_')));
-    doc.addPage();
-    addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Sold Players Log (${soldLogList.length})`, `Chronological Auction Sell Order  |  Scale: ${scaleLabel}`);
-    autoTable(doc, {
-        startY: 32,
-        head: [['#', 'Player Name', 'Role', 'City', 'Base Price', 'Sold Price', 'Sold To Team']],
-        body: soldLogList.length
-            ? soldLogList.map((p, i) => {
-                const team = teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
-                const soldVal = Number(p.soldPrice || p.sold_price || p.currentBid || p.basePrice || 0);
-                return [i + 1, p.name, p.category || '', p.city || p.stats?.city || '-', formatSmallPrice(p.basePrice || 0, isKtoL), formatSmallPrice(soldVal, isKtoL), team ? (team.shortName || team.name) : (p.soldToTeamName || '-')];
-            })
-            : [['-', 'No players sold yet', '', '', '', '', '']],
-        theme: 'grid',
-        headStyles: { fillColor: [29, 78, 216], textColor: 255, fontSize: 8, fontStyle: 'bold' },
-        bodyStyles: { fontSize: 7.6 },
-        alternateRowStyles: { fillColor: [248, 250, 252] }
-    });
-
     teams.forEach((t) => renderTeamSquadPdfPage(doc, t, users, players, isKtoL));
     doc.save(`${safeName}_Teams_Report.pdf`);
 };

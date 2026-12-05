@@ -85,6 +85,23 @@ const deleteImage = async (imageUrlOrPublicId) => {
 
     if (!publicId) return { result: 'not_cloudinary' };
 
+    // Safety guard: never destroy a Cloudinary asset if another tournament/player/team/user still references it
+    try {
+        const fs = require('fs');
+        const path = require('path');
+        const dbPath = path.join(__dirname, '../data/local_db.json');
+        if (fs.existsSync(dbPath)) {
+            const raw = fs.readFileSync(dbPath, 'utf8');
+            const matches = raw.split(publicId).length - 1;
+            if (matches > 1) {
+                console.log(`🛡️ Skipped Cloudinary delete for shared asset (${matches} refs): ${publicId}`);
+                return { result: 'shared_skipped' };
+            }
+        }
+    } catch {
+        // Ignore ref-check errors
+    }
+
     try {
         const res = await cloudinary.uploader.destroy(publicId, {
             resource_type: 'image',
