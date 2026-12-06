@@ -17,6 +17,7 @@ const {
     updateTournamentSlot,
     deleteTournamentSlot,
     assignPlayersToTournamentSlot,
+    reorderTournamentSlotPlayers,
     reopenUnsoldPlayersToSlot,
     exportTournamentPlayersCSV,
     exportTournamentSummaryCSV,
@@ -58,6 +59,7 @@ router.post('/:id/slots', createTournamentSlot);
 router.put('/:id/slots/:slotId', updateTournamentSlot);
 router.delete('/:id/slots/:slotId', deleteTournamentSlot);
 router.post('/:id/slots/:slotId/assign-players', assignPlayersToTournamentSlot);
+router.put('/:id/slots/:slotId/reorder', reorderTournamentSlotPlayers);
 
 // Player Self-Registration Form Submission
 router.post('/:id/register-player', registerPlayerSelf);

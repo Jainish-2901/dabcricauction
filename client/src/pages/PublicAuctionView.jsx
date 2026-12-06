@@ -8,7 +8,7 @@ import {
 import socket from '../socket';
 import { getBudgetUnits } from '../utils/currency';
 import SafeImage from '../components/SafeImage';
-import { sortSoldPlayersChronologically, sortLogNewestFirst } from '../utils/playerOrder';
+import { sortSoldPlayersChronologically, sortLogNewestFirst, sortSlotPlayers } from '../utils/playerOrder';
 
 const PublicAuctionView = () => {
     const { tournamentId } = useParams();
@@ -904,11 +904,11 @@ const PublicAuctionView = () => {
                                     {filteredSlots.map(slot => {
                                         const isUnsoldSlot = slot.isDefaultUnsold || slot.slotType === 'unsold';
                                         const isActive = tournament?.activeSlotId === slot._id;
-                                        let sPlayers = allPlayers.filter(p =>
+                                        let sPlayers = sortSlotPlayers(allPlayers.filter(p =>
                                             p.slotId === slot._id ||
                                             p.originalSlotId === slot._id ||
                                             (isUnsoldSlot && (p.slotId === slot._id || p.status === 'unsold'))
-                                        );
+                                        ));
 
                                         if (q) {
                                             sPlayers = sPlayers.filter(p =>

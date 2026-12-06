@@ -3,7 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { getApiUrl } from './api';
 import { toast } from './toast';
 import { parseSmartBasePrice } from './currency';
-import { sortSoldPlayersChronologically } from './playerOrder';
+import { sortSoldPlayersChronologically, sortSlotPlayers } from './playerOrder';
 
 const csvCell = (val: any) => `"${String(val ?? '').replace(/"/g, '""')}"`;
 
@@ -133,7 +133,7 @@ export const buildTeamsCSV = (tournament: any, teams: any[], players: any[]): st
 export const buildSlotsCSV = (slots: any[], players: any[]): string => {
     const headers = ['Order', 'SlotName', 'TargetRole', 'BasePrice', 'AssignedPlayersCount', 'PlayerNames'];
     const rows = (slots || []).map((s, idx) => {
-        const sp = (players || []).filter(p => p.slotId === s._id || p.slotId === s.id);
+        const sp = sortSlotPlayers((players || []).filter(p => p.slotId === s._id || p.slotId === s.id));
         return [s.order ?? idx + 1, csvCell(s.name), csvCell(s.role || 'Batsman'), Number(s.basePrice || 0), sp.length, csvCell(sp.map(p => p.name).join('; '))];
     });
     return [headers.join(','), ...rows.map(r => r.join(','))].join('\n');

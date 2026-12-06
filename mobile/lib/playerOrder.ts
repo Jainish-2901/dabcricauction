@@ -17,6 +17,10 @@ export const sortSoldPlayersChronologically = <T extends Record<string, any>>(
     }
 
     return [...(list || [])].sort((a, b) => {
+        const aOrd = typeof a?.stats?.teamOrder === 'number' ? a.stats.teamOrder : Number.MAX_SAFE_INTEGER;
+        const bOrd = typeof b?.stats?.teamOrder === 'number' ? b.stats.teamOrder : Number.MAX_SAFE_INTEGER;
+        if (aOrd !== bOrd) return aOrd - bOrd;
+
         const aSold = a?.soldAt || a?.stats?.soldAt;
         const bSold = b?.soldAt || b?.stats?.soldAt;
         const aTime = aSold ? new Date(aSold).getTime() : 0;
@@ -34,6 +38,15 @@ export const sortSoldPlayersChronologically = <T extends Record<string, any>>(
         const aUpd = a?.updatedAt ? new Date(a.updatedAt).getTime() : 0;
         const bUpd = b?.updatedAt ? new Date(b.updatedAt).getTime() : 0;
         return aUpd - bUpd;
+    });
+};
+
+export const sortSlotPlayers = <T extends Record<string, any>>(list: T[] = []): T[] => {
+    return [...(list || [])].sort((a, b) => {
+        const aOrd = typeof a?.stats?.slotOrder === 'number' ? a.stats.slotOrder : Number.MAX_SAFE_INTEGER;
+        const bOrd = typeof b?.stats?.slotOrder === 'number' ? b.stats.slotOrder : Number.MAX_SAFE_INTEGER;
+        if (aOrd !== bOrd) return aOrd - bOrd;
+        return 0;
     });
 };
 

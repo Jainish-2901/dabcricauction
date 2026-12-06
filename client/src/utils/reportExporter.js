@@ -3,7 +3,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { downloadCSV } from './csvExport';
 import { parseSmartBasePrice } from './currency';
-import { sortSoldPlayersChronologically } from './playerOrder';
+import { sortSoldPlayersChronologically, sortSlotPlayers } from './playerOrder';
 
 const getScaleInfo = (tournament) => {
     const isKtoL = tournament?.budgetScale === 'K_TO_L';
@@ -748,7 +748,7 @@ export const exportSlotsExcel = async ({ tournament, slots = [], players = [] })
     const sortedSlots = [...slots].sort((a, b) => Number(a.order ?? 999) - Number(b.order ?? 999));
     const getSlotPlayers = (s) => {
         const isUnsoldSlot = Boolean(s.isDefaultUnsold || s.slotType === 'unsold');
-        return players.filter(p => p.slotId === s._id || p.slotId === s.id || (isUnsoldSlot && p.status === 'unsold'));
+        return sortSlotPlayers(players.filter(p => p.slotId === s._id || p.slotId === s.id || (isUnsoldSlot && p.status === 'unsold')));
     };
     const getSlotBaseLabel = (s) => (s.isDefaultUnsold || s.slotType === 'unsold' || s.basePrice == null) ? 'Player Base' : formatSmallPrice(s.basePrice || 0, isKtoL);
 
@@ -789,7 +789,7 @@ export const exportSlotsPDF = ({ tournament, slots = [], players = [] }) => {
     const sortedSlots = [...slots].sort((a, b) => Number(a.order ?? 999) - Number(b.order ?? 999));
     const getSlotPlayers = (s) => {
         const isUnsoldSlot = Boolean(s.isDefaultUnsold || s.slotType === 'unsold');
-        return players.filter(p => p.slotId === s._id || p.slotId === s.id || (isUnsoldSlot && p.status === 'unsold'));
+        return sortSlotPlayers(players.filter(p => p.slotId === s._id || p.slotId === s.id || (isUnsoldSlot && p.status === 'unsold')));
     };
     const getSlotBaseLabel = (s) => (s.isDefaultUnsold || s.slotType === 'unsold' || s.basePrice == null) ? 'Player Base' : formatSmallPrice(s.basePrice || 0, isKtoL);
 
@@ -835,7 +835,7 @@ export const exportSlotsCSVClient = ({ tournament, slots = [], players = [] }) =
     const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
     const headers = ['Order', 'SlotName', 'TargetRole', 'BasePrice', 'AssignedPlayersCount', 'PlayerNames'];
     const rows = slots.map((s, idx) => {
-        const sp = players.filter(p => p.slotId === s._id || p.slotId === s.id);
+        const sp = sortSlotPlayers(players.filter(p => p.slotId === s._id || p.slotId === s.id));
         return [s.order ?? idx + 1, `"${(s.name || '').replace(/"/g, '""')}"`, `"${(s.role || 'Batsman').replace(/"/g, '""')}"`, Number(s.basePrice || 0), sp.length, `"${sp.map(p => p.name).join('; ').replace(/"/g, '""')}"`];
     });
     downloadCSV([headers.join(','), ...rows.map(r => r.join(','))].join('\n'), `${safeName}_Slots_Report.csv`);

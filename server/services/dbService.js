@@ -2311,8 +2311,8 @@ const db = {
         state.players.forEach(p => {
             if (playerIds.includes(p._id) && p.tournamentId === tournamentId) {
                 p.slotId = slotId;
-                // Auto-set base price from slot only if slot has a fixed basePrice (not default unsold slot)
-                if (slot.basePrice && !slot.isDefaultUnsold) {
+                // Auto-set base price from slot only if slot has a fixed basePrice (not default unsold slot) and player is not already sold
+                if (slot.basePrice && !slot.isDefaultUnsold && p.status !== 'sold') {
                     p.basePrice = slot.basePrice;
                     p.currentBid = slot.basePrice;
                 }
@@ -2327,6 +2327,72 @@ const db = {
             }
         }
         return { slot, updatedCount: updatedPlayers.length, players: updatedPlayers };
+    },
+
+    async reorderSlotPlayers(tournamentId, slotId, playerIds = []) {
+        const state = readData();
+        const orderMap = new Map();
+        (Array.isArray(playerIds) ? playerIds : []).forEach((pid, idx) => {
+            if (pid && !orderMap.has(String(pid))) {
+                orderMap.set(String(pid), idx);
+            }
+        });
+
+        const updatedPlayers = [];
+        let fallbackIdx = orderMap.size;
+        (state.players || []).forEach(p => {
+            if (p.tournamentId === tournamentId && p.slotId === slotId) {
+                const pid = String(p._id || p.id);
+                const newOrder = orderMap.has(pid) ? orderMap.get(pid) : fallbackIdx++;
+                p.stats = { ...(p.stats || {}), slotOrder: newOrder };
+                updatedPlayers.push(p);
+            }
+        });
+
+        writeData(state);
+        if (supabase && updatedPlayers.length > 0) {
+            for (const p of updatedPlayers) {
+                await supaSync.updatePlayer(p._id, { stats: p.stats });
+            }
+        }
+        return { slotId, updatedCount: updatedPlayers.length };
+    },
+
+    async reorderTeamPlayers(teamId, playerIds = []) {
+        const state = readData();
+        const team = (state.teams || []).find(t => t._id === teamId || t.id === teamId);
+        if (!team) throw new Error('Team not found');
+
+        const orderedIds = (Array.isArray(playerIds) ? playerIds : []).map(String);
+        const orderMap = new Map();
+        orderedIds.forEach((pid, idx) => {
+            if (pid && !orderMap.has(pid)) orderMap.set(pid, idx);
+        });
+
+        // Preserve any existing team.players not in orderedIds at the end
+        const existingIds = Array.isArray(team.players) ? team.players.map(String) : [];
+        const remainingIds = existingIds.filter(pid => !orderMap.has(pid));
+        team.players = [...orderedIds, ...remainingIds];
+
+        const updatedPlayers = [];
+        let fallbackIdx = orderMap.size;
+        (state.players || []).forEach(p => {
+            if ((p.soldToTeamId === teamId || p.soldToTeamId === team._id) && p.status === 'sold') {
+                const pid = String(p._id || p.id);
+                const newOrder = orderMap.has(pid) ? orderMap.get(pid) : fallbackIdx++;
+                p.stats = { ...(p.stats || {}), teamOrder: newOrder };
+                updatedPlayers.push(p);
+            }
+        });
+
+        writeData(state);
+        if (supabase) {
+            await supaSync.updateTeam(team._id, { players: team.players });
+            for (const p of updatedPlayers) {
+                await supaSync.updatePlayer(p._id, { stats: p.stats });
+            }
+        }
+        return { team, updatedCount: updatedPlayers.length };
     },
 
     // --- CSV EXPORT FEED ---

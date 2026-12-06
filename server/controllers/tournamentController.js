@@ -250,6 +250,17 @@ const assignPlayersToTournamentSlot = async (req, res) => {
     }
 };
 
+const reorderTournamentSlotPlayers = async (req, res) => {
+    try {
+        const { id, slotId } = req.params;
+        const { playerIds } = req.body;
+        const result = await db.reorderSlotPlayers(id, slotId, playerIds);
+        res.json({ message: 'Slot player order updated', ...result });
+    } catch (error) {
+        res.status(400).json({ message: error.message });
+    }
+};
+
 const reopenUnsoldPlayersToSlot = async (req, res) => {
     try {
         const { id } = req.params;
@@ -501,6 +512,7 @@ module.exports = {
     updateTournamentSlot,
     deleteTournamentSlot,
     assignPlayersToTournamentSlot,
+    reorderTournamentSlotPlayers,
     reopenUnsoldPlayersToSlot,
     exportTournamentPlayersCSV,
     exportTournamentSummaryCSV,

@@ -51,7 +51,7 @@ import { apiFetch } from '../lib/api';
 import { getBudgetUnits, getBidIncrement } from '../lib/currency';
 import { toast } from '../lib/toast';
 import { handleExportCSVAction } from '../lib/csvExport';
-import { sortSoldPlayersChronologically } from '../lib/playerOrder';
+import { sortSoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
 import { useAppTheme, useThemedStyles } from '../lib/theme';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from './voice/VoiceChatPanel';
@@ -1358,11 +1358,11 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                             slots.map(slot => {
                                 const isUnsoldSlot = slot.isDefaultUnsold || slot.slotType === 'unsold';
                                 const isCurrent = activeSlotId === slot._id;
-                                let sPlayers = players.filter(p =>
+                                let sPlayers = sortSlotPlayers(players.filter(p =>
                                     p.slotId === slot._id ||
                                     (p as any).originalSlotId === slot._id ||
                                     (isUnsoldSlot && (p.slotId === slot._id || p.status === 'unsold'))
-                                );
+                                ));
 
                                 const q = slotAdminSearch.trim().toLowerCase();
                                 if (q) {
@@ -2851,6 +2851,10 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                     {teams.map((t: any) => {
                                         const isSelected = directSellTeamId === t._id;
                                         const remaining = ((Number(t.budget) || 100) - (Number(t.spent) || 0)).toFixed(2);
+                                        const tPlayers = players.filter((p: any) => p.soldToTeamId === t._id || p.soldToTeamId === t.id);
+                                        const hasCap = t.isOwnerCaptain && !tPlayers.some((p: any) => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
+                                        const squadCount = tPlayers.length + (hasCap ? 1 : 0);
+                                        const maxLimit = tournament?.squadSizeLimit || 25;
                                         return (
                                             <TouchableOpacity
                                                 key={t._id}
@@ -2863,14 +2867,14 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                                     borderColor: isSelected ? '#059669' : '#e2e8f0',
                                                     backgroundColor: isSelected ? '#ecfdf5' : '#ffffff',
                                                     alignItems: 'center',
-                                                    minWidth: 100
+                                                    minWidth: 112
                                                 }}
                                             >
                                                 <Text style={{ fontSize: 12, fontWeight: '800', color: isSelected ? '#047857' : '#1e293b' }} numberOfLines={1}>
                                                     {t.name}
                                                 </Text>
                                                 <Text style={{ fontSize: 10, fontWeight: '600', color: isSelected ? '#059669' : '#64748b', marginTop: 2 }}>
-                                                    Purse: ₹{remaining} {largeUnit}
+                                                    ₹{remaining} {largeUnit} • {squadCount}/{maxLimit}
                                                 </Text>
                                             </TouchableOpacity>
                                         );

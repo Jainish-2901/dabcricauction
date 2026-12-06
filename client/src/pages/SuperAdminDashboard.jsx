@@ -3,7 +3,7 @@ import {
     Plus, Trash2, Edit, Users, Trophy, Settings, LogOut, Shield, 
     User, Layers, PlayCircle, Key, Eye, FileText, ExternalLink, Copy, Check,
     Sparkles, Radio, ChevronRight, Activity, ArrowRight, Crown, X, Download, Search,
-    HeartPulse, ArrowLeftRight, RotateCcw, Gavel, Clock
+    HeartPulse, ArrowLeftRight, RotateCcw, Gavel, Clock, GripVertical, ArrowUp, ArrowDown
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -91,6 +91,7 @@ const SuperAdminDashboard = () => {
     const [showTradeModal, setShowTradeModal] = useState(false);
     const [transfers, setTransfers] = useState([]);
     const [selectedTeamForRoster, setSelectedTeamForRoster] = useState(null);
+    const [draggedRosterIdx, setDraggedRosterIdx] = useState(null);
 
     const [showDirectSellModal, setShowDirectSellModal] = useState(false);
     const [directSellPlayer, setDirectSellPlayer] = useState(null);
@@ -772,11 +773,76 @@ const SuperAdminDashboard = () => {
                                     );
                                 }
 
+                                const handleReorderTeamRoster = async (fromIdx, toIdx) => {
+                                    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || toIdx >= teamSquad.length) return;
+                                    const reordered = [...teamSquad];
+                                    const [moved] = reordered.splice(fromIdx, 1);
+                                    reordered.splice(toIdx, 0, moved);
+                                    const orderedIds = reordered.map(p => p._id);
+                                    const orderMap = new Map(orderedIds.map((pid, idx) => [pid, idx]));
+                                    const targetTeamId = selectedTeamForRoster._id || selectedTeamForRoster.id;
+
+                                    setPlayers(prev => prev.map(p => (
+                                        orderMap.has(p._id)
+                                            ? { ...p, stats: { ...(p.stats || {}), teamOrder: orderMap.get(p._id) } }
+                                            : p
+                                    )));
+                                    setTeams(prev => prev.map(t => (
+                                        (t._id === targetTeamId || t.id === targetTeamId)
+                                            ? { ...t, players: orderedIds }
+                                            : t
+                                    )));
+                                    setSelectedTeamForRoster(prev => prev ? { ...prev, players: orderedIds } : prev);
+
+                                    try {
+                                        await axios.put(`/api/teams/${targetTeamId}/reorder`, { playerIds: orderedIds });
+                                        toast.success('Team roster order saved!');
+                                    } catch (err) {
+                                        toast.error(err.response?.data?.message || 'Failed to save roster order');
+                                        fetchPlayers();
+                                        fetchTeams();
+                                    }
+                                };
+
                                 return teamSquad.map((player, idx) => {
                                     const isCap = player.isCaptain || player.isDirectOwnerCaptain || String(player._id || '').startsWith('pl_cap_') || String(player._id || '').startsWith('owner_cap_');
                                     return (
-                                    <div key={player._id || idx} className="p-3 sm:p-3.5 bg-white border border-slate-200/90 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs hover:border-blue-300 transition-all">
-                                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                                    <div
+                                        key={player._id || idx}
+                                        draggable
+                                        onDragStart={() => setDraggedRosterIdx(idx)}
+                                        onDragOver={(e) => e.preventDefault()}
+                                        onDrop={() => {
+                                            if (draggedRosterIdx !== null && draggedRosterIdx !== idx) {
+                                                handleReorderTeamRoster(draggedRosterIdx, idx);
+                                            }
+                                            setDraggedRosterIdx(null);
+                                        }}
+                                        onDragEnd={() => setDraggedRosterIdx(null)}
+                                        className={`p-3 sm:p-3.5 bg-white border rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs transition-all cursor-grab active:cursor-grabbing ${draggedRosterIdx === idx ? 'border-blue-500 bg-blue-50/40 opacity-60' : 'border-slate-200/90 hover:border-blue-300'}`}
+                                    >
+                                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                            <GripVertical className="w-4 h-4 text-slate-400 shrink-0" />
+                                            <div className="flex flex-col gap-0.5 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleReorderTeamRoster(idx, idx - 1)}
+                                                    disabled={idx === 0}
+                                                    className="p-0.5 rounded border border-slate-200 text-slate-500 hover:text-blue-700 disabled:opacity-30"
+                                                    title="Move Up"
+                                                >
+                                                    <ArrowUp className="w-2.5 h-2.5" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleReorderTeamRoster(idx, idx + 1)}
+                                                    disabled={idx === teamSquad.length - 1}
+                                                    className="p-0.5 rounded border border-slate-200 text-slate-500 hover:text-blue-700 disabled:opacity-30"
+                                                    title="Move Down"
+                                                >
+                                                    <ArrowDown className="w-2.5 h-2.5" />
+                                                </button>
+                                            </div>
                                             <div className="w-10 h-10 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200 flex items-center justify-center">
                                                 <SafeImage
                                                     src={player.image}
@@ -2557,7 +2623,10 @@ const SuperAdminDashboard = () => {
                                     {teams.map(t => {
                                         const remaining = ((Number(t.budget) || 100) - (Number(t.spent) || 0)).toFixed(2);
                                         const maxLimit = selectedTournament?.squadSizeLimit || 25;
-                                        const squadCount = (t.players || []).length;
+                                        const teamIdVal = t._id || t.id;
+                                        const tPlayers = players.filter(p => p.soldToTeamId === teamIdVal);
+                                        const hasCap = t.isOwnerCaptain && !tPlayers.some(p => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
+                                        const squadCount = tPlayers.length + (hasCap ? 1 : 0);
                                         return (
                                             <option key={t._id} value={t._id}>
                                                 {t.name} (Purse: ₹{remaining} {largeUnit} • Squad: {squadCount}/{maxLimit})

@@ -253,6 +253,10 @@ const sortSoldPlayersChronologically = (list, team = null) => {
         });
     }
     return [...(list || [])].sort((a, b) => {
+        const aOrd = typeof a?.stats?.teamOrder === 'number' ? a.stats.teamOrder : Number.MAX_SAFE_INTEGER;
+        const bOrd = typeof b?.stats?.teamOrder === 'number' ? b.stats.teamOrder : Number.MAX_SAFE_INTEGER;
+        if (aOrd !== bOrd) return aOrd - bOrd;
+
         const aSold = a?.soldAt || a?.stats?.soldAt;
         const bSold = b?.soldAt || b?.stats?.soldAt;
         const aTime = aSold ? new Date(aSold).getTime() : 0;
@@ -270,6 +274,15 @@ const sortSoldPlayersChronologically = (list, team = null) => {
         const aUpd = a?.updatedAt ? new Date(a.updatedAt).getTime() : 0;
         const bUpd = b?.updatedAt ? new Date(b.updatedAt).getTime() : 0;
         return aUpd - bUpd;
+    });
+};
+
+const sortSlotPlayers = (list = []) => {
+    return [...(list || [])].sort((a, b) => {
+        const aOrd = typeof a?.stats?.slotOrder === 'number' ? a.stats.slotOrder : Number.MAX_SAFE_INTEGER;
+        const bOrd = typeof b?.stats?.slotOrder === 'number' ? b.stats.slotOrder : Number.MAX_SAFE_INTEGER;
+        if (aOrd !== bOrd) return aOrd - bOrd;
+        return 0;
     });
 };
 
@@ -718,7 +731,7 @@ const generateSlotsExcelBuffer = async (tournamentId) => {
     );
 
     const overviewRows = slots.map((s, idx) => {
-        const sPlayers = players.filter(p => p.slotId === s._id || p.slotId === s.id);
+        const sPlayers = sortSlotPlayers(players.filter(p => p.slotId === s._id || p.slotId === s.id));
         return [
             s.order ?? idx + 1,
             s.name || '',
@@ -739,7 +752,7 @@ const generateSlotsExcelBuffer = async (tournamentId) => {
     );
 
     slots.forEach((s, idx) => {
-        const sPlayers = players.filter(p => p.slotId === s._id || p.slotId === s.id);
+        const sPlayers = sortSlotPlayers(players.filter(p => p.slotId === s._id || p.slotId === s.id));
         const ws = wb.addWorksheet(sanitizeSheetName(`${idx + 1}. ${s.name}`, usedSheets), { views: [{ state: 'frozen', ySplit: 4 }] });
         styleBanner(
             ws,
@@ -1038,7 +1051,7 @@ const generateSlotsPDFBuffer = async (tournamentId) => {
     );
 
     const overviewBody = slots.map((s, idx) => {
-        const sPlayers = players.filter(p => p.slotId === s._id || p.slotId === s.id);
+        const sPlayers = sortSlotPlayers(players.filter(p => p.slotId === s._id || p.slotId === s.id));
         return [
             s.order ?? idx + 1,
             s.name,
@@ -1061,7 +1074,7 @@ const generateSlotsPDFBuffer = async (tournamentId) => {
     });
 
     slots.forEach((s) => {
-        const sPlayers = players.filter(p => p.slotId === s._id || p.slotId === s.id);
+        const sPlayers = sortSlotPlayers(players.filter(p => p.slotId === s._id || p.slotId === s.id));
         if (sPlayers.length === 0) return;
         const nextY = (doc.lastAutoTable?.finalY || 40) + 10;
         if (nextY > 250) doc.addPage();
@@ -1113,7 +1126,7 @@ const exportSlotsCSV = async (tournamentId) => {
     const { slots, players } = await loadTournamentBundle(tournamentId);
     const headers = ['Order', 'SlotName', 'TargetRole', 'BasePrice', 'AssignedPlayersCount', 'PlayerNames'];
     const rows = slots.map((s, idx) => {
-        const sPlayers = players.filter(p => p.slotId === s._id || p.slotId === s.id);
+        const sPlayers = sortSlotPlayers(players.filter(p => p.slotId === s._id || p.slotId === s.id));
         return [
             s.order ?? idx + 1,
             csvCell(s.name),

@@ -95,4 +95,14 @@ const deleteTeam = async (req, res) => {
     }
 };
 
-module.exports = { createTeam, getTeamsByTournament, updateTeam, deleteTeam };
+const reorderTeamRoster = async (req, res) => {
+    try {
+        const { playerIds } = req.body;
+        const result = await db.reorderTeamPlayers(req.params.id, playerIds);
+        res.json({ message: 'Team roster order updated', ...result });
+    } catch (error) {
+        res.status(400).json({ message: error.message });
+    }
+};
+
+module.exports = { createTeam, getTeamsByTournament, updateTeam, deleteTeam, reorderTeamRoster };

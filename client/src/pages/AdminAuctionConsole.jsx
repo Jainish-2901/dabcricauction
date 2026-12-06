@@ -11,7 +11,7 @@ import { getBudgetUnits, getBidIncrement } from '../utils/currency';
 import SafeImage from '../components/SafeImage';
 import { exportTournamentSummaryCSVClient, exportTournamentPlayersCSVClient } from '../utils/csvExport';
 import { exportTournamentSummaryExcel, exportTournamentSummaryPDF } from '../utils/reportExporter';
-import { sortSoldPlayersChronologically } from '../utils/playerOrder';
+import { sortSoldPlayersChronologically, sortSlotPlayers } from '../utils/playerOrder';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from '../components/voice/VoiceChatPanel';
 
@@ -2115,11 +2115,11 @@ const AdminAuctionConsole = () => {
                                     slots.map(slot => {
                                         const isUnsoldSlot = slot.isDefaultUnsold || slot.slotType === 'unsold';
                                         const isCurrent = activeSlotId === slot._id;
-                                        let sPlayers = players.filter(p =>
+                                        let sPlayers = sortSlotPlayers(players.filter(p =>
                                             p.slotId === slot._id ||
                                             p.originalSlotId === slot._id ||
                                             (isUnsoldSlot && (p.slotId === slot._id || p.status === 'unsold'))
-                                        );
+                                        ));
 
                                         const q = slotConsoleSearch.trim().toLowerCase();
                                         if (q) {
@@ -3126,8 +3126,10 @@ const AdminAuctionConsole = () => {
                                     {(Array.isArray(teams) ? teams : []).map(t => {
                                         const remaining = ((Number(t.budget) || 100) - (Number(t.spent) || 0)).toFixed(2);
                                         const maxLimit = tournament?.squadSizeLimit || 25;
-                                        const squadCount = (Array.isArray(t?.players) ? t.players : []).length;
                                         const teamIdVal = t._id || t.id;
+                                        const tPlayers = (Array.isArray(players) ? players : []).filter(p => p.soldToTeamId === teamIdVal);
+                                        const hasCap = t.isOwnerCaptain && !tPlayers.some(p => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
+                                        const squadCount = tPlayers.length + (hasCap ? 1 : 0);
                                         return (
                                             <option key={teamIdVal} value={teamIdVal}>
                                                 {t.name} (Purse: ₹{remaining} {largeUnit} • Squad: {squadCount}/{maxLimit})

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { X, Plus, Trash2, Edit2, Layers, Check, ArrowRight, UserCheck, Shield, Sparkles, Search, Filter, Download, Upload, FileText } from 'lucide-react';
+import { X, Plus, Trash2, Edit2, Layers, Check, ArrowRight, UserCheck, Shield, Sparkles, Search, Filter, Download, Upload, FileText, GripVertical, ArrowUp, ArrowDown } from 'lucide-react';
 import { getBudgetUnits, parseSmartBasePrice, formatCurrencyPrice, formatCurrencyPriceParts } from '../utils/currency';
+import { sortSlotPlayers } from '../utils/playerOrder';
 import toast from '../lib/toast';
 import ExportReportModal from './ExportReportModal';
 import {
@@ -23,6 +24,7 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
     const [newSlotBasePrice, setNewSlotBasePrice] = useState(isKtoL ? '20' : '100');
     
     // Filter & Search states
+    const [draggedSlotIdx, setDraggedSlotIdx] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [roleFilter, setRoleFilter] = useState('ALL');
 
@@ -329,16 +331,43 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
 
     if (!isOpen && !embedded) return null;
 
-    const assignedPlayers = selectedSlot ? players.filter(p => p.slotId === selectedSlot._id) : [];
-    // Strict requirement: A player who is already shifted to ANY slot (p.slotId) MUST NOT show in pending list!
-    // Also, Captains (p.isCaptain) and already sold players (p.status === 'sold') are already retained and must not show in pending slots.
+    const assignedPlayers = selectedSlot ? sortSlotPlayers(players.filter(p => p.slotId === selectedSlot._id)) : [];
+    // Strict requirement: A player who is already shifted to ANY slot (p.slotId) MUST NOT show in unassigned list!
+    // Captains (p.isCaptain) are excluded, while Sold players CAN be added to slots too.
     const unassignedPlayers = players.filter(p => {
         if (p.slotId) return false;
-        if (p.isCaptain || p.status === 'sold') return false;
+        if (p.isCaptain) return false;
         if (roleFilter !== 'ALL' && p.category !== roleFilter) return false;
         if (searchQuery.trim() && !p.name.toLowerCase().includes(searchQuery.toLowerCase().trim())) return false;
         return true;
     });
+
+    const handleReorderSlotPlayers = async (fromIdx, toIdx) => {
+        if (!selectedSlot || fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || toIdx >= assignedPlayers.length) return;
+        const reordered = [...assignedPlayers];
+        const [moved] = reordered.splice(fromIdx, 1);
+        reordered.splice(toIdx, 0, moved);
+        const orderedIds = reordered.map(p => p._id);
+        const orderMap = new Map(orderedIds.map((pid, idx) => [pid, idx]));
+
+        // Optimistic UI update
+        setPlayers(prev => prev.map(p => (
+            orderMap.has(p._id)
+                ? { ...p, stats: { ...(p.stats || {}), slotOrder: orderMap.get(p._id) } }
+                : p
+        )));
+
+        try {
+            await axios.put(`/api/tournaments/${activeTournamentId}/slots/${selectedSlot._id}/reorder`, {
+                playerIds: orderedIds
+            });
+            toast.success('Slot player order saved!');
+            if (onUpdated) onUpdated();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to save slot order');
+            fetchAllData();
+        }
+    };
 
     return (
         <div className={embedded ? "w-full font-sans" : "fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 font-sans"}>
@@ -598,18 +627,53 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                                                 No players shifted into this slot yet. Click "+ Shift into Slot" below.
                                             </p>
                                         ) : (
-                                            assignedPlayers.map(p => (
-                                                <div key={p._id} className="p-2.5 bg-white border border-slate-200 rounded-xl flex items-center justify-between text-xs">
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                                                        <span className="font-extrabold text-slate-900">{p.name}</span>
-                                                        <span className="text-slate-400">({p.category})</span>
+                                            assignedPlayers.map((p, idx) => (
+                                                <div
+                                                    key={p._id}
+                                                    draggable
+                                                    onDragStart={() => setDraggedSlotIdx(idx)}
+                                                    onDragOver={(e) => e.preventDefault()}
+                                                    onDrop={() => {
+                                                        if (draggedSlotIdx !== null && draggedSlotIdx !== idx) {
+                                                            handleReorderSlotPlayers(draggedSlotIdx, idx);
+                                                        }
+                                                        setDraggedSlotIdx(null);
+                                                    }}
+                                                    onDragEnd={() => setDraggedSlotIdx(null)}
+                                                    className={`p-2.5 bg-white border rounded-xl flex items-center justify-between gap-2 text-xs cursor-grab active:cursor-grabbing transition-all ${draggedSlotIdx === idx ? 'border-purple-500 bg-purple-50/40 opacity-60' : 'border-slate-200 hover:border-purple-300'}`}
+                                                >
+                                                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                                                        <GripVertical className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                                        <span className="text-[10px] font-black text-slate-400 w-4 shrink-0">{idx + 1}.</span>
+                                                        <span className="font-extrabold text-slate-900 truncate">{p.name}</span>
+                                                        <span className="text-slate-400 shrink-0">({p.category})</span>
+                                                        {p.status === 'sold' && (
+                                                            <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 text-[9px] font-black rounded uppercase shrink-0">SOLD</span>
+                                                        )}
                                                     </div>
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="font-mono font-black text-purple-700">{formatCurrencyPrice(p.basePrice, tournament?.budgetScale)}</span>
+                                                    <div className="flex items-center gap-1.5 shrink-0">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleReorderSlotPlayers(idx, idx - 1)}
+                                                            disabled={idx === 0}
+                                                            className="p-1 rounded-md border border-slate-200 text-slate-500 hover:text-purple-700 hover:border-purple-300 disabled:opacity-30"
+                                                            title="Move Up"
+                                                        >
+                                                            <ArrowUp className="w-3 h-3" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleReorderSlotPlayers(idx, idx + 1)}
+                                                            disabled={idx === assignedPlayers.length - 1}
+                                                            className="p-1 rounded-md border border-slate-200 text-slate-500 hover:text-purple-700 hover:border-purple-300 disabled:opacity-30"
+                                                            title="Move Down"
+                                                        >
+                                                            <ArrowDown className="w-3 h-3" />
+                                                        </button>
+                                                        <span className="font-mono font-black text-purple-700 ml-1">{formatCurrencyPrice(p.basePrice, tournament?.budgetScale)}</span>
                                                         <button
                                                             onClick={() => handleRemoveFromSlot(p)}
-                                                            className="text-slate-400 hover:text-rose-600 text-[11px] font-bold"
+                                                            className="text-slate-400 hover:text-rose-600 text-[11px] font-bold ml-1"
                                                         >
                                                             Remove
                                                         </button>
@@ -664,17 +728,20 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                                     <div className="space-y-1.5 max-h-56 overflow-y-auto">
                                         {unassignedPlayers.length === 0 ? (
                                             <div className="p-4 bg-slate-50 border border-dashed border-slate-200 rounded-xl text-center text-xs text-slate-400 italic">
-                                                {players.filter(p => !p.slotId && !p.isCaptain && p.status !== 'sold').length === 0 
+                                                {players.filter(p => !p.slotId && !p.isCaptain).length === 0 
                                                     ? '🎉 All players have been shifted to slots!' 
                                                     : 'No unassigned players match this search/filter.'}
                                             </div>
                                         ) : (
                                             unassignedPlayers.map(p => (
-                                                <div key={p._id} className="p-2.5 bg-slate-50 hover:bg-white border border-slate-200/80 hover:border-purple-300 rounded-xl flex items-center justify-between text-xs transition-all">
-                                                    <div>
+                                                <div key={p._id} className="p-2.5 bg-slate-50 hover:bg-white border border-slate-200/80 hover:border-purple-300 rounded-xl flex items-center justify-between gap-2 text-xs transition-all">
+                                                    <div className="min-w-0 flex-1 flex items-center flex-wrap gap-1.5">
                                                         <span className="font-bold text-slate-900">{p.name}</span>
-                                                        <span className="text-slate-400 text-[11px] ml-1.5">• {p.category}</span>
-                                                        <span className="text-slate-400 text-[11px] ml-1.5">• Current: {formatCurrencyPrice(p.basePrice || 0, tournament?.budgetScale)}</span>
+                                                        <span className="text-slate-400 text-[11px]">• {p.category}</span>
+                                                        <span className="text-slate-400 text-[11px]">• Current: {formatCurrencyPrice(p.basePrice || 0, tournament?.budgetScale)}</span>
+                                                        {p.status === 'sold' && (
+                                                            <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 text-[9px] font-black rounded uppercase">SOLD</span>
+                                                        )}
                                                     </div>
                                                     <button
                                                         onClick={() => handleShiftPlayerToSlot(p, selectedSlot)}

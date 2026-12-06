@@ -47,6 +47,7 @@ interface ManageCredentialsModalProps {
     tournaments?: any[];
     onSelectTournament?: (t: any) => void;
     teams?: any[];
+    initialEditCred?: any;
     onUpdated?: () => void;
     onClose: () => void;
 }
@@ -57,6 +58,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
     tournaments = [],
     onSelectTournament,
     teams = [],
+    initialEditCred,
     onUpdated,
     onClose
 }) => {
@@ -82,6 +84,12 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
             setCurrentTournament(tournaments[0]);
         }
     }, [tournament, tournaments]);
+
+    useEffect(() => {
+        if (visible && initialEditCred) {
+            handleOpenEdit(initialEditCred);
+        }
+    }, [visible, initialEditCred]);
 
     // Add / Edit Form Modal
     const [formVisible, setFormVisible] = useState(false);

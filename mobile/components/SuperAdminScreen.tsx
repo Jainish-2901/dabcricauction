@@ -61,7 +61,9 @@ import {
     Calendar,
     Clock,
     Gavel,
-    Download
+    Download,
+    ArrowUp,
+    ArrowDown
 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ExpoClipboard from 'expo-clipboard';
@@ -78,7 +80,7 @@ import { getBudgetUnits, parseSmartBasePrice } from '../lib/currency';
 import { checkForAppUpdates } from '../lib/updateManager';
 import { toast, ToastOverlay } from '../lib/toast';
 import { handleExportCSVAction, SLOTS_TEMPLATE_CSV, buildSlotsAssignmentTemplateCSV, parseSlotImportCSV } from '../lib/csvExport';
-import { sortSoldPlayersChronologically } from '../lib/playerOrder';
+import { sortSoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
 import { useAppTheme, useThemedStyles } from '../lib/theme';
 import { buildPublicAuctionShareMessage, buildPlayerRegShareMessage } from '../lib/shareLinks';
 
@@ -132,6 +134,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     const { largeUnit, smallUnit, largeName, smallName, isKtoL, formatAmount, formatPrice } = getBudgetUnits(selectedTournament);
     const [hubModalVisible, setHubModalVisible] = useState(false);
     const [credentialsModalVisible, setCredentialsModalVisible] = useState(false);
+    const [initialEditCred, setInitialEditCred] = useState<any>(null);
     const [tourneyDropdownVisible, setTourneyDropdownVisible] = useState(false);
     const [activeTab, setActiveTab] = useState<SuperAdminTab>('tournaments');
 
@@ -1384,14 +1387,59 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     });
 
     // For Slots Tab
-    const assignedPlayersInSelectedSlot = selectedSlot ? players.filter(p => p.slotId === selectedSlot._id) : [];
+    const assignedPlayersInSelectedSlot = selectedSlot ? sortSlotPlayers(players.filter(p => p.slotId === selectedSlot._id)) : [];
     const pendingUnslottedPlayers = players.filter(p => {
         if (p.slotId) return false;
-        if (p.isCaptain || p.status === 'sold') return false;
+        if (p.isCaptain) return false;
         if (slotRoleFilter !== 'ALL' && p.category !== slotRoleFilter) return false;
         if (slotSearchQuery.trim() && !p.name.toLowerCase().includes(slotSearchQuery.toLowerCase().trim())) return false;
         return true;
     });
+
+    const handleReorderSlotPlayersMobile = async (fromIdx: number, toIdx: number) => {
+        if (!selectedSlot || !selectedTournament?._id) return;
+        if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || toIdx >= assignedPlayersInSelectedSlot.length) return;
+        const reordered = [...assignedPlayersInSelectedSlot];
+        const [moved] = reordered.splice(fromIdx, 1);
+        reordered.splice(toIdx, 0, moved);
+        const orderedIds = reordered.map(p => p._id);
+        const orderMap = new Map(orderedIds.map((pid, idx) => [pid, idx]));
+        setPlayers(prev => prev.map(p => (orderMap.has(p._id) ? { ...p, stats: { ...(p.stats || {}), slotOrder: orderMap.get(p._id) } } : p)));
+        try {
+            await apiFetch(`/api/tournaments/${selectedTournament._id}/slots/${selectedSlot._id}/reorder`, {
+                method: 'PUT',
+                body: JSON.stringify({ playerIds: orderedIds })
+            });
+            toast.success('Order Saved', 'Slot player position updated.');
+        } catch (err: any) {
+            toast.error('Reorder Failed', err.message || 'Could not save slot order');
+            fetchTournamentDetails(selectedTournament._id);
+        }
+    };
+
+    const handleReorderTeamRosterMobile = async (squadList: any[], fromIdx: number, toIdx: number) => {
+        if (!viewingSquadTeam) return;
+        if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || toIdx >= squadList.length) return;
+        const reordered = [...squadList];
+        const [moved] = reordered.splice(fromIdx, 1);
+        reordered.splice(toIdx, 0, moved);
+        const orderedIds = reordered.map(p => p._id);
+        const orderMap = new Map(orderedIds.map((pid, idx) => [pid, idx]));
+        const targetTeamId = viewingSquadTeam._id || viewingSquadTeam.id;
+        setPlayers(prev => prev.map(p => (orderMap.has(p._id) ? { ...p, stats: { ...(p.stats || {}), teamOrder: orderMap.get(p._id) } } : p)));
+        setTeams(prev => prev.map(t => ((t._id === targetTeamId || t.id === targetTeamId) ? { ...t, players: orderedIds } : t)));
+        setViewingSquadTeam((prev: any) => prev ? { ...prev, players: orderedIds } : prev);
+        try {
+            await apiFetch(`/api/teams/${targetTeamId}/reorder`, {
+                method: 'PUT',
+                body: JSON.stringify({ playerIds: orderedIds })
+            });
+            toast.success('Order Saved', 'Team roster position updated.');
+        } catch (err: any) {
+            toast.error('Reorder Failed', err.message || 'Could not save roster order');
+            if (selectedTournament?._id) fetchTournamentDetails(selectedTournament._id);
+        }
+    };
 
     const webBaseUrl = process.env.EXPO_PUBLIC_WEB_URL || 'https://dabcricauction.vercel.app';
     const spectatorUrl = `${webBaseUrl}/auction/${selectedTournament?._id || ''}`;
@@ -2663,10 +2711,26 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                             <Text style={styles.emptySlotText}>No players shifted into this slot yet. Shift players from pending pool below.</Text>
                                         </View>
                                     ) : (
-                                        assignedPlayersInSelectedSlot.map(p => (
+                                        assignedPlayersInSelectedSlot.map((p, idx) => (
                                             <View key={p._id} style={styles.assignedPlayerRow}>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 6 }}>
+                                                    <TouchableOpacity
+                                                        onPress={() => handleReorderSlotPlayersMobile(idx, idx - 1)}
+                                                        disabled={idx === 0}
+                                                        style={{ padding: 4, borderRadius: 6, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, opacity: idx === 0 ? 0.3 : 1 }}
+                                                    >
+                                                        <ArrowUp size={11} color={colors.textSecondary} />
+                                                    </TouchableOpacity>
+                                                    <TouchableOpacity
+                                                        onPress={() => handleReorderSlotPlayersMobile(idx, idx + 1)}
+                                                        disabled={idx === assignedPlayersInSelectedSlot.length - 1}
+                                                        style={{ padding: 4, borderRadius: 6, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, opacity: idx === assignedPlayersInSelectedSlot.length - 1 ? 0.3 : 1 }}
+                                                    >
+                                                        <ArrowDown size={11} color={colors.textSecondary} />
+                                                    </TouchableOpacity>
+                                                </View>
                                                 <View style={{ flex: 1 }}>
-                                                    <Text style={styles.assignedPlayerName}>{p.name}</Text>
+                                                    <Text style={styles.assignedPlayerName}>{idx + 1}. {p.name}{p.status === 'sold' ? ' (SOLD)' : ''}</Text>
                                                     <Text style={styles.assignedPlayerMeta}>{p.category} • Base: {formatPrice(p.basePrice)}</Text>
                                                 </View>
                                                 <TouchableOpacity
@@ -2839,9 +2903,9 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                             <Text style={{
                                                                 fontSize: 9,
                                                                 fontWeight: '900',
-                                                                color: isAuctioneer ? '#1d4ed8' : '#92400e'
+                                                                color: isAuctioneer ? '#1d4ed8' : isViewer ? '#047857' : '#92400e'
                                                             }}>
-                                                                {isAuctioneer ? 'AUCTIONEER' : 'TEAM OWNER'}
+                                                                {isAuctioneer ? 'AUCTIONEER' : isViewer ? 'MEMBER' : 'TEAM OWNER'}
                                                             </Text>
                                                         </View>
                                                     </View>
@@ -2877,19 +2941,31 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                     </View>
                                                 </View>
 
-                                                <TouchableOpacity
-                                                    style={styles.copyBtn}
-                                                    onPress={() => handleCopyDetails(
-                                                        `${cred.username} Credentials`,
-                                                        `User: ${cred.username}\nPass: ${cred.plainPassword || ''}`,
-                                                        cred._id
-                                                    )}
-                                                >
-                                                    <Copy size={12} color="#2563eb" />
-                                                    <Text style={styles.copyBtnText}>
-                                                        {copiedKey === cred._id ? 'Copied' : 'Copy'}
-                                                    </Text>
-                                                </TouchableOpacity>
+                                                <View style={{ gap: 6, alignItems: 'flex-end' }}>
+                                                    <TouchableOpacity
+                                                        style={[styles.copyBtn, { backgroundColor: isDark ? '#172554' : '#eff6ff', borderColor: isDark ? '#1e40af' : '#bfdbfe' }]}
+                                                        onPress={() => {
+                                                            setInitialEditCred(cred);
+                                                            setCredentialsModalVisible(true);
+                                                        }}
+                                                    >
+                                                        <Edit2 size={12} color="#2563eb" />
+                                                        <Text style={styles.copyBtnText}>Edit</Text>
+                                                    </TouchableOpacity>
+                                                    <TouchableOpacity
+                                                        style={styles.copyBtn}
+                                                        onPress={() => handleCopyDetails(
+                                                            `${cred.username} Credentials`,
+                                                            `User: ${cred.username}\nPass: ${cred.plainPassword || ''}`,
+                                                            cred._id
+                                                        )}
+                                                    >
+                                                        <Copy size={12} color="#2563eb" />
+                                                        <Text style={styles.copyBtnText}>
+                                                            {copiedKey === cred._id ? 'Copied' : 'Copy'}
+                                                        </Text>
+                                                    </TouchableOpacity>
+                                                </View>
                                             </View>
                                         </View>
                                     );
@@ -3236,12 +3312,29 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                 <View style={styles.emptySlotBox}>
                                     <Text style={styles.emptySlotText}>No auction players bought yet.</Text>
                                 </View>
-                            ) : (
-                                sortSoldPlayersChronologically(
+                            ) : (() => {
+                                const sortedSquad = sortSoldPlayersChronologically(
                                     players.filter(p => p.soldToTeamId === viewingSquadTeam?._id || p.soldToTeamId === viewingSquadTeam?.id),
                                     viewingSquadTeam
-                                ).map(p => (
+                                );
+                                return sortedSquad.map((p, idx) => (
                                     <View key={p._id} style={styles.squadPlayerCard}>
+                                        <View style={{ gap: 4, marginRight: 6 }}>
+                                            <TouchableOpacity
+                                                onPress={() => handleReorderTeamRosterMobile(sortedSquad, idx, idx - 1)}
+                                                disabled={idx === 0}
+                                                style={{ padding: 3, borderRadius: 5, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, opacity: idx === 0 ? 0.3 : 1 }}
+                                            >
+                                                <ArrowUp size={10} color={colors.textSecondary} />
+                                            </TouchableOpacity>
+                                            <TouchableOpacity
+                                                onPress={() => handleReorderTeamRosterMobile(sortedSquad, idx, idx + 1)}
+                                                disabled={idx === sortedSquad.length - 1}
+                                                style={{ padding: 3, borderRadius: 5, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, opacity: idx === sortedSquad.length - 1 ? 0.3 : 1 }}
+                                            >
+                                                <ArrowDown size={10} color={colors.textSecondary} />
+                                            </TouchableOpacity>
+                                        </View>
                                         <View style={{ width: 34, height: 34, borderRadius: 8, overflow: 'hidden', backgroundColor: '#f1f5f9', marginRight: 8, justifyContent: 'center', alignItems: 'center' }}>
                                             <SafeImage
                                                 uri={p.image}
@@ -3288,8 +3381,8 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                             </View>
                                         </View>
                                     </View>
-                                ))
-                            )}
+                                ));
+                            })()}
                         </ScrollView>
                     </View>
                 </View>
@@ -3321,6 +3414,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                 tournaments={tournaments}
                 onSelectTournament={(t) => setSelectedTournament(t)}
                 teams={teams}
+                initialEditCred={initialEditCred}
                 onUpdated={() => {
                     if (selectedTournament?._id) {
                         fetchTournamentDetails(selectedTournament._id);
@@ -3328,6 +3422,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                 }}
                 onClose={() => {
                     setCredentialsModalVisible(false);
+                    setInitialEditCred(null);
                     if (selectedTournament?._id) {
                         fetchTournamentDetails(selectedTournament._id);
                     }
@@ -3470,6 +3565,10 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                     {teams.map((t: any) => {
                                         const isSelected = directSellTeamId === t._id;
                                         const remaining = ((Number(t.budget) || 100) - (Number(t.spent) || 0)).toFixed(2);
+                                        const tPlayers = players.filter((p: any) => p.soldToTeamId === t._id || p.soldToTeamId === t.id);
+                                        const hasCap = t.isOwnerCaptain && !tPlayers.some((p: any) => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
+                                        const squadCount = tPlayers.length + (hasCap ? 1 : 0);
+                                        const maxLimit = selectedTournament?.squadSizeLimit || 25;
                                         return (
                                             <TouchableOpacity
                                                 key={t._id}
@@ -3482,14 +3581,14 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                     borderColor: isSelected ? '#059669' : '#e2e8f0',
                                                     backgroundColor: isSelected ? '#ecfdf5' : '#ffffff',
                                                     alignItems: 'center',
-                                                    minWidth: 100
+                                                    minWidth: 112
                                                 }}
                                             >
                                                 <Text style={{ fontSize: 12, fontWeight: '800', color: isSelected ? '#047857' : '#1e293b' }} numberOfLines={1}>
                                                     {t.name}
                                                 </Text>
                                                 <Text style={{ fontSize: 10, fontWeight: '600', color: isSelected ? '#059669' : '#64748b', marginTop: 2 }}>
-                                                    Purse: ₹{remaining} {largeUnit}
+                                                    ₹{remaining} {largeUnit} • {squadCount}/{maxLimit}
                                                 </Text>
                                             </TouchableOpacity>
                                         );

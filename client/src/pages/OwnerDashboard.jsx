@@ -7,7 +7,7 @@ import socket from '../socket';
 import { getBudgetUnits, getBidIncrement } from '../utils/currency';
 import toast from '../lib/toast';
 import SafeImage from '../components/SafeImage';
-import { sortSoldPlayersChronologically } from '../utils/playerOrder';
+import { sortSoldPlayersChronologically, sortSlotPlayers } from '../utils/playerOrder';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from '../components/voice/VoiceChatPanel';
 
@@ -1198,11 +1198,11 @@ const OwnerDashboard = () => {
                                             {filteredSlots.map(slot => {
                                                 const isUnsoldSlot = slot.isDefaultUnsold || slot.slotType === 'unsold';
                                                 const isActive = tournament?.activeSlotId === slot._id;
-                                                let sPlayers = allPlayers.filter(p =>
+                                                let sPlayers = sortSlotPlayers(allPlayers.filter(p =>
                                                     p.slotId === slot._id ||
                                                     p.originalSlotId === slot._id ||
                                                     (isUnsoldSlot && (p.slotId === slot._id || p.status === 'unsold'))
-                                                );
+                                                ));
 
                                                 if (q) {
                                                     sPlayers = sPlayers.filter(p =>

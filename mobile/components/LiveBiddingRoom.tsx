@@ -18,7 +18,7 @@ import { safeStorage } from '../lib/storage';
 import socket from '../lib/socket';
 import { apiFetch } from '../lib/api';
 import { getBudgetUnits, getBidIncrement } from '../lib/currency';
-import { sortSoldPlayersChronologically } from '../lib/playerOrder';
+import { sortSoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
 import { useAppTheme, useThemedStyles } from '../lib/theme';
 import { toast } from '../lib/toast';
 import SafeImage from './SafeImage';
@@ -1156,11 +1156,11 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                             return filtered.map(slot => {
                                 const isUnsoldSlot = slot.isDefaultUnsold || slot.slotType === 'unsold';
                                 const isActive = tournament?.activeSlotId === slot._id;
-                                let sPlayers = allPlayers.filter(p =>
+                                let sPlayers = sortSlotPlayers(allPlayers.filter(p =>
                                     p.slotId === slot._id ||
                                     (p as any).originalSlotId === slot._id ||
                                     (isUnsoldSlot && (p.slotId === slot._id || p.status === 'unsold'))
-                                );
+                                ));
                                 if (q) {
                                     sPlayers = sPlayers.filter(p => p.name?.toLowerCase().includes(q) || p.category?.toLowerCase().includes(q));
                                 }
