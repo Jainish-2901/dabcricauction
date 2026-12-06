@@ -2947,6 +2947,42 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                             {copiedKey === cred._id ? 'Copied' : 'Copy'}
                                                         </Text>
                                                     </TouchableOpacity>
+                                                    <TouchableOpacity
+                                                        style={[styles.copyBtn, { backgroundColor: isDark ? '#2d1215' : '#fef2f2', borderColor: isDark ? '#7f1d1d' : '#fecaca' }]}
+                                                        onPress={() => {
+                                                            Alert.alert(
+                                                                'Delete Credential',
+                                                                `Delete login "${cred.username}" permanently?`,
+                                                                [
+                                                                    { text: 'Cancel', style: 'cancel' },
+                                                                    {
+                                                                        text: 'Delete',
+                                                                        style: 'destructive',
+                                                                        onPress: async () => {
+                                                                            try {
+                                                                                const res = await apiFetch(`/api/tournaments/${selectedTournament?._id}/credentials/${cred._id}`, {
+                                                                                    method: 'DELETE'
+                                                                                });
+                                                                                if (res.ok) {
+                                                                                    setCredentialsList(prev => prev.filter(c => c._id !== cred._id));
+                                                                                    toast.success('Deleted', `Removed "${cred.username}".`);
+                                                                                    if (selectedTournament?._id) fetchTournamentDetails(selectedTournament._id);
+                                                                                } else {
+                                                                                    const err = await res.json().catch(() => ({}));
+                                                                                    toast.error('Delete Failed', err.message || 'Could not delete credential.');
+                                                                                }
+                                                                            } catch (err: any) {
+                                                                                toast.error('Error', err.message || 'Network error.');
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                ]
+                                                            );
+                                                        }}
+                                                    >
+                                                        <Trash2 size={12} color="#dc2626" />
+                                                        <Text style={[styles.copyBtnText, { color: '#dc2626' }]}>Delete</Text>
+                                                    </TouchableOpacity>
                                                 </View>
                                             </View>
                                         </View>
