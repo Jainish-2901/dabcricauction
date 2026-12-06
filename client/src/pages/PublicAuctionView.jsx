@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { 
-    User, ArrowLeft, Trophy, Clock, Timer, Coffee, Radio, Shield, 
+    User, ArrowLeft, ArrowUp, ArrowDown, Trophy, Clock, Timer, Coffee, Radio, Shield, 
     AlertCircle, Sparkles, Layers, Users, Wallet, ChevronRight, X, ExternalLink, Crown, Search, RotateCcw, Gavel, CheckCircle2
 } from 'lucide-react';
 import socket from '../socket';
@@ -16,6 +16,20 @@ const PublicAuctionView = () => {
     const { tournamentId } = useParams();
     const { user } = useAuth();
     const [tournament, setTournament] = useState(null);
+    const activeSlotCardRef = useRef(null);
+    const activeSlotPillRef = useRef(null);
+    const latestSoldRef = useRef(null);
+    const latestUnsoldRef = useRef(null);
+    const [isScrolledDown, setIsScrolledDown] = useState(false);
+
+    useEffect(() => {
+        const onScroll = () => {
+            setIsScrolledDown(window.scrollY > 220);
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+        return () => window.removeEventListener('scroll', onScroll);
+    }, []);
     const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid } = getBudgetUnits(tournament);
     const [teams, setTeams] = useState([]);
     const [allPlayers, setAllPlayers] = useState([]);
@@ -325,6 +339,24 @@ const PublicAuctionView = () => {
     const isCaptainRecord = (p) => Boolean(p?.isCaptain || p?.isDirectOwnerCaptain || String(p?._id || '').startsWith('pl_cap_') || String(p?._id || '').startsWith('owner_cap_'));
     const soldPlayers = sortSoldPlayersChronologically(allPlayers.filter(p => p.status === 'sold' && !isCaptainRecord(p)));
     const unsoldPlayers = allPlayers.filter(p => p.status === 'unsold' && !isCaptainRecord(p));
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (activeTab === 'slots') {
+                if (activeSlotPillRef.current) {
+                    activeSlotPillRef.current.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }
+                if (activeSlotCardRef.current) {
+                    activeSlotCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            } else if (activeTab === 'sold' && latestSoldRef.current) {
+                latestSoldRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            } else if (activeTab === 'unsold' && latestUnsoldRef.current) {
+                latestUnsoldRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            }
+        }, 120);
+        return () => clearTimeout(timer);
+    }, [activeTab, tournament?.activeSlotId, soldPlayers.length, unsoldPlayers.length]);
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-3 sm:p-4 md:p-8 pb-24 md:pb-8">
@@ -835,8 +867,8 @@ const PublicAuctionView = () => {
                         </div>
 
                         {/* Search & Slot filter */}
-                        <div className="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between mb-5">
-                            <div className="relative flex-1">
+                        <div className="flex flex-col gap-3 mb-5">
+                            <div className="relative w-full md:max-w-md">
                                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                                 <input
                                     type="text"
@@ -847,11 +879,11 @@ const PublicAuctionView = () => {
                                 />
                             </div>
                             {slots.length > 0 && (
-                                <div className="flex gap-1.5 overflow-x-auto pb-1 text-xs shrink-0 max-w-full">
+                                <div className="flex gap-1.5 overflow-x-auto md:flex-wrap no-scrollbar pb-0.5 text-xs w-full">
                                     <button
                                         type="button"
                                         onClick={() => setSelectedSlotFilter('all')}
-                                        className={`px-3 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer shrink-0 ${
+                                        className={`px-3 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer shrink-0 whitespace-nowrap ${
                                             selectedSlotFilter === 'all'
                                                 ? 'bg-purple-600 text-white shadow-xs'
                                                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -864,9 +896,10 @@ const PublicAuctionView = () => {
                                         return (
                                             <button
                                                 key={s._id}
+                                                ref={isCurrentActive ? activeSlotPillRef : null}
                                                 type="button"
                                                 onClick={() => setSelectedSlotFilter(s._id)}
-                                                className={`px-3 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                                                className={`px-3 py-2 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                                                     selectedSlotFilter === s._id
                                                         ? 'bg-purple-600 text-white shadow-xs'
                                                         : isCurrentActive
@@ -874,7 +907,7 @@ const PublicAuctionView = () => {
                                                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                                                 }`}
                                             >
-                                                {isCurrentActive && <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />}
+                                                {isCurrentActive && <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />}
                                                 <span>{s.name}</span>
                                             </button>
                                         );
@@ -928,39 +961,40 @@ const PublicAuctionView = () => {
                                         return (
                                             <div
                                                 key={slot._id}
+                                                ref={isActive ? activeSlotCardRef : null}
                                                 className={`border rounded-2xl overflow-hidden transition-all ${
                                                     isActive
-                                                        ? 'border-purple-300 bg-purple-50/20 shadow-sm'
+                                                        ? 'border-purple-400 ring-2 ring-purple-500/15 bg-purple-50/20 shadow-sm'
                                                         : 'border-slate-200 bg-white'
                                                 }`}
                                             >
                                                 {/* Slot Header */}
-                                                <div className={`p-4 border-b flex flex-wrap items-center justify-between gap-3 ${
+                                                <div className={`p-3.5 sm:p-4 border-b flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 ${
                                                     isActive ? 'bg-purple-50 border-purple-200' : 'bg-slate-50 border-slate-200'
                                                 }`}>
-                                                    <div className="flex items-center gap-3">
+                                                    <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                                                         <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${
                                                             isActive ? 'bg-purple-600 text-white' : 'bg-slate-200 text-slate-700'
                                                         }`}>
                                                             {isUnsoldSlot ? '🔄' : (slot.order || slot.name.substring(0, 2))}
                                                         </div>
-                                                        <div>
-                                                            <div className="flex items-center gap-2">
-                                                                <h4 className="font-black text-slate-900 text-sm">{slot.name}</h4>
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                                <h4 className="font-black text-slate-900 text-sm break-words">{slot.name}</h4>
                                                                 {isActive && (
-                                                                    <span className="px-2 py-0.5 bg-purple-600 text-white rounded text-[10px] font-black uppercase flex items-center gap-1">
+                                                                    <span className="px-2 py-0.5 bg-purple-600 text-white rounded text-[10px] font-black uppercase inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                                                                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                                                                        Active Slot Now
+                                                                        Active Slot
                                                                     </span>
                                                                 )}
                                                                 {slot.role && (
-                                                                    <span className="px-2 py-0.5 bg-slate-200 text-slate-700 rounded text-[10px] font-bold">
+                                                                    <span className="px-2 py-0.5 bg-slate-200 text-slate-700 rounded text-[10px] font-bold whitespace-nowrap shrink-0">
                                                                         {slot.role}
                                                                     </span>
                                                                 )}
                                                             </div>
                                                             <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                                                                Base Price: <strong className="text-slate-800">₹{slot.basePrice ? `${slot.basePrice} ${smallUnit}` : 'Player Base Price'}</strong>
+                                                                Base Price: <strong className="text-slate-800">{slot.basePrice ? `₹${slot.basePrice} ${smallUnit}` : 'Player Base Price'}</strong>
                                                                 {slot.description ? ` • ${slot.description}` : ''}
                                                             </p>
                                                         </div>
@@ -1267,6 +1301,7 @@ const PublicAuctionView = () => {
                             </tbody>
                         </table>
                     </div>
+                    <div ref={latestSoldRef} />
                 </div>
             )}
 
@@ -1355,6 +1390,7 @@ const PublicAuctionView = () => {
                             </tbody>
                         </table>
                     </div>
+                    <div ref={latestUnsoldRef} />
                 </div>
             )}
 
@@ -1686,6 +1722,23 @@ const PublicAuctionView = () => {
                     })}
                 </div>
             </nav>
+            {/* Floating Quick Vertical Scroll Arrow (Down when at top, Up when scrolled down) */}
+            <button
+                type="button"
+                onClick={() => {
+                    if (isScrolledDown) {
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    } else {
+                        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+                    }
+                }}
+                aria-label={isScrolledDown ? 'Scroll to top' : 'Scroll to bottom'}
+                title={isScrolledDown ? 'Scroll to Top' : 'Scroll to Bottom'}
+                className="fixed bottom-28 left-3 md:bottom-5 md:left-5 z-50 w-10 h-10 rounded-full bg-white/95 border border-slate-200 text-slate-700 hover:text-blue-600 shadow-lg backdrop-blur-md flex items-center justify-center transition-all cursor-pointer active:scale-95"
+            >
+                {isScrolledDown ? <ArrowUp className="w-4 h-4" /> : <ArrowDown className="w-4 h-4" />}
+            </button>
+
             <SuperAdminMobileSwitcher active="spectator" tournamentId={tournamentId} className="md:hidden" />
         </div>
     );
