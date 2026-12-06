@@ -358,14 +358,14 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
         )));
 
         try {
-            await axios.put(`/api/tournaments/${activeTournamentId}/slots/${selectedSlot._id}/reorder`, {
+            await axios.put(`/api/tournaments/${tournamentId}/slots/${selectedSlot._id}/reorder`, {
                 playerIds: orderedIds
             });
             toast.success('Slot player order saved!');
             if (onUpdated) onUpdated();
         } catch (err) {
             toast.error(err.response?.data?.message || 'Failed to save slot order');
-            fetchAllData();
+            fetchData();
         }
     };
 

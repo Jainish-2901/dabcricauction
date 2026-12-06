@@ -63,7 +63,8 @@ import {
     Gavel,
     Download,
     ArrowUp,
-    ArrowDown
+    ArrowDown,
+    GripVertical
 } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ExpoClipboard from 'expo-clipboard';
@@ -74,6 +75,7 @@ import AddPlayerModal from './AddPlayerModal';
 import ReplaceInjuredModal from './ReplaceInjuredModal';
 import TradePlayersModal from './TradePlayersModal';
 import ExportReportModal, { ExportModuleType } from './ExportReportModal';
+import DraggableReorderList from './DraggableReorderList';
 import { DatePickerModal, TimePickerModal } from './DateTimePickerModal';
 import { apiFetch, getApiUrl } from '../lib/api';
 import { getBudgetUnits, parseSmartBasePrice } from '../lib/currency';
@@ -133,6 +135,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     }, [selectedTournament?._id, selectedTournament?.id]);
     const { largeUnit, smallUnit, largeName, smallName, isKtoL, formatAmount, formatPrice } = getBudgetUnits(selectedTournament);
     const [hubModalVisible, setHubModalVisible] = useState(false);
+    const [isDraggingReorder, setIsDraggingReorder] = useState(false);
     const [credentialsModalVisible, setCredentialsModalVisible] = useState(false);
     const [initialEditCred, setInitialEditCred] = useState<any>(null);
     const [tourneyDropdownVisible, setTourneyDropdownVisible] = useState(false);
@@ -1579,6 +1582,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                 style={{ flex: 1 }}
             >
                 <ScrollView
+                    scrollEnabled={!isDraggingReorder}
                     contentContainerStyle={styles.content}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
@@ -2680,36 +2684,45 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                             <Text style={styles.emptySlotText}>No players shifted into this slot yet. Shift players from pending pool below.</Text>
                                         </View>
                                     ) : (
-                                        assignedPlayersInSelectedSlot.map((p, idx) => (
-                                            <View key={p._id} style={styles.assignedPlayerRow}>
-                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 6 }}>
+                                        <DraggableReorderList
+                                            data={assignedPlayersInSelectedSlot}
+                                            keyExtractor={(p: any) => p._id}
+                                            onDragActiveChange={setIsDraggingReorder}
+                                            onReorder={handleReorderSlotPlayersMobile}
+                                            renderItem={({ item: p, index: idx, isDragging, dragHandlers }) => (
+                                                <View style={[styles.assignedPlayerRow, isDragging && { borderColor: '#7c3aed', backgroundColor: isDark ? '#2e1065' : '#f5f3ff' }]}>
+                                                    <View {...dragHandlers} style={{ paddingVertical: 6, paddingHorizontal: 4, marginRight: 4, justifyContent: 'center', alignItems: 'center' }}>
+                                                        <GripVertical size={16} color={isDragging ? '#7c3aed' : colors.textMuted} />
+                                                    </View>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginRight: 6 }}>
+                                                        <TouchableOpacity
+                                                            onPress={() => handleReorderSlotPlayersMobile(idx, idx - 1)}
+                                                            disabled={idx === 0}
+                                                            style={{ padding: 4, borderRadius: 6, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, opacity: idx === 0 ? 0.3 : 1 }}
+                                                        >
+                                                            <ArrowUp size={11} color={colors.textSecondary} />
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity
+                                                            onPress={() => handleReorderSlotPlayersMobile(idx, idx + 1)}
+                                                            disabled={idx === assignedPlayersInSelectedSlot.length - 1}
+                                                            style={{ padding: 4, borderRadius: 6, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, opacity: idx === assignedPlayersInSelectedSlot.length - 1 ? 0.3 : 1 }}
+                                                        >
+                                                            <ArrowDown size={11} color={colors.textSecondary} />
+                                                        </TouchableOpacity>
+                                                    </View>
+                                                    <View style={{ flex: 1 }}>
+                                                        <Text style={styles.assignedPlayerName}>{idx + 1}. {p.name}{p.status === 'sold' ? ' (SOLD)' : ''}</Text>
+                                                        <Text style={styles.assignedPlayerMeta}>{p.category} • Base: {formatPrice(p.basePrice)}</Text>
+                                                    </View>
                                                     <TouchableOpacity
-                                                        onPress={() => handleReorderSlotPlayersMobile(idx, idx - 1)}
-                                                        disabled={idx === 0}
-                                                        style={{ padding: 4, borderRadius: 6, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, opacity: idx === 0 ? 0.3 : 1 }}
+                                                        onPress={() => handleRemovePlayerFromSlot(p)}
+                                                        style={styles.removeSlotBtn}
                                                     >
-                                                        <ArrowUp size={11} color={colors.textSecondary} />
-                                                    </TouchableOpacity>
-                                                    <TouchableOpacity
-                                                        onPress={() => handleReorderSlotPlayersMobile(idx, idx + 1)}
-                                                        disabled={idx === assignedPlayersInSelectedSlot.length - 1}
-                                                        style={{ padding: 4, borderRadius: 6, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, opacity: idx === assignedPlayersInSelectedSlot.length - 1 ? 0.3 : 1 }}
-                                                    >
-                                                        <ArrowDown size={11} color={colors.textSecondary} />
+                                                        <Text style={styles.removeSlotBtnText}>Remove</Text>
                                                     </TouchableOpacity>
                                                 </View>
-                                                <View style={{ flex: 1 }}>
-                                                    <Text style={styles.assignedPlayerName}>{idx + 1}. {p.name}{p.status === 'sold' ? ' (SOLD)' : ''}</Text>
-                                                    <Text style={styles.assignedPlayerMeta}>{p.category} • Base: {formatPrice(p.basePrice)}</Text>
-                                                </View>
-                                                <TouchableOpacity
-                                                    onPress={() => handleRemovePlayerFromSlot(p)}
-                                                    style={styles.removeSlotBtn}
-                                                >
-                                                    <Text style={styles.removeSlotBtnText}>Remove</Text>
-                                                </TouchableOpacity>
-                                            </View>
-                                        ))
+                                            )}
+                                        />
                                     )}
 
                                     {/* Pending Players Pool */}
@@ -3241,7 +3254,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                             </TouchableOpacity>
                         </View>
 
-                        <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+                        <ScrollView scrollEnabled={!isDraggingReorder} style={styles.modalBody} showsVerticalScrollIndicator={false}>
                             {/* Financial Stats */}
                             <View style={styles.statsStrip}>
                                 <Text style={styles.statItem}>Purse: <Text style={styles.statBold}>₹{viewingSquadTeam?.budget} {largeUnit}</Text></Text>
@@ -3286,71 +3299,82 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                     players.filter(p => p.soldToTeamId === viewingSquadTeam?._id || p.soldToTeamId === viewingSquadTeam?.id),
                                     viewingSquadTeam
                                 );
-                                return sortedSquad.map((p, idx) => (
-                                    <View key={p._id} style={styles.squadPlayerCard}>
-                                        <View style={{ gap: 4, marginRight: 6 }}>
-                                            <TouchableOpacity
-                                                onPress={() => handleReorderTeamRosterMobile(sortedSquad, idx, idx - 1)}
-                                                disabled={idx === 0}
-                                                style={{ padding: 3, borderRadius: 5, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, opacity: idx === 0 ? 0.3 : 1 }}
-                                            >
-                                                <ArrowUp size={10} color={colors.textSecondary} />
-                                            </TouchableOpacity>
-                                            <TouchableOpacity
-                                                onPress={() => handleReorderTeamRosterMobile(sortedSquad, idx, idx + 1)}
-                                                disabled={idx === sortedSquad.length - 1}
-                                                style={{ padding: 3, borderRadius: 5, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, opacity: idx === sortedSquad.length - 1 ? 0.3 : 1 }}
-                                            >
-                                                <ArrowDown size={10} color={colors.textSecondary} />
-                                            </TouchableOpacity>
-                                        </View>
-                                        <View style={{ width: 34, height: 34, borderRadius: 8, overflow: 'hidden', backgroundColor: '#f1f5f9', marginRight: 8, justifyContent: 'center', alignItems: 'center' }}>
-                                            <SafeImage
-                                                uri={p.image}
-                                                style={{ width: '100%', height: '100%' }}
-                                                previewable={true}
-                                                previewTitle={p.name}
-                                                fallback={<User size={16} color="#94a3b8" />}
-                                            />
-                                        </View>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.cardTitle}>{p.name}</Text>
-                                            <Text style={styles.cardSub}>{p.category} • {p.battingStyle || 'Right-Hand Bat'}</Text>
-                                        </View>
-                                        <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                                            <View style={styles.soldPriceBadge}>
-                                                <Text style={styles.soldPriceText}>Sold: {formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice)}</Text>
-                                            </View>
-                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                                                {p.status === 'injured' ? (
-                                                    <View style={{ backgroundColor: '#ffe4e6', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                                                        <HeartPulse size={11} color="#e11d48" />
-                                                        <Text style={{ color: '#e11d48', fontSize: 10, fontWeight: '800' }}>INJURED</Text>
-                                                    </View>
-                                                ) : (
+                                return (
+                                    <DraggableReorderList
+                                        data={sortedSquad}
+                                        keyExtractor={(p: any) => p._id}
+                                        onDragActiveChange={setIsDraggingReorder}
+                                        onReorder={(fromIdx, toIdx) => handleReorderTeamRosterMobile(sortedSquad, fromIdx, toIdx)}
+                                        renderItem={({ item: p, index: idx, isDragging, dragHandlers }) => (
+                                            <View style={[styles.squadPlayerCard, isDragging && { borderColor: '#2563eb', backgroundColor: isDark ? '#172554' : '#eff6ff' }]}>
+                                                <View {...dragHandlers} style={{ paddingVertical: 6, paddingHorizontal: 4, marginRight: 4, justifyContent: 'center', alignItems: 'center' }}>
+                                                    <GripVertical size={16} color={isDragging ? '#2563eb' : colors.textMuted} />
+                                                </View>
+                                                <View style={{ gap: 4, marginRight: 6 }}>
                                                     <TouchableOpacity
-                                                        onPress={() => {
-                                                            setReplaceTeam(viewingSquadTeam);
-                                                            setReplacePlayer(p);
-                                                            setReplaceModalVisible(true);
-                                                        }}
-                                                        style={{ backgroundColor: isDark ? '#1f1218' : '#fff1f2', borderColor: isDark ? '#881337' : '#fecdd3', borderWidth: 1, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}
+                                                        onPress={() => handleReorderTeamRosterMobile(sortedSquad, idx, idx - 1)}
+                                                        disabled={idx === 0}
+                                                        style={{ padding: 3, borderRadius: 5, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, opacity: idx === 0 ? 0.3 : 1 }}
                                                     >
-                                                        <HeartPulse size={11} color={isDark ? '#fb7185' : '#e11d48'} />
-                                                        <Text style={{ color: isDark ? '#fb7185' : '#e11d48', fontSize: 10, fontWeight: '800' }}>Replace</Text>
+                                                        <ArrowUp size={10} color={colors.textSecondary} />
                                                     </TouchableOpacity>
-                                                )}
-                                                <TouchableOpacity
-                                                    onPress={() => handleReleasePlayerToPending(p, viewingSquadTeam)}
-                                                    style={{ backgroundColor: colors.cardAlt, borderColor: colors.border, borderWidth: 1, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}
-                                                >
-                                                    <RotateCcw size={11} color={colors.textSecondary} />
-                                                    <Text style={{ color: colors.textSecondary, fontSize: 10, fontWeight: '800' }}>To Unsold</Text>
-                                                </TouchableOpacity>
+                                                    <TouchableOpacity
+                                                        onPress={() => handleReorderTeamRosterMobile(sortedSquad, idx, idx + 1)}
+                                                        disabled={idx === sortedSquad.length - 1}
+                                                        style={{ padding: 3, borderRadius: 5, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, opacity: idx === sortedSquad.length - 1 ? 0.3 : 1 }}
+                                                    >
+                                                        <ArrowDown size={10} color={colors.textSecondary} />
+                                                    </TouchableOpacity>
+                                                </View>
+                                                <View style={{ width: 34, height: 34, borderRadius: 8, overflow: 'hidden', backgroundColor: '#f1f5f9', marginRight: 8, justifyContent: 'center', alignItems: 'center' }}>
+                                                    <SafeImage
+                                                        uri={p.image}
+                                                        style={{ width: '100%', height: '100%' }}
+                                                        previewable={true}
+                                                        previewTitle={p.name}
+                                                        fallback={<User size={16} color="#94a3b8" />}
+                                                    />
+                                                </View>
+                                                <View style={{ flex: 1 }}>
+                                                    <Text style={styles.cardTitle}>{p.name}</Text>
+                                                    <Text style={styles.cardSub}>{p.category} • {p.battingStyle || 'Right-Hand Bat'}</Text>
+                                                </View>
+                                                <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                                                    <View style={styles.soldPriceBadge}>
+                                                        <Text style={styles.soldPriceText}>Sold: {formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice)}</Text>
+                                                    </View>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                                        {p.status === 'injured' ? (
+                                                            <View style={{ backgroundColor: '#ffe4e6', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                                                                <HeartPulse size={11} color="#e11d48" />
+                                                                <Text style={{ color: '#e11d48', fontSize: 10, fontWeight: '800' }}>INJURED</Text>
+                                                            </View>
+                                                        ) : (
+                                                            <TouchableOpacity
+                                                                onPress={() => {
+                                                                    setReplaceTeam(viewingSquadTeam);
+                                                                    setReplacePlayer(p);
+                                                                    setReplaceModalVisible(true);
+                                                                }}
+                                                                style={{ backgroundColor: isDark ? '#1f1218' : '#fff1f2', borderColor: isDark ? '#881337' : '#fecdd3', borderWidth: 1, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}
+                                                            >
+                                                                <HeartPulse size={11} color={isDark ? '#fb7185' : '#e11d48'} />
+                                                                <Text style={{ color: isDark ? '#fb7185' : '#e11d48', fontSize: 10, fontWeight: '800' }}>Replace</Text>
+                                                            </TouchableOpacity>
+                                                        )}
+                                                        <TouchableOpacity
+                                                            onPress={() => handleReleasePlayerToPending(p, viewingSquadTeam)}
+                                                            style={{ backgroundColor: colors.cardAlt, borderColor: colors.border, borderWidth: 1, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, flexDirection: 'row', alignItems: 'center', gap: 3 }}
+                                                        >
+                                                            <RotateCcw size={11} color={colors.textSecondary} />
+                                                            <Text style={{ color: colors.textSecondary, fontSize: 10, fontWeight: '800' }}>To Unsold</Text>
+                                                        </TouchableOpacity>
+                                                    </View>
+                                                </View>
                                             </View>
-                                        </View>
-                                    </View>
-                                ));
+                                        )}
+                                    />
+                                );
                             })()}
                         </ScrollView>
                     </View>
