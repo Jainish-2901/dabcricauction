@@ -757,18 +757,19 @@ const generateSlotsExcelBuffer = async (tournamentId) => {
         styleBanner(
             ws,
             `Slot: ${s.name} (${s.role || 'All'})`,
-            `Base Price: ${formatSmallPrice(s.basePrice || 0, isKtoL)}  |  Assigned Players: ${sPlayers.length}`,
-            11,
+            `Base Price: ${s.isDefaultUnsold || s.slotType === 'unsold' || s.basePrice == null ? 'Player Base' : formatSmallPrice(s.basePrice || 0, isKtoL)}  |  Assigned Players: ${sPlayers.length}`,
+            12,
             'FF6D28D9'
         );
         addStyledTable(
             ws,
             4,
-            ['#', 'Player Name', 'Role', 'City', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Status'],
+            ['#', 'Player Name', 'Role', 'City', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Base Price', 'Status'],
             sPlayers.map((p, i) => [
                 i + 1, p.name, p.category || '', p.city || p.stats?.city || '',
                 p.battingStyle || '', p.bowlingStyle || '',
                 Number(p.stats?.matches || 0), Number(p.stats?.runs || 0), Number(p.stats?.wickets || 0), p.stats?.economy || '',
+                formatSmallPrice(p.basePrice || s.basePrice || 0, isKtoL),
                 String(p.status || 'pending').toUpperCase()
             ]),
             'FF7C3AED'
@@ -1084,10 +1085,11 @@ const generateSlotsPDFBuffer = async (tournamentId) => {
         doc.text(`${s.name} (${s.role || 'All'} • Base: ${formatSmallPrice(s.basePrice || 0, isKtoL)})`, 14, startY);
         autoTable(doc, {
             startY: startY + 3,
-            head: [['#', 'Player', 'Role', 'City', 'M', 'R', 'W', 'Econ', 'Status']],
+            head: [['#', 'Player', 'Role', 'City', 'M', 'R', 'W', 'Econ', 'Base Price', 'Status']],
             body: sPlayers.map((p, i) => [
                 i + 1, p.name, p.category || '', p.city || p.stats?.city || '-',
                 p.stats?.matches || 0, p.stats?.runs || 0, p.stats?.wickets || 0, p.stats?.economy || '-',
+                formatSmallPrice(p.basePrice || s.basePrice || 0, isKtoL),
                 String(p.status || 'pending').toUpperCase()
             ]),
             theme: 'grid',
