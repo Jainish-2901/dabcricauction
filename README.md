@@ -60,12 +60,15 @@
 - **Cross-Platform Real-Time Voice Chat**: Admins on the React Web Console, Team Owners, and Tournament Members/Viewers (`viewer`) on Web or the Android Mobile App can join the same tournament voice room and talk live while bidding runs uninterrupted.
 - **Audio-Only P2P Mesh with Dynamic TURN Relay**: Privacy-first WebRTC audio mesh (`echoCancellation`, `noiseSuppression`, `autoGainControl`) using existing Socket.IO rooms for signaling and server-injected Metered India TURN relay fallback for seamless Web ↔ Mobile connectivity across different networks.
 - **Admin & Auctioneer Moderation**: Per-participant Mute/Unmute, 1-click **Mute All / Unmute All**, and strict separation of personal mute vs. admin-enforced mute (**"Muted by Admin"**).
-- **Raise Hand Queue & Speaking Indicators**: Real-time synchronized Raise/Lower Hand queue, light-theme participant square cards with live speaking waveforms, and native Android **Speakerphone / Earpiece** routing (`AudioRouter`).
+- **Raise Hand Queue & Speaking Indicators**: Real-time synchronized Raise/Lower Hand queue, light-theme participant square cards with live speaking waveforms, smart device badges (`Android`, `iOS`, `Tablet`, `Laptop`, `App`), and native Android **Speakerphone / Earpiece** routing (`AudioRouter`).
 
 ### 📱 Android Mobile App, Installable PWA & Cross-Platform Parity
 - **Installable Progressive Web App (PWA)**:
   - Installable on **Laptop (Windows/Mac), Tablet, iPhone/iPad (Safari Share → Add to Home Screen), and Android** without conflicting with the standalone Android APK flow.
-  - Uses the uncropped OG `/logo.png` (`purpose: "any"`) and dynamically syncs the mobile notification/status bar (`theme-color`) with the global **Light / Dark Theme**.
+  - Uses full-bleed cut-to-cut square PWA icons (`/pwa-icon-192.png`, `/pwa-icon-512.png`), pure white splash screen (`#ffffff`), and dynamically syncs the mobile notification/status bar (`theme-color`) with the global **Light / Dark Theme**.
+- **Web Speed Optimization & Network Resilience**:
+  - Route-level `React.lazy` code splitting and Vite `manualChunks` (`xlsx`, `jspdf`, `framer-motion`, `lucide-react`, `@supabase`, `socket.io-client`) reduce the initial entry JS bundle by over 95% for fast 4G/5G startup.
+  - Global **Weak Network / Reconnecting Indicator** (`NetworkStatusBanner`) on both Web and Mobile alerts users immediately when offline or reconnecting Socket.IO live sync.
 - **Native-App-Parity Mobile Web UI (`< 768px`)**:
   - Bottom Navigation Bars with icons + labels across SuperAdmin, Auctioneer/Member (`Stage`, `Teams`, `Players`, `Slots`, `Unsold`, `Bids`, `Logins`, `Voice`), Owner (`Live`, `Squad`, `Slots`, `Teams`, `Unsold`, `Voice`), and Public Spectator views, with mobile card lists replacing cramped tables.
 - **100% Full Access on Both Platforms (Web & Mobile)**: All roles (SuperAdmin, Auctioneer, Team Owner, Spectator) have full feature parity across both Desktop Web and Android Mobile App (with unified Bottom Navigation Tabs across all role screens). Use any device, or mix them simultaneously for the same tournament (e.g. Auctioneer on laptop, Owners on mobile). Good internet speed (Wi-Fi or 4G/5G) is recommended for seamless real-time sub-second synchronization.

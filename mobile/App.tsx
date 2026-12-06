@@ -9,6 +9,7 @@ import LiveBiddingRoom from './components/LiveBiddingRoom';
 import AdminConsoleScreen from './components/AdminConsoleScreen';
 import SuperAdminScreen from './components/SuperAdminScreen';
 import SpectatorScreen from './components/SpectatorScreen';
+import NetworkStatusBanner from './components/NetworkStatusBanner';
 import PlayerRegistrationScreen from './components/PlayerRegistrationScreen';
 import { Shield, Award, Users, Eye, UserPlus } from 'lucide-react-native';
 import { checkForAppUpdates } from './lib/updateManager';
@@ -409,6 +410,9 @@ function AppContent() {
                     </View>
                 </SafeAreaView>
             )}
+
+            {/* Global Weak Network / Reconnecting Indicator */}
+            <NetworkStatusBanner />
 
             {/* Global Toast Notifications Overlay */}
             <ToastOverlay />

@@ -37,6 +37,10 @@ The application is configured with `expo-updates` to allow instant over-the-air 
     - **Auctioneer Console** ([`components/AdminConsoleScreen.tsx`](./components/AdminConsoleScreen.tsx)): `Stage`, `Teams`, `Players`, `Slots`, `Unsold`, `Bids`, `Logins` (live room attendance), `Voice`.
     - **Super Admin** ([`components/SuperAdminScreen.tsx`](./components/SuperAdminScreen.tsx)): `Hub`, `Teams`, `Players`, `Trades`, `Slots`, `Logins`.
     - **Spectator** ([`components/SpectatorScreen.tsx`](./components/SpectatorScreen.tsx)): `Live`, `Teams`, `Slots`, `Sold`, `Unsold`.
+- **📶 Weak Network / Reconnecting Indicator** ([`components/NetworkStatusBanner.tsx`](./components/NetworkStatusBanner.tsx)):
+  - Floating top pill that warns on dropped Socket.IO connections and confirms `"Live sync restored!"` once reconnected.
+- **🎙️ Voice Room Device Badges** ([`components/voice/VoiceChatPanel.tsx`](./components/voice/VoiceChatPanel.tsx)):
+  - Displays `App` for native APK/iOS participants and `Android` / `iOS` / `Tablet` / `Laptop` for browser & PWA participants.
 - **🔄 Franchise Trades & Injury Replacements** ([`components/TradePlayersModal.tsx`](./components/TradePlayersModal.tsx), [`components/ReplaceInjuredModal.tsx`](./components/ReplaceInjuredModal.tsx)):
   - Team purse re-balancing and price differential calculations.
   - Full Supabase Cloud DB direct sync via [`lib/supabaseService.ts`](./lib/supabaseService.ts).
