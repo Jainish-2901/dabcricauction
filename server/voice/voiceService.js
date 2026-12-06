@@ -48,7 +48,7 @@ function isMixedPlatformRoom(tournamentId) {
     return platforms.has('android') && platforms.has('web');
 }
 
-function joinRoom(tournamentId, socketId, userInfo, initialMicOn = false, platform = 'web') {
+function joinRoom(tournamentId, socketId, userInfo, initialMicOn = false, platform = 'web', deviceLabel = '') {
     // If socket was previously in another room, remove it first
     const prevRoomId = socketToRoom.get(socketId);
     if (prevRoomId && prevRoomId !== tournamentId) {
@@ -77,6 +77,10 @@ function joinRoom(tournamentId, socketId, userInfo, initialMicOn = false, platfo
     // Preserve any existing admin mute if they just reconnected? Actually, fresh join starts clean unless reconnected,
     // or we can default isAdminMuted to false on fresh join.
     const resolvedPlatform = ['android', 'ios', 'web'].includes(platform) ? platform : 'web';
+    const ALLOWED_DEVICE_LABELS = new Set(['Android', 'iOS', 'Tablet', 'Laptop', 'App', 'Web']);
+    const resolvedDeviceLabel = ALLOWED_DEVICE_LABELS.has(deviceLabel)
+        ? deviceLabel
+        : (resolvedPlatform === 'android' || resolvedPlatform === 'ios' ? 'App' : 'Web');
     const participant = {
         socketId,
         userId: userInfo.userId,
@@ -87,6 +91,7 @@ function joinRoom(tournamentId, socketId, userInfo, initialMicOn = false, platfo
         teamName: userInfo.teamName || '',
         avatar: userInfo.avatar || '',
         platform: resolvedPlatform,          // 'android' | 'ios' | 'web'
+        deviceLabel: resolvedDeviceLabel,    // 'App' | 'Android' | 'iOS' | 'Tablet' | 'Laptop' | 'Web'
         isMicOn: Boolean(initialMicOn),
         isAdminMuted: false,
         isEffectiveMicOn: Boolean(initialMicOn),

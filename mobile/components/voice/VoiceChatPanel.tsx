@@ -256,18 +256,22 @@ export const VoiceChatPanel: React.FC<VoiceChatPanelProps> = ({
                                                     <Text style={styles.youBadgeText}>YOU</Text>
                                                 </View>
                                             )}
-                                            {/* Platform Badge: App vs Web */}
+                                            {/* Platform Badge: Native App vs Website/PWA (Android / iOS / Tablet / Laptop) */}
                                             {p.platform === 'android' || p.platform === 'ios' ? (
                                                 <View style={styles.appBadge}>
                                                     <Smartphone size={9} color="#7e22ce" />
                                                     <Text style={styles.appBadgeText}>App</Text>
                                                 </View>
-                                            ) : (
-                                                <View style={styles.webBadge}>
-                                                    <Laptop size={9} color="#0369a1" />
-                                                    <Text style={styles.webBadgeText}>Web</Text>
-                                                </View>
-                                            )}
+                                            ) : (() => {
+                                                const label = p.deviceLabel || 'Web';
+                                                const isMobileWeb = label === 'Android' || label === 'iOS' || label === 'Tablet';
+                                                return (
+                                                    <View style={styles.webBadge}>
+                                                        {isMobileWeb ? <Smartphone size={9} color="#0369a1" /> : <Laptop size={9} color="#0369a1" />}
+                                                        <Text style={styles.webBadgeText}>{label}</Text>
+                                                    </View>
+                                                );
+                                            })()}
                                         </View>
                                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
                                             {p.isModerator && <Crown size={10} color="#d97706" />}

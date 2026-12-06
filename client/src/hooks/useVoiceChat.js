@@ -293,6 +293,29 @@ export function useVoiceChat({ tournamentId, user }) {
             socket.connect();
         }
 
+        const getWebDeviceLabel = () => {
+            if (typeof navigator === 'undefined') return 'Laptop';
+            const ua = navigator.userAgent || '';
+            const touchPoints = navigator.maxTouchPoints || 0;
+            const minScreen = typeof window !== 'undefined'
+                ? Math.min(window.innerWidth || 0, window.innerHeight || 0)
+                : 0;
+
+            if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1)) {
+                return 'Tablet';
+            }
+            if (/iPhone|iPod/i.test(ua)) {
+                return 'iOS';
+            }
+            if (/Android/i.test(ua)) {
+                return /Mobile/i.test(ua) ? 'Android' : 'Tablet';
+            }
+            if (/Tablet|PlayBook|Silk/i.test(ua) || (touchPoints > 1 && minScreen >= 600 && minScreen < 1024)) {
+                return 'Tablet';
+            }
+            return 'Laptop';
+        };
+
         socket.emit(
             'voice:join',
             {
@@ -300,7 +323,8 @@ export function useVoiceChat({ tournamentId, user }) {
                 token,
                 userId,
                 isMicOn: micGranted,
-                platform: 'web'       // Always 'web' for browser clients
+                platform: 'web',       // Always 'web' for browser/PWA WebRTC TURN compatibility
+                deviceLabel: getWebDeviceLabel()
             },
             async (ack) => {
                 if (!ack || !ack.ok) {

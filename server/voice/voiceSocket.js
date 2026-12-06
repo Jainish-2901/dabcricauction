@@ -15,7 +15,7 @@ module.exports = function registerVoiceHandlers(io, socket) {
     socket.on(EVENTS.JOIN, async (payload = {}, callback) => {
         try {
             console.log(`[Voice] Incoming JOIN request on socket ${socket.id}:`, payload);
-            const { tournamentId, token, userId, isMicOn, platform } = payload;
+            const { tournamentId, token, userId, isMicOn, platform, deviceLabel } = payload;
             const authResult = await authenticateVoiceUser({ token, userId, tournamentId });
 
             if (!authResult.ok) {
@@ -28,7 +28,7 @@ module.exports = function registerVoiceHandlers(io, socket) {
             // Was room homogeneous before this join?
             const wasMixedBefore = voiceService.isMixedPlatformRoom(tournamentId);
 
-            const joinResult = voiceService.joinRoom(tournamentId, socket.id, authResult.user, Boolean(isMicOn), platform || 'web');
+            const joinResult = voiceService.joinRoom(tournamentId, socket.id, authResult.user, Boolean(isMicOn), platform || 'web', deviceLabel);
             if (!joinResult.ok) {
                 socket.emit(EVENTS.ERROR, { message: joinResult.error });
                 if (typeof callback === 'function') callback({ ok: false, error: joinResult.error });

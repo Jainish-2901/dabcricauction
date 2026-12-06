@@ -27,7 +27,8 @@ export interface VoiceParticipant {
     isModerator: boolean;
     teamName?: string;
     avatar?: string;
-    platform?: 'android' | 'ios' | 'web';   // Device type for badge display
+    platform?: 'android' | 'ios' | 'web';   // Device type for WebRTC & badge display
+    deviceLabel?: string;                   // Human label: 'App' | 'Android' | 'iOS' | 'Tablet' | 'Laptop' | 'Web'
     isMicOn: boolean;
     isAdminMuted: boolean;
     isEffectiveMicOn: boolean;
