@@ -685,8 +685,21 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
         setEditTourneyBidRules(defaultSlabs);
     };
 
+    const handleOpenCreateTournamentModal = () => {
+        setEditingTourney(null);
+        setEditTourneyName('');
+        setEditTourneySquadLimit('25');
+        setEditTourneyScale('L_TO_CR');
+        setEditTourneyAuctionType('owner_driven');
+        setEditTourneyStartDate('');
+        setEditTourneyTime('');
+        setEditTourneyLogo('');
+        setEditTourneyBidRules(DEFAULT_SLABS_L_CR);
+        setEditTourneyModalVisible(true);
+    };
+
     const handleSaveEditTournament = async () => {
-        if (!editingTourney || !editTourneyName.trim()) {
+        if (!editTourneyName.trim()) {
             toast.warning('Required Field', 'Tournament name is required.');
             return;
         }
@@ -723,23 +736,44 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                 })
             };
 
-            const res = await apiFetch(`/api/tournaments/${editingTourney._id}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-
-            if (res.ok) {
-                const updatedObj = { ...editingTourney, ...payload };
-                setTournaments(prev => prev.map(item => item._id === editingTourney._id ? updatedObj : item));
-                if (selectedTournament?._id === editingTourney._id) {
-                    setSelectedTournament(updatedObj);
-                }
+            if (!editingTourney) {
+                const newT = {
+                    _id: 'tourney_' + Date.now(),
+                    ...payload,
+                    status: 'upcoming',
+                    biddingState: 'stopped',
+                    createdBy: user?._id || user?.id || ''
+                };
+                const res = await apiFetch('/api/tournaments', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newT)
+                });
+                const createdData = res.ok ? await res.json().catch(() => newT) : newT;
+                const finalT = createdData?._id ? createdData : newT;
+                setTournaments(prev => [finalT, ...prev]);
+                setSelectedTournament(finalT);
                 setEditTourneyModalVisible(false);
-                toast.success('Updated', 'Tournament updated successfully!');
+                toast.success('Tournament Created', `"${finalT.name}" created successfully!`);
             } else {
-                const errData = await res.json().catch(() => ({}));
-                toast.error('Update Error', errData.message || 'Failed to save tournament.');
+                const res = await apiFetch(`/api/tournaments/${editingTourney._id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (res.ok) {
+                    const updatedObj = { ...editingTourney, ...payload };
+                    setTournaments(prev => prev.map(item => item._id === editingTourney._id ? updatedObj : item));
+                    if (selectedTournament?._id === editingTourney._id) {
+                        setSelectedTournament(updatedObj);
+                    }
+                    setEditTourneyModalVisible(false);
+                    toast.success('Updated', 'Tournament updated successfully!');
+                } else {
+                    const errData = await res.json().catch(() => ({}));
+                    toast.error('Update Error', errData.message || 'Failed to save tournament.');
+                }
             }
         } catch (err: any) {
             toast.error('Network Error', err.message || 'Failed to save tournament.');
@@ -1467,7 +1501,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     {activeTab === 'tournaments' && (
                         <TouchableOpacity
-                            onPress={() => setCreateTourneyModalVisible(true)}
+                            onPress={handleOpenCreateTournamentModal}
                             style={{
                                 flexDirection: 'row',
                                 alignItems: 'center',
@@ -3602,7 +3636,9 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                     <Trophy size={16} color="#2563eb" />
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={styles.modalTitle}>Edit Tournament</Text>
+                                    <Text style={styles.modalTitle}>
+                                        {editingTourney ? 'Edit Tournament' : 'Create New Tournament'}
+                                    </Text>
                                     <Text style={styles.modalSub} numberOfLines={1}>
                                         Set tournament rules and bidding format
                                     </Text>
@@ -3985,7 +4021,9 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                 {savingTourney ? (
                                     <ActivityIndicator size="small" color="#ffffff" />
                                 ) : (
-                                    <Text style={styles.editModalSubmitText}>Update Tournament</Text>
+                                    <Text style={styles.editModalSubmitText}>
+                                        {editingTourney ? 'Update Tournament' : 'Create Tournament'}
+                                    </Text>
                                 )}
                             </TouchableOpacity>
                         </View>
@@ -4433,117 +4471,6 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                     </View>
                 </KeyboardAvoidingView>
             </Modal>
-            {/* Create Tournament Modal (opened by + Create button) */}
-            <Modal visible={createTourneyModalVisible} transparent animationType="slide">
-                <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalBackdrop}>
-                    <View style={[styles.modalCard, { maxHeight: '90%' }]}>
-                        <View style={styles.modalHeader}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                <Sparkles size={16} color="#2563eb" />
-                                <Text style={styles.modalTitle}>Create New Tournament</Text>
-                            </View>
-                            <TouchableOpacity onPress={() => setCreateTourneyModalVisible(false)}>
-                                <X size={20} color="#64748b" />
-                            </TouchableOpacity>
-                        </View>
-                        <ScrollView showsVerticalScrollIndicator={false}>
-                            <View style={{ marginBottom: 10 }}>
-                                <Text style={styles.inputLabel}>TOURNAMENT LOGO (1:1 CROP & UPLOAD)</Text>
-                                <View style={styles.logoInputRow}>
-                                    <View style={styles.logoPreviewBox}>
-                                        <SafeImage
-                                            uri={newTourneyLogo}
-                                            style={styles.logoPreviewImg}
-                                            previewable={true}
-                                            previewTitle={newTourneyName || 'New Tournament Logo'}
-                                            fallback={<Trophy size={20} color="#94a3b8" />}
-                                        />
-                                    </View>
-                                    <View style={{ flex: 1, gap: 4 }}>
-                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                                            <TouchableOpacity style={styles.uploadBtnSmall} onPress={handlePickNewTourneyLogo}>
-                                                <Upload size={13} color="#2563eb" />
-                                                <Text style={styles.uploadBtnSmallText}>
-                                                    {newTourneyLogo ? 'Change Logo' : 'Upload Logo'}
-                                                </Text>
-                                            </TouchableOpacity>
-                                            {newTourneyLogo ? (
-                                                <TouchableOpacity onPress={() => setNewTourneyLogo('')}>
-                                                    <Text style={styles.clearLogoText}>✕ Remove</Text>
-                                                </TouchableOpacity>
-                                            ) : null}
-                                        </View>
-                                        <Text style={{ fontSize: 10, color: '#94a3b8', fontWeight: '500' }}>
-                                            Square 1:1 image. Tap thumbnail to view full.
-                                        </Text>
-                                    </View>
-                                </View>
-                            </View>
-
-                            <Text style={styles.inputLabel}>TOURNAMENT NAME *</Text>
-                            <TextInput
-                                style={styles.input}
-                                placeholder="Tournament Name (e.g. World Cricket League 2026)"
-                                placeholderTextColor="#94a3b8"
-                                value={newTourneyName}
-                                onChangeText={setNewTourneyName}
-                            />
-
-                            <View style={{ marginBottom: 6 }}>
-                                <Text style={styles.inputLabel}>SQUAD LIMIT PER TEAM</Text>
-                                <TextInput
-                                    style={styles.input}
-                                    placeholder="Max Squad Players (e.g. 15, 18 or 25)"
-                                    placeholderTextColor="#94a3b8"
-                                    keyboardType="numeric"
-                                    value={newTourneySquadLimit}
-                                    onChangeText={setNewTourneySquadLimit}
-                                />
-                            </View>
-
-                            <View style={{ marginBottom: 14 }}>
-                                <Text style={styles.inputLabel}>CURRENCY / BUDGET SCALE</Text>
-                                <View style={{ flexDirection: 'row', gap: 8 }}>
-                                    <TouchableOpacity
-                                        style={[
-                                            styles.scaleOptionBtn,
-                                            newTourneyScale === 'L_TO_CR' && styles.scaleOptionBtnActive
-                                        ]}
-                                        onPress={() => setNewTourneyScale('L_TO_CR')}
-                                    >
-                                        <Text style={[
-                                            styles.scaleOptionText,
-                                            newTourneyScale === 'L_TO_CR' && styles.scaleOptionTextActive
-                                        ]}>
-                                            L → Cr (IPL Scale)
-                                        </Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={[
-                                            styles.scaleOptionBtn,
-                                            newTourneyScale === 'K_TO_L' && styles.scaleOptionBtnActive
-                                        ]}
-                                        onPress={() => setNewTourneyScale('K_TO_L')}
-                                    >
-                                        <Text style={[
-                                            styles.scaleOptionText,
-                                            newTourneyScale === 'K_TO_L' && styles.scaleOptionTextActive
-                                        ]}>
-                                            K → L (Club Scale)
-                                        </Text>
-                                    </TouchableOpacity>
-                                </View>
-                            </View>
-
-                            <TouchableOpacity style={styles.addBtn} onPress={handleCreateTournament}>
-                                <Plus size={14} color="#ffffff" />
-                                <Text style={styles.addBtnText}>Create Tournament</Text>
-                            </TouchableOpacity>
-                        </ScrollView>
-                    </View>
-                </KeyboardAvoidingView>
-            </Modal>
-
             {/* Bottom Navigation Bar */}
             <View style={{
                 flexDirection: 'row',
