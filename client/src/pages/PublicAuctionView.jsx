@@ -9,9 +9,12 @@ import socket from '../socket';
 import { getBudgetUnits } from '../utils/currency';
 import SafeImage from '../components/SafeImage';
 import { sortSoldPlayersChronologically, sortLogNewestFirst, sortSlotPlayers } from '../utils/playerOrder';
+import { useAuth } from '../context/AuthContext';
+import SuperAdminMobileSwitcher from '../components/SuperAdminMobileSwitcher';
 
 const PublicAuctionView = () => {
     const { tournamentId } = useParams();
+    const { user } = useAuth();
     const [tournament, setTournament] = useState(null);
     const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid } = getBudgetUnits(tournament);
     const [teams, setTeams] = useState([]);
@@ -1650,7 +1653,7 @@ const PublicAuctionView = () => {
             {/* Mobile App-Style Fixed Bottom Navigation Bar */}
             <nav
                 aria-label="Mobile Navigation"
-                className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
+                className={`md:hidden fixed left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] ${(user?.role || '').toLowerCase() === 'superadmin' ? 'bottom-[48px]' : 'bottom-0'}`}
             >
                 <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
                     {[
@@ -1683,6 +1686,7 @@ const PublicAuctionView = () => {
                     })}
                 </div>
             </nav>
+            <SuperAdminMobileSwitcher active="spectator" tournamentId={tournamentId} className="md:hidden" />
         </div>
     );
 };

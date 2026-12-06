@@ -14,6 +14,7 @@ import { exportTournamentSummaryExcel, exportTournamentSummaryPDF } from '../uti
 import { sortSoldPlayersChronologically, sortSlotPlayers } from '../utils/playerOrder';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from '../components/voice/VoiceChatPanel';
+import SuperAdminMobileSwitcher from '../components/SuperAdminMobileSwitcher';
 
 const AdminAuctionConsole = () => {
     const { user, logout } = useAuth();
@@ -3193,7 +3194,7 @@ const AdminAuctionConsole = () => {
             )}
 
             {/* Mobile App-Like Bottom Navigation Bar (All Tabs: Stage, Teams, Players, Slots, Unsold, Bids, Logins for Auctioneer, Voice) */}
-            <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+            <nav className={`lg:hidden fixed left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 pt-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] ${(user?.role || '').toLowerCase() === 'superadmin' ? 'bottom-[48px] pb-1.5' : 'bottom-0 pb-[max(0.5rem,env(safe-area-inset-bottom))]'}`}>
                 <div className="flex items-center justify-between gap-0.5 overflow-x-auto max-w-lg mx-auto no-scrollbar">
                     <button
                         type="button"
@@ -3309,6 +3310,7 @@ const AdminAuctionConsole = () => {
                     </button>
                 </div>
             </nav>
+            <SuperAdminMobileSwitcher active="console" tournamentId={tournamentId} className="lg:hidden" />
         </div>
     );
 };
