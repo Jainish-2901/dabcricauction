@@ -970,7 +970,7 @@ const PublicAuctionView = () => {
                                                 }`}
                                             >
                                                 {/* Slot Header */}
-                                                <div className={`p-3.5 sm:p-4 border-b flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 ${
+                                                <div className={`p-3.5 sm:p-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 ${
                                                     isActive ? 'bg-purple-50 border-purple-200' : 'bg-slate-50 border-slate-200'
                                                 }`}>
                                                     <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
