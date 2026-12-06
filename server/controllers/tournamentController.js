@@ -255,6 +255,10 @@ const reorderTournamentSlotPlayers = async (req, res) => {
         const { id, slotId } = req.params;
         const { playerIds } = req.body;
         const result = await db.reorderSlotPlayers(id, slotId, playerIds);
+        const io = req.app.get('socketio') || req.app.get('io');
+        if (io) {
+            io.to(id).emit('sync_state');
+        }
         res.json({ message: 'Slot player order updated', ...result });
     } catch (error) {
         res.status(400).json({ message: error.message });

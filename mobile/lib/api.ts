@@ -160,6 +160,13 @@ export const handleDirectSupabaseApi = async (endpoint: string, options?: Reques
             return createMockResponse(result, 200, true);
         }
 
+        const slotReorderMatch = path.match(/^\/api\/tournaments\/([^/?#]+)\/slots\/([^/?#]+)\/reorder$/);
+        if (slotReorderMatch && method === 'PUT') {
+            const slotId = slotReorderMatch[2];
+            const result = await db.directReorderSlotPlayers(slotId, body.playerIds);
+            return createMockResponse(result, 200, true);
+        }
+
         if ((path.includes('/reopen-unsold') || path.includes('/slots/reopen-unsold')) && method === 'POST') {
             const tId = path.split('/')[3];
             const result = await db.directReopenUnsold(tId);
@@ -203,6 +210,12 @@ export const handleDirectSupabaseApi = async (endpoint: string, options?: Reques
         if (path === '/api/teams' && method === 'POST') {
             const result = await db.directCreateTeam(body);
             return createMockResponse(result, 201, true);
+        }
+        const teamReorderMatch = path.match(/^\/api\/teams\/([^/?#]+)\/reorder$/);
+        if (teamReorderMatch && method === 'PUT') {
+            const id = teamReorderMatch[1];
+            const result = await db.directReorderTeamPlayers(id, body.playerIds);
+            return createMockResponse(result, 200, true);
         }
         const teamSingleMatch = path.match(/^\/api\/teams\/([^/?#]+)$/);
         if (teamSingleMatch) {

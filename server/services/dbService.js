@@ -2513,7 +2513,14 @@ const db = {
                 csv += `"${t.name}","${capName} (👑 OWNER & CAPTAIN)","${ownerUser?.category || 'Captain (All-Rounder)'}","${capCity}","${ownerUser?.battingStyle || 'Right-Hand Bat'}","${ownerUser?.bowlingStyle || 'Right-Arm Medium'}",${capStats.matches || 0},${capStats.runs || 0},${capStats.wickets || 0},"${capStats.economy || ''}",${t.captainPrice || 0},${t.captainPrice || 0},"DIRECT RETAINED SQUAD"\n`;
             }
 
-            const tPlayers = players.filter(p => (p.soldToTeamId === t._id || p.soldToTeamId === t.id) && !p.isCaptain);
+            const tPlayers = players
+                .filter(p => (p.soldToTeamId === t._id || p.soldToTeamId === t.id) && !p.isCaptain)
+                .sort((a, b) => {
+                    const aOrd = typeof a?.stats?.teamOrder === 'number' ? a.stats.teamOrder : Number.MAX_SAFE_INTEGER;
+                    const bOrd = typeof b?.stats?.teamOrder === 'number' ? b.stats.teamOrder : Number.MAX_SAFE_INTEGER;
+                    if (aOrd !== bOrd) return aOrd - bOrd;
+                    return 0;
+                });
             tPlayers.forEach(p => {
                 const pCity = (p.city || p.stats?.city || '').replace(/"/g, '""');
                 csv += `"${t.name}","${p.name}","${p.category || ''}","${pCity}","${p.battingStyle || ''}","${p.bowlingStyle || ''}",${p.stats?.matches || 0},${p.stats?.runs || 0},${p.stats?.wickets || 0},"${p.stats?.economy || ''}",${p.basePrice || 0},${p.soldPrice || p.currentBid || 0},"${p.status || 'sold'}"\n`;

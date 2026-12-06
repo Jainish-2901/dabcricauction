@@ -99,6 +99,10 @@ const reorderTeamRoster = async (req, res) => {
     try {
         const { playerIds } = req.body;
         const result = await db.reorderTeamPlayers(req.params.id, playerIds);
+        const io = req.app.get('socketio') || req.app.get('io');
+        if (io && result?.team?.tournamentId) {
+            io.to(result.team.tournamentId).emit('sync_state');
+        }
         res.json({ message: 'Team roster order updated', ...result });
     } catch (error) {
         res.status(400).json({ message: error.message });

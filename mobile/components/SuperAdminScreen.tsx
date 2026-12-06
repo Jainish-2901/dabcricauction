@@ -1442,10 +1442,15 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
         const orderMap = new Map(orderedIds.map((pid, idx) => [pid, idx]));
         setPlayers(prev => prev.map(p => (orderMap.has(p._id) ? { ...p, stats: { ...(p.stats || {}), slotOrder: orderMap.get(p._id) } } : p)));
         try {
-            await apiFetch(`/api/tournaments/${selectedTournament._id}/slots/${selectedSlot._id}/reorder`, {
+            const res = await apiFetch(`/api/tournaments/${selectedTournament._id}/slots/${selectedSlot._id}/reorder`, {
                 method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ playerIds: orderedIds })
             });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.message || 'Could not save slot order');
+            }
             toast.success('Order Saved', 'Slot player position updated.');
         } catch (err: any) {
             toast.error('Reorder Failed', err.message || 'Could not save slot order');
@@ -1466,10 +1471,15 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
         setTeams(prev => prev.map(t => ((t._id === targetTeamId || t.id === targetTeamId) ? { ...t, players: orderedIds } : t)));
         setViewingSquadTeam((prev: any) => prev ? { ...prev, players: orderedIds } : prev);
         try {
-            await apiFetch(`/api/teams/${targetTeamId}/reorder`, {
+            const res = await apiFetch(`/api/teams/${targetTeamId}/reorder`, {
                 method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ playerIds: orderedIds })
             });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.message || 'Could not save roster order');
+            }
             toast.success('Order Saved', 'Team roster position updated.');
         } catch (err: any) {
             toast.error('Reorder Failed', err.message || 'Could not save roster order');

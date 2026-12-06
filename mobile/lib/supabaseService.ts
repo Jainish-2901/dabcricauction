@@ -723,6 +723,44 @@ export const directDeletePlayer = async (id: string) => {
     return { success: true };
 };
 
+export const directReorderSlotPlayers = async (slotId: string, playerIds: string[] = []) => {
+    const { data: rows, error } = await supabase.from('players').select('_id, stats').eq('slot_id', slotId);
+    if (error) throw new Error(error.message);
+    const orderMap = new Map<string, number>();
+    playerIds.forEach((pid, idx) => {
+        if (pid && !orderMap.has(String(pid))) orderMap.set(String(pid), idx);
+    });
+    let fallbackIdx = orderMap.size;
+    for (const r of rows || []) {
+        const newOrder = orderMap.has(String(r._id)) ? orderMap.get(String(r._id))! : fallbackIdx++;
+        const nextStats = { ...(r.stats || {}), slotOrder: newOrder };
+        await supabase.from('players').update({ stats: nextStats, updated_at: new Date().toISOString() }).eq('_id', r._id);
+    }
+    return { slotId, updatedCount: (rows || []).length };
+};
+
+export const directReorderTeamPlayers = async (teamId: string, playerIds: string[] = []) => {
+    const { data: teamRow } = await supabase.from('teams').select('players').eq('_id', teamId).maybeSingle();
+    const existingIds: string[] = Array.isArray(teamRow?.players) ? teamRow.players.map(String) : [];
+    const orderedIds = playerIds.map(String);
+    const orderMap = new Map<string, number>();
+    orderedIds.forEach((pid, idx) => {
+        if (pid && !orderMap.has(pid)) orderMap.set(pid, idx);
+    });
+    const remainingIds = existingIds.filter((pid) => !orderMap.has(pid));
+    const nextPlayers = [...orderedIds, ...remainingIds];
+    await supabase.from('teams').update({ players: nextPlayers, updated_at: new Date().toISOString() }).eq('_id', teamId);
+
+    const { data: rows } = await supabase.from('players').select('_id, stats').eq('sold_to_team_id', teamId);
+    let fallbackIdx = orderMap.size;
+    for (const r of rows || []) {
+        const newOrder = orderMap.has(String(r._id)) ? orderMap.get(String(r._id))! : fallbackIdx++;
+        const nextStats = { ...(r.stats || {}), teamOrder: newOrder };
+        await supabase.from('players').update({ stats: nextStats, updated_at: new Date().toISOString() }).eq('_id', r._id);
+    }
+    return { updatedCount: (rows || []).length };
+};
+
 export const directRegisterPlayerSelf = async (tournamentId: string, payload: any) => {
     // Check tournament registration status
     const { data: tourn } = await supabase
