@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
     Modal,
     View,
@@ -13,7 +13,7 @@ import * as Clipboard from 'expo-clipboard';
 import { X, Eye, RotateCcw, MapPin, Smartphone, Monitor, Tablet, Share2, Copy } from 'lucide-react-native';
 import { apiFetch } from '../lib/api';
 import { toast } from '../lib/toast';
-import { useAppTheme, useThemedStyles } from '../lib/theme';
+import { useAppTheme } from '../lib/theme';
 
 interface SpectatorAnalyticsModalProps {
     visible: boolean;
@@ -49,7 +49,7 @@ export const SpectatorAnalyticsModal: React.FC<SpectatorAnalyticsModalProps> = (
     onSelectTournament
 }) => {
     const { isDark, colors } = useAppTheme();
-    const styles = useThemedStyles(rawStyles);
+    const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
     const [loading, setLoading] = useState(true);
     const [data, setData] = useState<any>(null);
     const [error, setError] = useState('');
@@ -293,7 +293,7 @@ export const SpectatorAnalyticsModal: React.FC<SpectatorAnalyticsModalProps> = (
     );
 };
 
-const rawStyles: any = (colors: any, isDark: boolean) =>
+const makeStyles = (colors: any, isDark: boolean) =>
     StyleSheet.create({
         backdrop: {
             flex: 1,
