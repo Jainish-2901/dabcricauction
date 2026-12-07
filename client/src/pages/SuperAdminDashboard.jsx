@@ -18,11 +18,13 @@ import ReplaceInjuredModal from '../components/ReplaceInjuredModal';
 import TradePlayersModal from '../components/TradePlayersModal';
 import ExportReportModal from '../components/ExportReportModal';
 import SuperAdminMobileSwitcher from '../components/SuperAdminMobileSwitcher';
+import SpectatorAnalyticsModal from '../components/SpectatorAnalyticsModal';
 import { useAuth } from '../context/AuthContext';
 import { getBudgetUnits } from '../utils/currency';
 import toast from '../lib/toast';
 import SafeImage from '../components/SafeImage';
 import { supabase } from '../lib/supabase';
+import socket from '../socket';
 import { exportTournamentSummaryCSVClient, exportTournamentPlayersCSVClient } from '../utils/csvExport';
 import { sortSoldPlayersChronologically } from '../utils/playerOrder';
 import { buildPublicAuctionShareMessage, buildPlayerRegShareMessage } from '../utils/shareLinks';
@@ -101,6 +103,23 @@ const SuperAdminDashboard = () => {
     const [isSubmittingDirectSell, setIsSubmittingDirectSell] = useState(false);
 
     const [tournaments, setTournaments] = useState([]);
+
+    useEffect(() => {
+        const onViewsUpdated = (data) => {
+            if (!data?.tournamentId || data.viewsCount === undefined) return;
+            setTournaments(prev => prev.map(t => String(t._id) === String(data.tournamentId) ? { ...t, viewsCount: data.viewsCount } : t));
+        };
+        const onLiveViewersUpdated = (data) => {
+            if (!data?.tournamentId || data.liveViewers === undefined) return;
+            setTournaments(prev => prev.map(t => String(t._id) === String(data.tournamentId) ? { ...t, liveViewers: data.liveViewers } : t));
+        };
+        socket.on('tournament_views_updated', onViewsUpdated);
+        socket.on('live_viewers_updated', onLiveViewersUpdated);
+        return () => {
+            socket.off('tournament_views_updated', onViewsUpdated);
+            socket.off('live_viewers_updated', onLiveViewersUpdated);
+        };
+    }, []);
     const [players, setPlayers] = useState([]);
     const [teams, setTeams] = useState([]);
     const [users, setUsers] = useState([]);
@@ -108,6 +127,7 @@ const SuperAdminDashboard = () => {
 
     const [selectedTournament, setSelectedTournament] = useState(null);
     const [hubTournament, setHubTournament] = useState(null);
+    const [analyticsTournament, setAnalyticsTournament] = useState(null);
     const [copiedId, setCopiedId] = useState(null);
     const [playerSearchQuery, setPlayerSearchQuery] = useState('');
     const [playerRoleFilter, setPlayerRoleFilter] = useState('ALL');
@@ -1124,6 +1144,18 @@ const SuperAdminDashboard = () => {
                                 </button>
 
                                 <button
+                                    onClick={() => setActiveTab('analytics')}
+                                    className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl font-bold text-xs transition-all ${
+                                        activeTab === 'analytics' ? 'bg-cyan-50 text-cyan-800 border border-cyan-200/80 shadow-xs' : 'text-cyan-900 bg-cyan-50/70 hover:bg-cyan-100/80 border border-cyan-200/70'
+                                    }`}
+                                >
+                                    <div className="flex items-center gap-2.5">
+                                        <Activity className="w-4 h-4 text-cyan-600" />
+                                        <span>Spectator Analytics</span>
+                                    </div>
+                                </button>
+
+                                <button
                                     onClick={() => navigate(`/admin/console/${selectedTournament._id}`)}
                                     className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl font-bold text-xs transition-all text-emerald-900 bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-200/70"
                                 >
@@ -1189,6 +1221,7 @@ const SuperAdminDashboard = () => {
                                 activeTab === 'transfers' ? `Trades & Replacements History (${transfers.length})` :
                                 activeTab === 'slots' ? `Slots / Sets Manager (${slots.length})` :
                                 activeTab === 'credentials' ? 'Credentials & Access Links' :
+                                activeTab === 'analytics' ? 'Spectator Views & Device Analytics' :
                                     `Tournament Teams (${teams.length})`}
                         </h1>
                     </div>
@@ -1358,6 +1391,22 @@ const SuperAdminDashboard = () => {
                                                                 }`}>
                                                                     {t.budgetScale === 'K_TO_L' ? 'K → L' : 'L → Cr'}
                                                                 </span>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setAnalyticsTournament(t);
+                                                                    }}
+                                                                    className="inline-flex items-center gap-1 text-[9px] font-black px-1.5 py-0.2 rounded border bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border-slate-200 hover:border-blue-300 transition-colors cursor-pointer"
+                                                                    title="Click to view Spectator Device & Location Analytics"
+                                                                >
+                                                                    <Eye className="w-2.5 h-2.5 text-slate-500" />
+                                                                    {Number(t.viewsCount || 0).toLocaleString()} Views
+                                                                </button>
+                                                                <span className="inline-flex items-center gap-1 text-[9px] font-black px-1.5 py-0.2 rounded border bg-emerald-50 text-emerald-700 border-emerald-200" title="Currently Watching Live">
+                                                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                                                    {Number(t.liveViewers || 0)} Live
+                                                                </span>
                                                             </div>
                                                         </div>
                                                     </div>
@@ -1459,6 +1508,15 @@ const SuperAdminDashboard = () => {
                                                     <Key className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                                                     <span className="md:hidden">Logins</span>
                                                     <span className="hidden md:inline">Credentials</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setAnalyticsTournament(t)}
+                                                    className="px-1.5 md:px-3 py-2 md:py-2.5 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 rounded-xl text-cyan-900 font-extrabold text-[10px] md:text-xs transition-all flex items-center justify-center gap-1 whitespace-nowrap"
+                                                    title="View Spectator Views, Devices & Locations"
+                                                >
+                                                    <Activity className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
+                                                    <span>Analytics</span>
                                                 </button>
                                                 <button
                                                     onClick={() => handleOpenHub(t)}
@@ -2096,6 +2154,17 @@ const SuperAdminDashboard = () => {
                             }}
                             teams={teams}
                             players={allDisplayPlayers}
+                        />
+                    ) : activeTab === 'analytics' && selectedTournament ? (
+                        <SpectatorAnalyticsModal
+                            embedded={true}
+                            tournamentId={selectedTournament._id}
+                            tournamentName={selectedTournament.name}
+                            tournaments={tournaments}
+                            onSelectTournament={(t) => {
+                                setSelectedTournament(t);
+                                setHubTournament(t);
+                            }}
                         />
                     ) : (
                         /* TEAMS DIRECTORY & ROSTER - STRICTLY PER TOURNAMENT */
@@ -2756,9 +2825,9 @@ const SuperAdminDashboard = () => {
                 </div>
             )}
 
-            {/* Mobile App-Like Bottom Navigation Bar (Same 6 Tabs as Mobile App: Hub, Teams, Players, Trades, Slots, Logins) */}
+            {/* Mobile App-Like Bottom Navigation Bar (Hub, Teams, Players, Trades, Slots, Logins, Analytics) */}
             <nav className="md:hidden fixed bottom-[48px] left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
-                <div className="grid grid-cols-6 gap-0.5 max-w-lg mx-auto">
+                <div className="grid grid-cols-7 gap-0.5 max-w-lg mx-auto">
                     <button
                         type="button"
                         onClick={() => setActiveTab('tournaments')}
@@ -2829,9 +2898,28 @@ const SuperAdminDashboard = () => {
                         <Key className="w-4 h-4 shrink-0" />
                         <span className="text-[9.5px] font-extrabold mt-0.5 truncate max-w-full">Logins</span>
                     </button>
+
+                    <button
+                        type="button"
+                        disabled={!selectedTournament}
+                        onClick={() => setActiveTab('analytics')}
+                        className={`flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition-all disabled:opacity-40 ${
+                            activeTab === 'analytics' ? 'text-cyan-600 bg-cyan-50/80' : 'text-slate-500'
+                        }`}
+                    >
+                        <Activity className="w-4 h-4 shrink-0" />
+                        <span className="text-[9.5px] font-extrabold mt-0.5 truncate max-w-full">Stats</span>
+                    </button>
                 </div>
             </nav>
             <SuperAdminMobileSwitcher active="admin" tournamentId={selectedTournament?._id || ''} className="md:hidden" />
+            {analyticsTournament && (
+                <SpectatorAnalyticsModal
+                    tournamentId={analyticsTournament._id}
+                    tournamentName={analyticsTournament.name}
+                    onClose={() => setAnalyticsTournament(null)}
+                />
+            )}
         </div>
     );
 };

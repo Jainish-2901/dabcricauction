@@ -80,12 +80,14 @@ const supaSync = {
             if (t.budgetScale) row.budget_scale = scale;
             if (t.slotDrawMode) row.slot_draw_mode = t.slotDrawMode;
             if (t.createdBy) row.created_by = t.createdBy;
+            if (t.viewsCount !== undefined) row.views_count = Number(t.viewsCount) || 0;
 
             let { error } = await supabase.from('tournaments').upsert(row, { onConflict: '_id' });
-            if (error && (error.message?.includes('schema cache') || error.message?.includes('column "created_by"') || error.message?.includes('created_by'))) {
+            if (error && (error.message?.includes('schema cache') || error.message?.includes('column "created_by"') || error.message?.includes('created_by') || error.message?.includes('views_count'))) {
                 delete row.created_by;
                 delete row.budget_scale;
                 delete row.slot_draw_mode;
+                delete row.views_count;
                 const retry = await supabase.from('tournaments').upsert(row, { onConflict: '_id' });
                 error = retry.error;
             }
@@ -130,12 +132,16 @@ const supaSync = {
             if (creator) {
                 row.created_by = creator;
             }
+            if (update.viewsCount !== undefined) {
+                row.views_count = Number(update.viewsCount) || 0;
+            }
 
             let { error } = await supabase.from('tournaments').update(row).eq('_id', id);
-            if (error && (error.message?.includes('schema cache') || error.message?.includes('created_by') || error.message?.includes('column "created_by"'))) {
+            if (error && (error.message?.includes('schema cache') || error.message?.includes('created_by') || error.message?.includes('column "created_by"') || error.message?.includes('views_count'))) {
                 delete row.created_by;
                 delete row.budget_scale;
                 delete row.slot_draw_mode;
+                delete row.views_count;
                 const retry = await supabase.from('tournaments').update(row).eq('_id', id);
                 error = retry.error;
             }
@@ -547,7 +553,8 @@ const hydrateFromSupabase = async () => {
                 slotDrawMode: r.slot_draw_mode || local?.slotDrawMode || 'order',
                 currentBiddingPlayerId: r.current_bidding_player_id,
                 bidIncrementRules: r.bid_increment_rules || [],
-                registrationOpen: r.registration_open !== false
+                registrationOpen: r.registration_open !== false,
+                viewsCount: Number(r.views_count ?? local?.viewsCount) || 0
             };
         });
 
@@ -1455,7 +1462,8 @@ const db = {
                         slotDrawMode: data.slot_draw_mode || 'order',
                         currentBiddingPlayerId: data.current_bidding_player_id,
                         bidIncrementRules: data.bid_increment_rules || [],
-                        registrationOpen: data.registration_open !== false
+                        registrationOpen: data.registration_open !== false,
+                        viewsCount: Number(data.views_count) || 0
                     };
                     state.tournaments.push(tourney);
                     writeData(state);
@@ -1481,7 +1489,8 @@ const db = {
             ...data,
             createdBy: creatorId,
             budgetScale: data.budgetScale === 'K_TO_L' ? 'K_TO_L' : 'L_TO_CR',
-            squadSizeLimit: Number(data.squadSizeLimit) || 25
+            squadSizeLimit: Number(data.squadSizeLimit) || 25,
+            viewsCount: Number(data.viewsCount) || 0
         };
         state.tournaments.push(newT);
         writeData(state);
@@ -1530,6 +1539,191 @@ const db = {
             return state.tournaments[idx];
         }
         return null;
+    },
+
+    async incrementTournamentViews(id) {
+        const state = readData();
+        let idx = state.tournaments.findIndex(t => t._id === id || t.id === id);
+        if (idx === -1) {
+            const loaded = await this.getTournamentById(id);
+            if (!loaded) return null;
+            const refreshed = readData();
+            idx = refreshed.tournaments.findIndex(t => t._id === id || t.id === id);
+            if (idx === -1) return null;
+            refreshed.tournaments[idx].viewsCount = (Number(refreshed.tournaments[idx].viewsCount) || 0) + 1;
+            const nextCount = refreshed.tournaments[idx].viewsCount;
+            writeData(refreshed);
+            if (supabase) {
+                supabase.from('tournaments').update({ views_count: nextCount }).eq('_id', id).then(({ error }) => {
+                    if (error && !error.message?.includes('views_count') && !error.message?.includes('schema cache')) {
+                        console.warn('Supabase incrementTournamentViews error:', error.message);
+                    }
+                }).catch(() => {});
+            }
+            return nextCount;
+        }
+        const nextCount = (Number(state.tournaments[idx].viewsCount) || 0) + 1;
+        state.tournaments[idx].viewsCount = nextCount;
+        writeData(state);
+        if (supabase) {
+            supabase.from('tournaments').update({ views_count: nextCount }).eq('_id', id).then(({ error }) => {
+                if (error && !error.message?.includes('views_count') && !error.message?.includes('schema cache')) {
+                    console.warn('Supabase incrementTournamentViews error:', error.message);
+                }
+            }).catch(() => {});
+        }
+        return nextCount;
+    },
+
+    async recordTournamentViewLog(id, logInfo = {}) {
+        const state = readData();
+        if (!Array.isArray(state.viewLogs)) state.viewLogs = [];
+        const now = new Date().toISOString();
+        const visitorKey = String(logInfo.visitorKey || `${id}::unknown`);
+        const existingIdx = state.viewLogs.findIndex(v => v.visitorKey === visitorKey);
+
+        let entry;
+        if (existingIdx !== -1) {
+            const prev = state.viewLogs[existingIdx];
+            entry = {
+                ...prev,
+                deviceType: logInfo.deviceType || prev.deviceType || 'Desktop',
+                os: logInfo.os || prev.os || 'Unknown OS',
+                browser: logInfo.browser || prev.browser || 'Unknown Browser',
+                deviceLabel: logInfo.deviceLabel || prev.deviceLabel || 'Unknown Device',
+                city: logInfo.city || prev.city || '',
+                region: logInfo.region || prev.region || '',
+                country: logInfo.country || prev.country || '',
+                locationLabel: (logInfo.locationLabel && logInfo.locationLabel !== 'Unknown Location')
+                    ? logInfo.locationLabel
+                    : (prev.locationLabel || logInfo.locationLabel || 'Unknown Location'),
+                ip: logInfo.ip || prev.ip || '',
+                openCount: (Number(prev.openCount) || 1) + 1,
+                lastOpenedAt: now
+            };
+            state.viewLogs[existingIdx] = entry;
+        } else {
+            entry = {
+                _id: visitorKey,
+                visitorKey,
+                tournamentId: String(id),
+                deviceType: logInfo.deviceType || 'Desktop',
+                os: logInfo.os || 'Unknown OS',
+                browser: logInfo.browser || 'Unknown Browser',
+                deviceLabel: logInfo.deviceLabel || 'Unknown Device',
+                city: logInfo.city || '',
+                region: logInfo.region || '',
+                country: logInfo.country || '',
+                locationLabel: logInfo.locationLabel || 'Unknown Location',
+                ip: logInfo.ip || '',
+                openCount: 1,
+                firstOpenedAt: now,
+                lastOpenedAt: now
+            };
+            state.viewLogs.push(entry);
+        }
+        writeData(state);
+
+        if (supabase) {
+            supabase.from('tournament_view_logs').upsert({
+                _id: entry._id,
+                tournament_id: entry.tournamentId,
+                visitor_key: entry.visitorKey,
+                device_type: entry.deviceType,
+                os: entry.os,
+                browser: entry.browser,
+                device_label: entry.deviceLabel,
+                city: entry.city,
+                region: entry.region,
+                country: entry.country,
+                location_label: entry.locationLabel,
+                ip_address: entry.ip,
+                open_count: entry.openCount,
+                first_opened_at: entry.firstOpenedAt,
+                last_opened_at: entry.lastOpenedAt
+            }, { onConflict: '_id' }).then(({ error }) => {
+                if (error && !error.message?.includes('tournament_view_logs') && !error.message?.includes('schema cache')) {
+                    console.warn('Supabase recordTournamentViewLog error:', error.message);
+                }
+            }).catch(() => {});
+        }
+        return entry;
+    },
+
+    async getTournamentViewAnalytics(id) {
+        const state = readData();
+        const tourney = (state.tournaments || []).find(t => t._id === id || t.id === id) || await this.getTournamentById(id);
+        let logs = (state.viewLogs || []).filter(v => String(v.tournamentId) === String(id));
+
+        if (supabase) {
+            try {
+                const { data, error } = await supabase
+                    .from('tournament_view_logs')
+                    .select('*')
+                    .eq('tournament_id', String(id))
+                    .order('last_opened_at', { ascending: false });
+                if (!error && Array.isArray(data) && data.length > 0) {
+                    const merged = new Map();
+                    logs.forEach(l => merged.set(l._id || l.visitorKey, l));
+                    data.forEach(r => {
+                        const mapped = {
+                            _id: r._id,
+                            visitorKey: r.visitor_key || r._id,
+                            tournamentId: r.tournament_id,
+                            deviceType: r.device_type || 'Desktop',
+                            os: r.os || 'Unknown OS',
+                            browser: r.browser || 'Unknown Browser',
+                            deviceLabel: r.device_label || 'Unknown Device',
+                            city: r.city || '',
+                            region: r.region || '',
+                            country: r.country || '',
+                            locationLabel: r.location_label || 'Unknown Location',
+                            ip: r.ip_address || '',
+                            openCount: Number(r.open_count) || 1,
+                            firstOpenedAt: r.first_opened_at,
+                            lastOpenedAt: r.last_opened_at
+                        };
+                        const prev = merged.get(mapped._id);
+                        if (!prev || (mapped.openCount >= (prev.openCount || 0))) {
+                            merged.set(mapped._id, mapped);
+                        }
+                    });
+                    logs = Array.from(merged.values());
+                }
+            } catch (_) {
+                // Fallback to local logs gracefully
+            }
+        }
+
+        logs.sort((a, b) => new Date(b.lastOpenedAt || 0) - new Date(a.lastOpenedAt || 0));
+
+        const deviceBreakdown = {};
+        const locationBreakdown = {};
+        let loggedTotalOpens = 0;
+
+        logs.forEach(l => {
+            const opens = Number(l.openCount) || 1;
+            loggedTotalOpens += opens;
+            const dKey = l.deviceType || 'Desktop';
+            if (!deviceBreakdown[dKey]) deviceBreakdown[dKey] = { deviceType: dKey, devices: 0, opens: 0 };
+            deviceBreakdown[dKey].devices += 1;
+            deviceBreakdown[dKey].opens += opens;
+
+            const locKey = l.locationLabel || 'Unknown Location';
+            if (!locationBreakdown[locKey]) locationBreakdown[locKey] = { location: locKey, devices: 0, opens: 0 };
+            locationBreakdown[locKey].devices += 1;
+            locationBreakdown[locKey].opens += opens;
+        });
+
+        return {
+            tournamentId: String(id),
+            tournamentName: tourney?.name || '',
+            totalViews: Math.max(Number(tourney?.viewsCount) || 0, loggedTotalOpens),
+            uniqueDevices: logs.length,
+            deviceBreakdown: Object.values(deviceBreakdown).sort((a, b) => b.opens - a.opens),
+            locationBreakdown: Object.values(locationBreakdown).sort((a, b) => b.opens - a.opens),
+            devices: logs
+        };
     },
 
     async deleteTournament(id) {

@@ -43,7 +43,8 @@ import {
     Check,
     Mic,
     TrendingUp,
-    KeyRound
+    KeyRound,
+    Eye
 } from 'lucide-react-native';
 import { safeStorage } from '../lib/storage';
 import socket from '../lib/socket';
@@ -53,6 +54,7 @@ import { toast } from '../lib/toast';
 import { handleExportCSVAction } from '../lib/csvExport';
 import { sortSoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
 import { useAppTheme, useThemedStyles } from '../lib/theme';
+import SpectatorAnalyticsModal from './SpectatorAnalyticsModal';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from './voice/VoiceChatPanel';
 
@@ -90,6 +92,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
     const [currentBid, setCurrentBid] = useState<number>(0);
     const [leadTeam, setLeadTeam] = useState<any>(null);
     const [biddingState, setBiddingState] = useState<'active' | 'paused' | 'break' | 'stopped'>('active');
+    const [showViewsAnalytics, setShowViewsAnalytics] = useState(false);
     const [tournament, setTournament] = useState<any>(null);
     const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid, isKtoL } = getBudgetUnits(tournament);
     const [countdownTimer, setCountdownTimer] = useState<{ timeLeft: number } | null>(null);
@@ -210,6 +213,18 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
         socket.on('bidding_state_changed', ({ state }: { state: 'active' | 'paused' | 'break' | 'stopped' }) => {
             setBiddingState(state);
             showNotice(`Bidding ${state.toUpperCase()}`);
+        });
+
+        socket.on('tournament_views_updated', (data: any) => {
+            if (data?.tournamentId === String(tournamentId) && data.viewsCount !== undefined) {
+                setTournament((prev: any) => prev ? { ...prev, viewsCount: data.viewsCount } : prev);
+            }
+        });
+
+        socket.on('live_viewers_updated', (data: any) => {
+            if (data?.tournamentId === String(tournamentId) && data.liveViewers !== undefined) {
+                setTournament((prev: any) => prev ? { ...prev, liveViewers: data.liveViewers } : prev);
+            }
         });
 
         socket.on('slot_changed', (data: any) => {
@@ -375,6 +390,8 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
         return () => {
             socket.off('bid_update');
             socket.off('bidding_state_changed');
+            socket.off('tournament_views_updated');
+            socket.off('live_viewers_updated');
             socket.off('slot_changed');
             socket.off('auction_status_changed');
             socket.off('timer_tick');
@@ -1051,6 +1068,23 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                         <View style={{ flex: 1 }}>
                             <Text style={styles.headerTitle} numberOfLines={1}>{tournamentName}</Text>
                             <Text style={styles.headerSub}>Dab Cric Auction • Master Console</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3, flexWrap: 'wrap' }}>
+                                <TouchableOpacity
+                                    onPress={() => setShowViewsAnalytics(true)}
+                                    style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 10 }}
+                                >
+                                    <Eye size={10} color={colors.textSecondary} />
+                                    <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textSecondary }}>
+                                        {Number(tournament?.viewsCount || 0).toLocaleString()} Views
+                                    </Text>
+                                </TouchableOpacity>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: isDark ? '#052e16' : '#ecfdf5', borderWidth: 1, borderColor: isDark ? '#166534' : '#a7f3d0', paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 10 }}>
+                                    <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' }} />
+                                    <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#4ade80' : '#047857' }}>
+                                        {Number(tournament?.liveViewers || 0)} Watching
+                                    </Text>
+                                </View>
+                            </View>
                         </View>
                     </View>
 
@@ -3114,6 +3148,12 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                     </TouchableOpacity>
                 </ScrollView>
             </View>
+            <SpectatorAnalyticsModal
+                visible={showViewsAnalytics}
+                tournamentId={tournamentId}
+                tournamentName={tournamentName}
+                onClose={() => setShowViewsAnalytics(false)}
+            />
         </SafeAreaView>
     );
 };

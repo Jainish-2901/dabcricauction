@@ -1,0 +1,486 @@
+import React, { useEffect, useState } from 'react';
+import {
+    Modal,
+    View,
+    Text,
+    TouchableOpacity,
+    ScrollView,
+    Share,
+    ActivityIndicator,
+    StyleSheet
+} from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { X, Eye, RotateCcw, MapPin, Smartphone, Monitor, Tablet, Share2, Copy } from 'lucide-react-native';
+import { apiFetch } from '../lib/api';
+import { toast } from '../lib/toast';
+import { useAppTheme, useThemedStyles } from '../lib/theme';
+
+interface SpectatorAnalyticsModalProps {
+    visible: boolean;
+    tournamentId: string;
+    tournamentName?: string;
+    onClose?: () => void;
+    embedded?: boolean;
+    tournaments?: any[];
+    onSelectTournament?: (t: any) => void;
+}
+
+const formatTime = (iso?: string) => {
+    if (!iso) return '-';
+    try {
+        return new Date(iso).toLocaleString('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    } catch {
+        return String(iso);
+    }
+};
+
+export const SpectatorAnalyticsModal: React.FC<SpectatorAnalyticsModalProps> = ({
+    visible,
+    tournamentId,
+    tournamentName,
+    onClose,
+    embedded = false,
+    tournaments = [],
+    onSelectTournament
+}) => {
+    const { isDark, colors } = useAppTheme();
+    const styles = useThemedStyles(rawStyles);
+    const [loading, setLoading] = useState(true);
+    const [data, setData] = useState<any>(null);
+    const [error, setError] = useState('');
+
+    const fetchAnalytics = async () => {
+        if (!tournamentId) return;
+        setLoading(true);
+        setError('');
+        try {
+            const res = await apiFetch(`/api/tournaments/${tournamentId}/views-analytics`);
+            if (res.status === 404) {
+                throw new Error('Analytics API not deployed on server yet. Please push & deploy the updated server.');
+            }
+            if (!res.ok) throw new Error('Failed to load analytics');
+            const json = await res.json();
+            setData(json);
+        } catch (err: any) {
+            setError(err?.message || 'Failed to load spectator analytics');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if ((visible || embedded) && tournamentId) {
+            fetchAnalytics();
+        }
+    }, [visible, embedded, tournamentId]);
+
+    const devices: any[] = Array.isArray(data?.devices) ? data.devices : [];
+
+    const buildCSV = () => {
+        const headers = ['#', 'Device Type', 'OS', 'Browser / App', 'Location', 'Opens Count', 'First Opened', 'Last Opened'];
+        const rows = devices.map((d, i) => [
+            i + 1,
+            d.deviceType || 'Desktop',
+            d.os || '-',
+            d.browser || '-',
+            d.locationLabel || 'Unknown Location',
+            Number(d.openCount) || 1,
+            formatTime(d.firstOpenedAt),
+            formatTime(d.lastOpenedAt)
+        ]);
+        return [headers, ...rows]
+            .map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+            .join('\n');
+    };
+
+    const handleShareReport = async () => {
+        if (devices.length === 0) return;
+        const lines = [
+            `📊 ${tournamentName || data?.tournamentName || 'Tournament'} - Spectator Analytics`,
+            `Total Opens: ${data?.totalViews || 0} | Unique Devices: ${data?.uniqueDevices || 0} | Live Now: ${data?.liveViewers || 0}`,
+            '',
+            ...devices.map((d, i) =>
+                `${i + 1}. ${d.os || d.deviceType} (${d.browser || 'Browser'}) • ${d.locationLabel || 'Unknown'} — ${Number(d.openCount) || 1}x opens`
+            )
+        ].join('\n');
+        try {
+            await Share.share({ message: lines, title: 'Spectator Analytics Report' });
+        } catch (_) {}
+    };
+
+    const handleCopyCSV = async () => {
+        if (devices.length === 0) return;
+        await Clipboard.setStringAsync(buildCSV());
+        toast.success('Copied CSV', 'Spectator analytics CSV copied to clipboard');
+    };
+
+    const renderDeviceIcon = (deviceType?: string) => {
+        const t = String(deviceType || '').toLowerCase();
+        if (t.includes('tablet')) return <Tablet size={14} color="#7c3aed" />;
+        if (t.includes('mobile')) return <Smartphone size={14} color="#2563eb" />;
+        return <Monitor size={14} color={colors.textSecondary} />;
+    };
+
+    const innerContent = (
+        <View style={embedded ? styles.embeddedCard : styles.sheet}>
+            {!embedded && <View style={styles.dragPill} />}
+
+            <View style={styles.header}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                    <View style={styles.iconBox}>
+                        <Eye size={18} color="#2563eb" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.title} numberOfLines={1}>Spectator Analytics</Text>
+                        <Text style={styles.sub} numberOfLines={1}>
+                            {tournamentName || data?.tournamentName || 'Tournament'} • Zero-permission tracking
+                        </Text>
+                    </View>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <TouchableOpacity onPress={fetchAnalytics} style={styles.headerBtn}>
+                        <RotateCcw size={16} color={colors.textSecondary} />
+                    </TouchableOpacity>
+                    {!embedded && onClose && (
+                        <TouchableOpacity onPress={onClose} style={styles.headerBtn}>
+                            <X size={18} color={colors.textSecondary} />
+                        </TouchableOpacity>
+                    )}
+                </View>
+            </View>
+
+            {embedded && Array.isArray(tournaments) && tournaments.length > 1 && onSelectTournament && (
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 8, gap: 8 }}
+                    style={{ borderBottomWidth: 1, borderBottomColor: colors.border, maxHeight: 50 }}
+                >
+                    {tournaments.map((t: any) => {
+                        const isActive = String(t._id) === String(tournamentId);
+                        return (
+                            <TouchableOpacity
+                                key={t._id}
+                                onPress={() => onSelectTournament(t)}
+                                style={{
+                                    paddingHorizontal: 12,
+                                    paddingVertical: 6,
+                                    borderRadius: 12,
+                                    backgroundColor: isActive ? '#2563eb' : colors.cardAlt,
+                                    borderWidth: 1,
+                                    borderColor: isActive ? '#2563eb' : colors.border
+                                }}
+                            >
+                                <Text style={{ fontSize: 11, fontWeight: '800', color: isActive ? '#ffffff' : colors.text }} numberOfLines={1}>
+                                    {t.name}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </ScrollView>
+            )}
+
+                    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+                        {loading && !data ? (
+                            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+                                <ActivityIndicator size="small" color="#2563eb" />
+                                <Text style={{ marginTop: 8, fontSize: 12, color: colors.textSecondary, fontWeight: '700' }}>Loading analytics...</Text>
+                            </View>
+                        ) : error ? (
+                            <Text style={{ textAlign: 'center', color: '#e11d48', fontWeight: '700', paddingVertical: 24 }}>{error}</Text>
+                        ) : (
+                            <>
+                                <View style={styles.kpiGrid}>
+                                    <View style={styles.kpiCard}>
+                                        <Text style={styles.kpiLabel}>TOTAL OPENS</Text>
+                                        <Text style={styles.kpiValue}>{Number(data?.totalViews || 0).toLocaleString()}</Text>
+                                    </View>
+                                    <View style={[styles.kpiCard, { backgroundColor: isDark ? '#172554' : '#eff6ff', borderColor: isDark ? '#1e40af' : '#bfdbfe' }]}>
+                                        <Text style={[styles.kpiLabel, { color: isDark ? '#93c5fd' : '#1d4ed8' }]}>UNIQUE DEVICES</Text>
+                                        <Text style={[styles.kpiValue, { color: isDark ? '#dbeafe' : '#1e3a8a' }]}>{Number(data?.uniqueDevices || 0).toLocaleString()}</Text>
+                                    </View>
+                                    <View style={[styles.kpiCard, { backgroundColor: isDark ? '#052e16' : '#ecfdf5', borderColor: isDark ? '#166534' : '#a7f3d0' }]}>
+                                        <Text style={[styles.kpiLabel, { color: isDark ? '#4ade80' : '#047857' }]}>LIVE NOW</Text>
+                                        <Text style={[styles.kpiValue, { color: isDark ? '#bbf7d0' : '#065f46' }]}>{Number(data?.liveViewers || 0)}</Text>
+                                    </View>
+                                </View>
+
+                                {devices.length === 0 ? (
+                                    <View style={styles.emptyBox}>
+                                        <Text style={{ fontSize: 12, color: colors.textSecondary, textAlign: 'center', fontWeight: '600' }}>
+                                            No individual device logs recorded yet. Counts will appear automatically as spectators open the link.
+                                        </Text>
+                                    </View>
+                                ) : (
+                                    <View style={{ gap: 8 }}>
+                                        <Text style={styles.sectionTitle}>PER-DEVICE OPENS & LOCATIONS ({devices.length})</Text>
+                                        {devices.map((d, idx) => (
+                                            <View key={d._id || idx} style={styles.deviceCard}>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                                                        {renderDeviceIcon(d.deviceType)}
+                                                        <View style={{ flex: 1 }}>
+                                                            <Text style={styles.deviceTitle} numberOfLines={1}>
+                                                                #{idx + 1} {d.os || d.deviceType} • {d.browser || 'Browser'}
+                                                            </Text>
+                                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                                                                <MapPin size={10} color="#f43f5e" />
+                                                                <Text style={styles.deviceSub} numberOfLines={1}>
+                                                                    {d.locationLabel || 'Unknown Location'}
+                                                                </Text>
+                                                            </View>
+                                                        </View>
+                                                    </View>
+                                                    <View style={styles.opensPill}>
+                                                        <Text style={styles.opensText}>{Number(d.openCount) || 1}x</Text>
+                                                    </View>
+                                                </View>
+                                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: colors.border }}>
+                                                    <Text style={styles.timeText}>First: {formatTime(d.firstOpenedAt)}</Text>
+                                                    <Text style={styles.timeText}>Last: {formatTime(d.lastOpenedAt)}</Text>
+                                                </View>
+                                            </View>
+                                        ))}
+                                    </View>
+                                )}
+                            </>
+                        )}
+                    </ScrollView>
+
+                    <View style={styles.footer}>
+                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                            <TouchableOpacity
+                                onPress={handleCopyCSV}
+                                disabled={devices.length === 0}
+                                style={[styles.exportBtn, { opacity: devices.length === 0 ? 0.5 : 1 }]}
+                            >
+                                <Copy size={14} color="#0f172a" />
+                                <Text style={styles.exportBtnText}>Copy CSV</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                onPress={handleShareReport}
+                                disabled={devices.length === 0}
+                                style={[styles.shareBtn, { opacity: devices.length === 0 ? 0.5 : 1 }]}
+                            >
+                                <Share2 size={14} color="#ffffff" />
+                                <Text style={styles.shareBtnText}>Export / Share</Text>
+                            </TouchableOpacity>
+                        </View>
+                        {!embedded && onClose && (
+                            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                                <Text style={styles.closeBtnText}>Close</Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                </View>
+    );
+
+    if (embedded) {
+        return innerContent;
+    }
+
+    return (
+        <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+            <View style={styles.backdrop}>
+                {innerContent}
+            </View>
+        </Modal>
+    );
+};
+
+const rawStyles: any = (colors: any, isDark: boolean) =>
+    StyleSheet.create({
+        backdrop: {
+            flex: 1,
+            backgroundColor: 'rgba(15, 23, 42, 0.6)',
+            justifyContent: 'flex-end'
+        },
+        sheet: {
+            backgroundColor: colors.card,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            maxHeight: '88%',
+            minHeight: '55%',
+            borderWidth: 1,
+            borderColor: colors.border
+        },
+        embeddedCard: {
+            backgroundColor: colors.card,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: colors.border,
+            overflow: 'hidden',
+            minHeight: 420
+        },
+        dragPill: {
+            width: 40,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: colors.border,
+            alignSelf: 'center',
+            marginTop: 10
+        },
+        header: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: 16,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border
+        },
+        iconBox: {
+            width: 34,
+            height: 34,
+            borderRadius: 10,
+            backgroundColor: isDark ? '#172554' : '#dbeafe',
+            alignItems: 'center',
+            justifyContent: 'center'
+        },
+        title: {
+            fontSize: 15,
+            fontWeight: '900',
+            color: colors.text
+        },
+        sub: {
+            fontSize: 11,
+            fontWeight: '600',
+            color: colors.textSecondary,
+            marginTop: 1
+        },
+        headerBtn: {
+            padding: 8,
+            borderRadius: 10,
+            backgroundColor: colors.cardAlt,
+            borderWidth: 1,
+            borderColor: colors.border
+        },
+        kpiGrid: {
+            flexDirection: 'row',
+            gap: 8
+        },
+        kpiCard: {
+            flex: 1,
+            padding: 10,
+            borderRadius: 14,
+            backgroundColor: colors.cardAlt,
+            borderWidth: 1,
+            borderColor: colors.border
+        },
+        kpiLabel: {
+            fontSize: 9,
+            fontWeight: '900',
+            color: colors.textSecondary
+        },
+        kpiValue: {
+            fontSize: 18,
+            fontWeight: '900',
+            color: colors.text,
+            marginTop: 2
+        },
+        sectionTitle: {
+            fontSize: 10,
+            fontWeight: '900',
+            color: colors.textSecondary,
+            letterSpacing: 0.5
+        },
+        emptyBox: {
+            padding: 24,
+            borderRadius: 16,
+            backgroundColor: colors.cardAlt,
+            borderWidth: 1,
+            borderColor: colors.border
+        },
+        deviceCard: {
+            padding: 12,
+            borderRadius: 14,
+            backgroundColor: colors.cardAlt,
+            borderWidth: 1,
+            borderColor: colors.border
+        },
+        deviceTitle: {
+            fontSize: 12,
+            fontWeight: '800',
+            color: colors.text
+        },
+        deviceSub: {
+            fontSize: 11,
+            fontWeight: '600',
+            color: colors.textSecondary,
+            flex: 1
+        },
+        opensPill: {
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: 12,
+            backgroundColor: isDark ? '#172554' : '#dbeafe',
+            borderWidth: 1,
+            borderColor: isDark ? '#1e40af' : '#93c5fd'
+        },
+        opensText: {
+            fontSize: 11,
+            fontWeight: '900',
+            color: isDark ? '#93c5fd' : '#1d4ed8'
+        },
+        timeText: {
+            fontSize: 10,
+            fontWeight: '600',
+            color: colors.textSecondary
+        },
+        footer: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: 14,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+            backgroundColor: colors.cardAlt
+        },
+        exportBtn: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            paddingHorizontal: 12,
+            paddingVertical: 9,
+            borderRadius: 10,
+            backgroundColor: '#f1f5f9',
+            borderWidth: 1,
+            borderColor: '#cbd5e1'
+        },
+        exportBtnText: {
+            fontSize: 11,
+            fontWeight: '800',
+            color: '#0f172a'
+        },
+        shareBtn: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            paddingHorizontal: 12,
+            paddingVertical: 9,
+            borderRadius: 10,
+            backgroundColor: '#059669'
+        },
+        shareBtnText: {
+            fontSize: 11,
+            fontWeight: '800',
+            color: '#ffffff'
+        },
+        closeBtn: {
+            paddingHorizontal: 16,
+            paddingVertical: 9,
+            borderRadius: 10,
+            backgroundColor: '#0f172a'
+        },
+        closeBtnText: {
+            fontSize: 12,
+            fontWeight: '800',
+            color: '#ffffff'
+        }
+    });
+
+export default SpectatorAnalyticsModal;

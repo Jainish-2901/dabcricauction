@@ -76,8 +76,10 @@ import ReplaceInjuredModal from './ReplaceInjuredModal';
 import TradePlayersModal from './TradePlayersModal';
 import ExportReportModal, { ExportModuleType } from './ExportReportModal';
 import DraggableReorderList from './DraggableReorderList';
+import SpectatorAnalyticsModal from './SpectatorAnalyticsModal';
 import { DatePickerModal, TimePickerModal } from './DateTimePickerModal';
 import { apiFetch, getApiUrl } from '../lib/api';
+import socket from '../lib/socket';
 import { getBudgetUnits, parseSmartBasePrice } from '../lib/currency';
 import { checkForAppUpdates } from '../lib/updateManager';
 import { toast, ToastOverlay } from '../lib/toast';
@@ -100,7 +102,7 @@ const DEFAULT_SLABS_K_L = [
     { from: 10, fromUnit: 'L', upTo: 999999, toUnit: 'L', increment: 50, incrementUnit: 'K', label: 'Above ₹10 L (> 1000 K)' }
 ];
 
-export type SuperAdminTab = 'tournaments' | 'teams' | 'players' | 'slots' | 'credentials' | 'transfers';
+export type SuperAdminTab = 'tournaments' | 'teams' | 'players' | 'slots' | 'credentials' | 'transfers' | 'analytics';
 
 export interface SuperAdminScreenProps {
     user?: any;
@@ -129,12 +131,31 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     const [selectedTournament, setSelectedTournament] = useState<any>(null);
 
     useEffect(() => {
+        socket.connect();
+        const onViewsUpdated = (data: any) => {
+            if (!data?.tournamentId || data.viewsCount === undefined) return;
+            setTournaments(prev => prev.map(t => String(t._id) === String(data.tournamentId) ? { ...t, viewsCount: data.viewsCount } : t));
+        };
+        const onLiveViewersUpdated = (data: any) => {
+            if (!data?.tournamentId || data.liveViewers === undefined) return;
+            setTournaments(prev => prev.map(t => String(t._id) === String(data.tournamentId) ? { ...t, liveViewers: data.liveViewers } : t));
+        };
+        socket.on('tournament_views_updated', onViewsUpdated);
+        socket.on('live_viewers_updated', onLiveViewersUpdated);
+        return () => {
+            socket.off('tournament_views_updated', onViewsUpdated);
+            socket.off('live_viewers_updated', onLiveViewersUpdated);
+        };
+    }, []);
+
+    useEffect(() => {
         if (onSelectTournamentId) {
             onSelectTournamentId(selectedTournament?._id || selectedTournament?.id || '');
         }
     }, [selectedTournament?._id, selectedTournament?.id]);
     const { largeUnit, smallUnit, largeName, smallName, isKtoL, formatAmount, formatPrice } = getBudgetUnits(selectedTournament);
     const [hubModalVisible, setHubModalVisible] = useState(false);
+    const [analyticsTournament, setAnalyticsTournament] = useState<any>(null);
     const [isDraggingReorder, setIsDraggingReorder] = useState(false);
     const [credentialsModalVisible, setCredentialsModalVisible] = useState(false);
     const [initialEditCred, setInitialEditCred] = useState<any>(null);
@@ -1710,6 +1731,23 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                     <Text style={styles.tourneyMeta}>
                                                         {t.auctionType === 'admin_driven' ? 'Admin Driven' : 'Owner Driven'} • Squad: {t.squadSizeLimit || 25} • {t.budgetScale === 'K_TO_L' ? 'K → L (Club)' : 'L → Cr (IPL)'}
                                                     </Text>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                                                        <TouchableOpacity
+                                                            onPress={() => setAnalyticsTournament(t)}
+                                                            style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: isDark ? '#1e293b' : '#f1f5f9', borderWidth: 1, borderColor: isDark ? '#334155' : '#e2e8f0', paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 8 }}
+                                                        >
+                                                            <Eye size={10} color={isDark ? '#94a3b8' : '#475569'} />
+                                                            <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#cbd5e1' : '#334155' }}>
+                                                                {Number(t.viewsCount || 0).toLocaleString()} Views
+                                                            </Text>
+                                                        </TouchableOpacity>
+                                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: isDark ? '#052e16' : '#ecfdf5', borderWidth: 1, borderColor: isDark ? '#166534' : '#a7f3d0', paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 8 }}>
+                                                            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' }} />
+                                                            <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#4ade80' : '#047857' }}>
+                                                                {Number(t.liveViewers || 0)} Live
+                                                            </Text>
+                                                        </View>
+                                                    </View>
                                                 </View>
                                             </View>
                                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -1792,6 +1830,14 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                             >
                                                 <Eye size={11} color="#059669" />
                                                 <Text style={styles.actionChipText}>Spectator</Text>
+                                            </TouchableOpacity>
+
+                                            <TouchableOpacity
+                                                style={[styles.actionChip, { backgroundColor: '#ecfeff', borderColor: '#a5f3fc' }]}
+                                                onPress={() => setAnalyticsTournament(t)}
+                                            >
+                                                <TrendingUp size={11} color="#0891b2" />
+                                                <Text style={[styles.actionChipText, { color: '#0e7490' }]}>Analytics</Text>
                                             </TouchableOpacity>
                                         </View>
                                     </TouchableOpacity>
@@ -2793,6 +2839,20 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                 </View>
                             ) : null}
                         </View>
+                    )}
+
+                    {/* ========================================================================= */}
+                    {/* TAB 6: SPECTATOR ANALYTICS */}
+                    {/* ========================================================================= */}
+                    {activeTab === 'analytics' && selectedTournament && (
+                        <SpectatorAnalyticsModal
+                            embedded={true}
+                            visible={true}
+                            tournamentId={selectedTournament._id}
+                            tournamentName={selectedTournament.name}
+                            tournaments={tournaments}
+                            onSelectTournament={(t) => setSelectedTournament(t)}
+                        />
                     )}
 
                     {/* ========================================================================= */}
@@ -4653,7 +4713,30 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                         Logins
                     </Text>
                 </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: activeTab === 'analytics' ? (isDark ? '#083344' : '#ecfeff') : 'transparent',
+                    }}
+                    onPress={() => setActiveTab('analytics')}
+                >
+                    <TrendingUp size={16} color={activeTab === 'analytics' ? '#0891b2' : colors.textMuted} />
+                    <Text style={{ fontSize: 10, fontWeight: '800', marginTop: 3, color: activeTab === 'analytics' ? '#0891b2' : colors.textMuted }} numberOfLines={1}>
+                        Stats
+                    </Text>
+                </TouchableOpacity>
             </View>
+            <SpectatorAnalyticsModal
+                visible={Boolean(analyticsTournament)}
+                tournamentId={analyticsTournament?._id || ''}
+                tournamentName={analyticsTournament?.name}
+                onClose={() => setAnalyticsTournament(null)}
+            />
         </SafeAreaView>
     );
 };

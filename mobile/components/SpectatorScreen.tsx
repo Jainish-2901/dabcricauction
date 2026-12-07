@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     View,
     Text,
@@ -32,7 +32,8 @@ import {
     Layers,
     Pause,
     Shield,
-    CheckCircle2
+    CheckCircle2,
+    Eye
 } from 'lucide-react-native';
 import socket from '../lib/socket';
 import { sortSoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
@@ -41,6 +42,7 @@ import { apiFetch } from '../lib/api';
 import SafeImage from './SafeImage';
 import { getBudgetUnits } from '../lib/currency';
 import { toast } from '../lib/toast';
+import { safeStorage } from '../lib/storage';
 
 export interface SpectatorScreenProps {
     tournamentId: string;
@@ -102,6 +104,8 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
         }
     };
 
+    const viewRecordedRef = useRef<string | null>(null);
+
     useEffect(() => {
         socket.connect();
 
@@ -110,6 +114,31 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
             setIsConnected(true);
             fetchTournament();
         };
+        if (tournamentId && viewRecordedRef.current !== tournamentId) {
+            viewRecordedRef.current = tournamentId;
+            (async () => {
+                let visitorId = '';
+                try {
+                    visitorId = (await safeStorage.getItem('dabcric_visitor_id')) || '';
+                    if (!visitorId) {
+                        visitorId = 'app_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
+                        await safeStorage.setItem('dabcric_visitor_id', visitorId);
+                    }
+                } catch (_) {}
+                const platform = Platform.OS === 'ios' ? 'mobile_ios' : 'mobile_android';
+                apiFetch(`/api/tournaments/${tournamentId}/view`, {
+                    method: 'POST',
+                    body: JSON.stringify({ visitorId, platform })
+                })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(data => {
+                        if (data?.viewsCount !== undefined) {
+                            setTournament((prev: any) => prev ? { ...prev, viewsCount: data.viewsCount } : prev);
+                        }
+                    })
+                    .catch(() => {});
+            })();
+        }
         socket.on('connect', handleConnect);
         if (socket.connected) {
             handleConnect();
@@ -136,6 +165,12 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
 
         socket.on('bidding_state_changed', ({ state }: { state: 'active' | 'paused' | 'break' | 'stopped' }) => {
             setBiddingState(state);
+        });
+
+        socket.on('tournament_views_updated', (data: any) => {
+            if (data?.tournamentId === String(tournamentId) && data.viewsCount !== undefined) {
+                setTournament((prev: any) => prev ? { ...prev, viewsCount: data.viewsCount } : prev);
+            }
         });
 
         socket.on('slot_changed', (data: any) => {
@@ -252,6 +287,7 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
             socket.off('new_player');
             socket.off('bid_update');
             socket.off('bidding_state_changed');
+            socket.off('tournament_views_updated');
             socket.off('slot_changed');
             socket.off('auction_status_changed');
             socket.off('timer_tick');
@@ -331,6 +367,12 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                         <View style={styles.liveTagRow}>
                             <View style={styles.liveDot} />
                             <Text style={styles.liveTagText}>DAB CRIC AUCTION LIVE</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginLeft: 6, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 10 }}>
+                                <Eye size={10} color={colors.textSecondary} />
+                                <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textSecondary }}>
+                                    {Number(tournament?.viewsCount || 0).toLocaleString()} Views
+                                </Text>
+                            </View>
                         </View>
                     </View>
                 </View>

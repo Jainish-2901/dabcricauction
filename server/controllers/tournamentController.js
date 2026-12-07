@@ -1,5 +1,6 @@
 const db = require('../services/dbService');
 const { uploadImage, deleteImage } = require('../services/cloudinaryService');
+const { parseDeviceInfo, extractClientIp, lookupLocation, buildVisitorKey } = require('../utils/viewAnalytics');
 
 const createTournament = async (req, res) => {
     try {
@@ -25,7 +26,13 @@ const getTournaments = async (req, res) => {
         const userId = req.query.userId || req.headers['x-user-id'];
         const username = req.query.username || req.headers['x-username'];
         const tournaments = await db.getTournaments({ userId, username });
-        res.json(tournaments);
+        const io = req.app.get('socketio');
+        const enriched = (tournaments || []).map(t => ({
+            ...t,
+            viewsCount: Number(t.viewsCount) || 0,
+            liveViewers: io?.sockets?.adapter?.rooms?.get(String(t._id))?.size || 0
+        }));
+        res.json(enriched);
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -35,7 +42,60 @@ const getTournamentById = async (req, res) => {
     try {
         const tournament = await db.getTournamentById(req.params.id);
         if (!tournament) return res.status(404).json({ message: 'Tournament not found' });
-        res.json(tournament);
+        const io = req.app.get('socketio');
+        res.json({
+            ...tournament,
+            viewsCount: Number(tournament.viewsCount) || 0,
+            liveViewers: io?.sockets?.adapter?.rooms?.get(String(tournament._id))?.size || 0
+        });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const recordTournamentView = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const viewsCount = await db.incrementTournamentViews(id);
+        if (viewsCount === null) return res.status(404).json({ message: 'Tournament not found' });
+
+        const userAgent = req.headers['user-agent'] || '';
+        const { visitorId, platform } = req.body || {};
+        const ip = extractClientIp(req);
+        const deviceInfo = parseDeviceInfo(userAgent, platform);
+        const geo = await lookupLocation(req, ip);
+        const visitorKey = buildVisitorKey({ tournamentId: id, visitorId, ip, userAgent });
+
+        await db.recordTournamentViewLog(id, {
+            visitorKey,
+            deviceType: deviceInfo.deviceType,
+            os: deviceInfo.os,
+            browser: deviceInfo.browser,
+            deviceLabel: deviceInfo.label,
+            city: geo.city,
+            region: geo.region,
+            country: geo.country,
+            locationLabel: geo.label,
+            ip
+        });
+
+        const io = req.app.get('socketio');
+        if (io) {
+            io.emit('tournament_views_updated', { tournamentId: String(id), viewsCount });
+        }
+        res.json({ tournamentId: String(id), viewsCount });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const getTournamentViewsAnalytics = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const analytics = await db.getTournamentViewAnalytics(id);
+        const io = req.app.get('socketio');
+        const liveViewers = io?.sockets?.adapter?.rooms?.get(String(id))?.size || 0;
+        res.json({ ...analytics, liveViewers });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -503,6 +563,8 @@ module.exports = {
     createTournament,
     getTournaments,
     getTournamentById,
+    recordTournamentView,
+    getTournamentViewsAnalytics,
     updateTournament,
     deleteTournament,
     getTournamentCredentials,

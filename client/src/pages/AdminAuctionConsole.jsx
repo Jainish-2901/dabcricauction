@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { 
     Gavel, ArrowRight, User, Users, CheckCircle2, AlertCircle, 
-    Pause, Play, RotateCcw, Shuffle, Undo2, ArrowLeft, Timer, Coffee, Sparkles, TrendingUp, Layers, X, Flag, Trophy, Crown, FileText, Search, Download, LogOut, Mic, Shield
+    Pause, Play, RotateCcw, Shuffle, Undo2, ArrowLeft, Timer, Coffee, Sparkles, TrendingUp, Layers, X, Flag, Trophy, Crown, FileText, Search, Download, LogOut, Mic, Shield, Eye
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import socket from '../socket';
@@ -15,6 +15,7 @@ import { sortSoldPlayersChronologically, sortSlotPlayers } from '../utils/player
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from '../components/voice/VoiceChatPanel';
 import SuperAdminMobileSwitcher from '../components/SuperAdminMobileSwitcher';
+import SpectatorAnalyticsModal from '../components/SpectatorAnalyticsModal';
 
 const AdminAuctionConsole = () => {
     const { user, logout } = useAuth();
@@ -28,6 +29,7 @@ const AdminAuctionConsole = () => {
     const [players, setPlayers] = useState([]);
     const [teams, setTeams] = useState([]);
     const [slots, setSlots] = useState([]);
+    const [showViewsAnalytics, setShowViewsAnalytics] = useState(false);
     const [activeSlotId, setActiveSlotId] = useState(null);
     const [slotDrawMode, setSlotDrawMode] = useState('order'); // 'order' | 'random'
     const [showSlotSelectModal, setShowSlotSelectModal] = useState(false);
@@ -141,6 +143,18 @@ const AdminAuctionConsole = () => {
         socket.on('bidding_state_changed', ({ state }) => {
             setBiddingState(state);
             showNotice('info', `Bidding ${state.toUpperCase()}`);
+        });
+
+        socket.on('tournament_views_updated', (data) => {
+            if (data?.tournamentId === String(tournamentId) && data.viewsCount !== undefined) {
+                setTournament(prev => prev ? { ...prev, viewsCount: data.viewsCount } : prev);
+            }
+        });
+
+        socket.on('live_viewers_updated', (data) => {
+            if (data?.tournamentId === String(tournamentId) && data.liveViewers !== undefined) {
+                setTournament(prev => prev ? { ...prev, liveViewers: data.liveViewers } : prev);
+            }
         });
 
         socket.on('team_updated', (data) => {
@@ -277,6 +291,8 @@ const AdminAuctionConsole = () => {
             socket.off('player_sold');
             socket.off('player_unsold');
             socket.off('bidding_state_changed');
+            socket.off('tournament_views_updated');
+            socket.off('live_viewers_updated');
             socket.off('slot_changed');
             socket.off('bid_undone');
             socket.off('sale_rolled_back');
@@ -982,7 +998,7 @@ const AdminAuctionConsole = () => {
                             )}
                         </div>
 
-                        <div className="flex items-center gap-2 mt-0.5">
+                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <span className={`w-2.5 h-2.5 rounded-full ${
                                 biddingState === 'active' ? 'bg-emerald-500 animate-pulse' :
                                 biddingState === 'paused' ? 'bg-amber-500' : 
@@ -991,6 +1007,28 @@ const AdminAuctionConsole = () => {
                             <span className="text-xs uppercase font-bold tracking-wider text-slate-600">
                                 Bidding {biddingState}
                             </span>
+                            {!isViewer ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowViewsAnalytics(true)}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-[10px] font-bold text-slate-700 hover:text-blue-700 transition-colors cursor-pointer"
+                                    title="Click to view Spectator Device & Location Analytics"
+                                >
+                                    <Eye className="w-3 h-3 text-slate-500" />
+                                    {Number(tournament?.viewsCount || 0).toLocaleString()} Views
+                                </button>
+                            ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700" title="Total Spectator Views">
+                                    <Eye className="w-3 h-3 text-slate-500" />
+                                    {Number(tournament?.viewsCount || 0).toLocaleString()} Views
+                                </span>
+                            )}
+                            {!isViewer && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700" title="Currently Watching Live">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                    {Number(tournament?.liveViewers || 0)} Watching
+                                </span>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -3331,6 +3369,13 @@ const AdminAuctionConsole = () => {
                 </div>
             </nav>
             {!isViewer && <SuperAdminMobileSwitcher active="console" tournamentId={tournamentId} className="lg:hidden" />}
+            {!isViewer && showViewsAnalytics && (
+                <SpectatorAnalyticsModal
+                    tournamentId={tournamentId}
+                    tournamentName={tournament?.name}
+                    onClose={() => setShowViewsAnalytics(false)}
+                />
+            )}
         </div>
     );
 };

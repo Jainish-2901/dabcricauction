@@ -221,6 +221,17 @@ const broadcastRoomPresence = (tournamentId) => {
         activeUsers: getActiveRoomUsers(tournamentId)
     });
 };
+const getLiveViewerCount = (tournamentId) => {
+    if (!tournamentId) return 0;
+    return io.sockets.adapter.rooms.get(String(tournamentId))?.size || 0;
+};
+const broadcastLiveViewers = (tournamentId) => {
+    if (!tournamentId) return;
+    io.emit('live_viewers_updated', {
+        tournamentId: String(tournamentId),
+        liveViewers: getLiveViewerCount(tournamentId)
+    });
+};
 // Per-tournament async mutex to serialize bids, sales, and timer expirations
 const tournamentLocks = new Map();
 const withTournamentLock = async (tournamentId, fn) => {
@@ -374,6 +385,7 @@ io.on('connection', (socket) => {
                 activeUsers: getActiveRoomUsers(tId)
             });
         }
+        broadcastLiveViewers(tId);
     });
 
     socket.on('get_room_presence', ({ tournamentId } = {}, callback) => {
@@ -1018,13 +1030,17 @@ io.on('connection', (socket) => {
     socket.on('disconnect', () => {
         socketBidCooldown.delete(socket.id);
         const tId = socket.data?.auctionRoom;
-        if (tId && auctionRoomPresence.has(tId)) {
-            auctionRoomPresence.get(tId).delete(socket.id);
-            broadcastRoomPresence(tId);
+        if (tId) {
+            if (auctionRoomPresence.has(tId)) {
+                auctionRoomPresence.get(tId).delete(socket.id);
+                broadcastRoomPresence(tId);
+            }
+            broadcastLiveViewers(tId);
         } else {
             for (const [roomId, roomMap] of auctionRoomPresence.entries()) {
                 if (roomMap.delete(socket.id)) {
                     broadcastRoomPresence(roomId);
+                    broadcastLiveViewers(roomId);
                 }
             }
         }

@@ -4,6 +4,8 @@ const {
     createTournament,
     getTournaments,
     getTournamentById,
+    recordTournamentView,
+    getTournamentViewsAnalytics,
     updateTournament,
     deleteTournament,
     getTournamentCredentials,
@@ -41,6 +43,8 @@ const {
 router.post('/', createTournament);
 router.get('/', getTournaments);
 router.get('/:id', getTournamentById);
+router.post('/:id/view', recordTournamentView);
+router.get('/:id/views-analytics', getTournamentViewsAnalytics);
 router.put('/:id', updateTournament);
 router.delete('/:id', deleteTournament);
 

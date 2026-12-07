@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { 
     User, ArrowLeft, ArrowUp, ArrowDown, Trophy, Clock, Timer, Coffee, Radio, Shield, 
-    AlertCircle, Sparkles, Layers, Users, Wallet, ChevronRight, X, ExternalLink, Crown, Search, RotateCcw, Gavel, CheckCircle2
+    AlertCircle, Sparkles, Layers, Users, Wallet, ChevronRight, X, ExternalLink, Crown, Search, RotateCcw, Gavel, CheckCircle2, Eye
 } from 'lucide-react';
 import socket from '../socket';
 import { getBudgetUnits } from '../utils/currency';
@@ -17,6 +17,7 @@ const PublicAuctionView = () => {
     const activeSlotPillRef = useRef(null);
     const latestSoldRef = useRef(null);
     const latestUnsoldRef = useRef(null);
+    const viewRecordedForRef = useRef(null);
     const [isScrolledDown, setIsScrolledDown] = useState(false);
 
     useEffect(() => {
@@ -76,6 +77,26 @@ const PublicAuctionView = () => {
             socket.emit('join_auction', tournamentId);
             fetchTournamentData();
         };
+        if (tournamentId && viewRecordedForRef.current !== tournamentId) {
+            viewRecordedForRef.current = tournamentId;
+            let visitorId = '';
+            try {
+                visitorId = localStorage.getItem('dabcric_visitor_id') || '';
+                if (!visitorId) {
+                    visitorId = 'web_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
+                    localStorage.setItem('dabcric_visitor_id', visitorId);
+                }
+            } catch (_) {
+                // ignore storage errors
+            }
+            axios.post(`/api/tournaments/${tournamentId}/view`, { visitorId, platform: 'web' })
+                .then((res) => {
+                    if (res.data?.viewsCount !== undefined) {
+                        setTournament(prev => prev ? { ...prev, viewsCount: res.data.viewsCount } : prev);
+                    }
+                })
+                .catch(() => {});
+        }
         socket.on('connect', handleConnect);
         if (socket.connected) {
             handleConnect();
@@ -100,6 +121,12 @@ const PublicAuctionView = () => {
 
         socket.on('bidding_state_changed', ({ state }) => {
             setBiddingState(state);
+        });
+
+        socket.on('tournament_views_updated', (data) => {
+            if (data?.tournamentId === String(tournamentId) && data.viewsCount !== undefined) {
+                setTournament(prev => prev ? { ...prev, viewsCount: data.viewsCount } : prev);
+            }
         });
 
         socket.on('slot_changed', (data) => {
@@ -257,6 +284,7 @@ const PublicAuctionView = () => {
             socket.off('team_updated');
             socket.off('unsold_reopened_to_slot');
             socket.off('player_released_to_pending');
+            socket.off('tournament_views_updated');
             socket.off('connect');
         };
     }, [tournamentId]);
@@ -359,7 +387,7 @@ const PublicAuctionView = () => {
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-3 sm:p-4 md:p-8 pb-24 md:pb-8">
             {/* Header */}
-            <header className="flex flex-col md:flex-row md:flex-wrap xl:flex-nowrap justify-between items-stretch md:items-center mb-4 md:mb-6 max-w-7xl mx-auto bg-white p-3 sm:p-4 md:px-4 md:py-4 rounded-2xl border border-slate-200 shadow-sm gap-2.5 md:gap-3">
+            <header className="flex flex-col md:flex-row md:flex-wrap 2xl:flex-nowrap justify-between items-stretch md:items-center mb-4 md:mb-6 max-w-7xl mx-auto bg-white p-3 sm:p-4 md:px-4 md:py-4 rounded-2xl border border-slate-200 shadow-sm gap-2.5 md:gap-3">
                 {/* Mobile Header Layout (Full-width texts without truncation) */}
                 <div className="flex flex-col gap-2.5 md:hidden w-full">
                     <div className="flex items-center justify-between gap-2">
@@ -385,6 +413,12 @@ const PublicAuctionView = () => {
                             >
                                 <RotateCcw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
                             </button>
+                            <div className="flex items-center gap-1 px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-full whitespace-nowrap" title="Total Spectator Views">
+                                <Eye className="w-3 h-3 text-slate-600" />
+                                <span className="text-slate-700 font-mono text-[10px] font-bold tabular-nums">
+                                    {Number(tournament.viewsCount || 0).toLocaleString()} Views
+                                </span>
+                            </div>
                             <div className="flex items-center gap-1 px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-full">
                                 <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
                                 <span className="text-emerald-700 font-mono text-[10px] font-bold uppercase">
@@ -414,11 +448,11 @@ const PublicAuctionView = () => {
                         </Link>
                         <SafeImage src="/logo.png" alt="Dab Cric Auction" previewable={true} previewTitle="Dab Cric Auction" className="w-11 h-11 rounded-xl object-contain bg-white border border-slate-200 p-1 shadow-sm shrink-0" />
                         <div className="min-w-0">
-                            <h1 className="text-lg lg:text-xl xl:text-2xl font-black text-slate-900 leading-tight truncate">
+                            <h1 className="text-lg lg:text-xl font-black text-slate-900 leading-tight break-words">
                                 {tournament.name}
                             </h1>
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
-                                <p className="text-slate-500 text-xs font-semibold flex items-center gap-1 truncate">
+                                <p className="text-slate-500 text-xs font-semibold flex items-center gap-1">
                                     <Radio className="w-3 h-3 text-blue-600 shrink-0" /> Dab Cric Auction • Live Spectator
                                 </p>
                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200/80 whitespace-nowrap">
@@ -429,8 +463,8 @@ const PublicAuctionView = () => {
                     </div>
                 </div>
 
-                {/* Tablet & Desktop Tab Switcher (Row 2 on Tablet, Inline on xl+ Desktop) */}
-                <div className="hidden md:flex md:order-3 xl:order-2 w-full xl:w-auto justify-center flex-wrap xl:flex-nowrap items-center p-1 bg-slate-100 rounded-xl shrink-0">
+                {/* Tablet & Desktop Tab Switcher (Row 2 on Tablet/Laptop, Inline on 2xl+ Desktop) */}
+                <div className="hidden md:flex md:order-3 2xl:order-2 w-full 2xl:w-auto justify-center flex-wrap 2xl:flex-nowrap items-center p-1 bg-slate-100 rounded-xl shrink-0">
                     <button
                         onClick={() => setActiveTab('live')}
                         className={`px-2.5 xl:px-3 py-1.5 rounded-lg text-[11px] xl:text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
@@ -474,7 +508,7 @@ const PublicAuctionView = () => {
                     </button>
                 </div>
 
-                <div className="hidden md:flex md:order-2 xl:order-3 items-center gap-2 shrink-0">
+                <div className="hidden md:flex md:order-2 2xl:order-3 items-center gap-2 shrink-0">
                     <button
                         onClick={async () => {
                             setIsRefreshing(true);
@@ -490,6 +524,12 @@ const PublicAuctionView = () => {
                     >
                         <RotateCcw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
                     </button>
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 border border-slate-200 rounded-full whitespace-nowrap" title="Total Spectator Views">
+                        <Eye className="w-3.5 h-3.5 text-slate-600" />
+                        <span className="text-slate-700 font-mono text-xs font-bold tabular-nums">
+                            {Number(tournament.viewsCount || 0).toLocaleString()} Views
+                        </span>
+                    </div>
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-full whitespace-nowrap">
                         <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
                         <span className="text-emerald-700 font-mono text-xs font-bold tracking-wider uppercase">
