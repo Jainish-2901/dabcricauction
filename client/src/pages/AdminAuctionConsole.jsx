@@ -1958,7 +1958,7 @@ const AdminAuctionConsole = () => {
                                     ))}
                                 </div>
 
-                                {passedPlayers.length > 0 && (playerFilter === 'passed' || playerFilter === 'remaining' || playerFilter === 'all') && (
+                                {!isViewer && passedPlayers.length > 0 && (playerFilter === 'passed' || playerFilter === 'remaining' || playerFilter === 'all') && (
                                     <button
                                         onClick={handleBringPassedToAuction}
                                         className="w-full py-2 px-3 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white rounded-xl font-black text-xs shadow-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98"
@@ -3204,7 +3204,7 @@ const AdminAuctionConsole = () => {
                         }`}
                     >
                         <Gavel className="w-4 h-4 shrink-0" />
-                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Stage</span>
+                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">{isViewer ? 'Live' : 'Stage'}</span>
                     </button>
 
                     <button
@@ -3221,19 +3221,21 @@ const AdminAuctionConsole = () => {
                         <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Teams</span>
                     </button>
 
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setMobileNav('players');
-                            setSidebarTab('players');
-                        }}
-                        className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
-                            mobileNav === 'players' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
-                        }`}
-                    >
-                        <Users className="w-4 h-4 shrink-0" />
-                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Players</span>
-                    </button>
+                    {!isViewer && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setMobileNav('players');
+                                setSidebarTab('players');
+                            }}
+                            className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
+                                mobileNav === 'players' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                            }`}
+                        >
+                            <Users className="w-4 h-4 shrink-0" />
+                            <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Players</span>
+                        </button>
+                    )}
 
                     <button
                         type="button"
@@ -3248,6 +3250,24 @@ const AdminAuctionConsole = () => {
                         <Layers className="w-4 h-4 shrink-0" />
                         <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Slots</span>
                     </button>
+
+                    {isViewer && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setMobileNav('players');
+                                setSidebarTab('players');
+                                setPlayerFilter('sold');
+                                setOnlyActiveSlotInQueue(false);
+                            }}
+                            className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
+                                mobileNav === 'players' ? 'text-emerald-600 bg-emerald-50/80' : 'text-slate-500'
+                            }`}
+                        >
+                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                            <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Sold</span>
+                        </button>
+                    )}
 
                     <button
                         type="button"
@@ -3310,7 +3330,7 @@ const AdminAuctionConsole = () => {
                     </button>
                 </div>
             </nav>
-            <SuperAdminMobileSwitcher active="console" tournamentId={tournamentId} className="lg:hidden" />
+            {!isViewer && <SuperAdminMobileSwitcher active="console" tournamentId={tournamentId} className="lg:hidden" />}
         </div>
     );
 };

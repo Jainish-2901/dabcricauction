@@ -9,12 +9,9 @@ import socket from '../socket';
 import { getBudgetUnits } from '../utils/currency';
 import SafeImage from '../components/SafeImage';
 import { sortSoldPlayersChronologically, sortLogNewestFirst, sortSlotPlayers } from '../utils/playerOrder';
-import { useAuth } from '../context/AuthContext';
-import SuperAdminMobileSwitcher from '../components/SuperAdminMobileSwitcher';
 
 const PublicAuctionView = () => {
     const { tournamentId } = useParams();
-    const { user } = useAuth();
     const [tournament, setTournament] = useState(null);
     const activeSlotCardRef = useRef(null);
     const activeSlotPillRef = useRef(null);
@@ -362,19 +359,66 @@ const PublicAuctionView = () => {
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-3 sm:p-4 md:p-8 pb-24 md:pb-8">
             {/* Header */}
-            <header className="flex flex-col md:flex-row justify-between items-stretch md:items-center mb-4 md:mb-6 max-w-7xl mx-auto bg-white p-3 sm:p-4 md:px-4 md:py-4 rounded-2xl border border-slate-200 shadow-sm gap-3">
-                <div className="flex items-center justify-between gap-2.5 w-full md:w-auto md:min-w-0 md:flex-1">
+            <header className="flex flex-col md:flex-row md:flex-wrap xl:flex-nowrap justify-between items-stretch md:items-center mb-4 md:mb-6 max-w-7xl mx-auto bg-white p-3 sm:p-4 md:px-4 md:py-4 rounded-2xl border border-slate-200 shadow-sm gap-2.5 md:gap-3">
+                {/* Mobile Header Layout (Full-width texts without truncation) */}
+                <div className="flex flex-col gap-2.5 md:hidden w-full">
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                            <Link to="/" className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-600 transition-colors shrink-0">
+                                <ArrowLeft className="w-4 h-4" />
+                            </Link>
+                            <SafeImage src="/logo.png" alt="Dab Cric Auction" previewable={true} previewTitle="Dab Cric Auction" className="w-11 h-11 rounded-xl object-contain bg-white border border-slate-200 p-1 shadow-sm shrink-0" />
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                                onClick={async () => {
+                                    setIsRefreshing(true);
+                                    try {
+                                        await fetchAuctionData();
+                                    } finally {
+                                        setTimeout(() => setIsRefreshing(false), 500);
+                                    }
+                                }}
+                                disabled={isRefreshing}
+                                className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer disabled:opacity-50"
+                                title="Refresh live data"
+                            >
+                                <RotateCcw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
+                            </button>
+                            <div className="flex items-center gap-1 px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-full">
+                                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+                                <span className="text-emerald-700 font-mono text-[10px] font-bold uppercase">
+                                    {isConnected ? 'LIVE' : '...'}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="pt-2 border-t border-slate-100 text-center flex flex-col items-center gap-1">
+                        <h1 className="text-base sm:text-lg font-black text-slate-900 leading-snug break-words">
+                            {tournament.name}
+                        </h1>
+                        <p className="text-slate-500 text-[11px] font-semibold flex items-center justify-center gap-1">
+                            <Radio className="w-3 h-3 text-blue-600 shrink-0" /> Dab Cric Auction • Live Spectator
+                        </p>
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200/80">
+                            ✨ Created by Jainish Dabgar
+                        </span>
+                    </div>
+                </div>
+
+                {/* Tablet & Desktop Title Block */}
+                <div className="hidden md:flex md:order-1 items-center justify-between gap-2.5 w-auto min-w-0 flex-1">
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <Link to="/" className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-600 transition-colors shrink-0">
                             <ArrowLeft className="w-4 h-4" />
                         </Link>
-                        <img src="/logo.png" alt="Dab Cric Auction" className="w-9 h-9 md:w-11 md:h-11 rounded-xl object-contain bg-white border border-slate-200 p-1 shadow-sm shrink-0" />
+                        <SafeImage src="/logo.png" alt="Dab Cric Auction" previewable={true} previewTitle="Dab Cric Auction" className="w-11 h-11 rounded-xl object-contain bg-white border border-slate-200 p-1 shadow-sm shrink-0" />
                         <div className="min-w-0">
-                            <h1 className="text-base sm:text-lg md:text-2xl font-black text-slate-900 leading-tight truncate">
+                            <h1 className="text-lg lg:text-xl xl:text-2xl font-black text-slate-900 leading-tight truncate">
                                 {tournament.name}
                             </h1>
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
-                                <p className="text-slate-500 text-[11px] md:text-xs font-semibold flex items-center gap-1 truncate">
+                                <p className="text-slate-500 text-xs font-semibold flex items-center gap-1 truncate">
                                     <Radio className="w-3 h-3 text-blue-600 shrink-0" /> Dab Cric Auction • Live Spectator
                                 </p>
                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200/80 whitespace-nowrap">
@@ -383,35 +427,10 @@ const PublicAuctionView = () => {
                             </div>
                         </div>
                     </div>
-
-                    {/* Mobile compact refresh + live pill */}
-                    <div className="flex md:hidden items-center gap-1.5 shrink-0">
-                        <button
-                            onClick={async () => {
-                                setIsRefreshing(true);
-                                try {
-                                    await fetchAuctionData();
-                                } finally {
-                                    setTimeout(() => setIsRefreshing(false), 500);
-                                }
-                            }}
-                            disabled={isRefreshing}
-                            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer disabled:opacity-50"
-                            title="Refresh live data"
-                        >
-                            <RotateCcw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
-                        </button>
-                        <div className="flex items-center gap-1 px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-full">
-                            <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-                            <span className="text-emerald-700 font-mono text-[10px] font-bold uppercase">
-                                {isConnected ? 'LIVE' : '...'}
-                            </span>
-                        </div>
-                    </div>
                 </div>
 
-                {/* Desktop Tab Switcher (hidden on mobile; mobile uses app-like bottom nav) */}
-                <div className="hidden md:flex flex-wrap xl:flex-nowrap items-center p-1 bg-slate-100 rounded-xl shrink-0">
+                {/* Tablet & Desktop Tab Switcher (Row 2 on Tablet, Inline on xl+ Desktop) */}
+                <div className="hidden md:flex md:order-3 xl:order-2 w-full xl:w-auto justify-center flex-wrap xl:flex-nowrap items-center p-1 bg-slate-100 rounded-xl shrink-0">
                     <button
                         onClick={() => setActiveTab('live')}
                         className={`px-2.5 xl:px-3 py-1.5 rounded-lg text-[11px] xl:text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
@@ -455,7 +474,7 @@ const PublicAuctionView = () => {
                     </button>
                 </div>
 
-                <div className="hidden md:flex items-center gap-2 shrink-0">
+                <div className="hidden md:flex md:order-2 xl:order-3 items-center gap-2 shrink-0">
                     <button
                         onClick={async () => {
                             setIsRefreshing(true);
@@ -1229,7 +1248,7 @@ const PublicAuctionView = () => {
                                         </p>
                                         <div className="flex items-center gap-1.5 mt-1">
                                             <div className="w-4 h-4 rounded bg-white border border-slate-200 overflow-hidden flex items-center justify-center text-[8px] font-black text-slate-700 shrink-0">
-                                                <SafeImage src={buyerTeam?.logo} alt={buyerTeam?.name || 'Team'} className="w-full h-full object-cover" fallback={buyerTeam?.shortName || 'TM'} />
+                                                <SafeImage src={buyerTeam?.logo} alt={buyerTeam?.name || 'Team'} previewable={true} previewTitle={buyerTeam?.name || 'Team'} className="w-full h-full object-cover" fallback={buyerTeam?.shortName || 'TM'} />
                                             </div>
                                             <span className="text-[11px] font-extrabold text-blue-700 truncate">{buyerTeam?.name || 'Assigned Team'}</span>
                                         </div>
@@ -1284,7 +1303,7 @@ const PublicAuctionView = () => {
                                             <td className="p-3.5 font-bold text-blue-700">
                                                 <div className="flex items-center gap-2">
                                                     <div className="w-6 h-6 rounded-md bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center text-[10px] font-black text-slate-700">
-                                                        <SafeImage src={buyerTeam?.logo} alt={buyerTeam?.name || 'Team'} className="w-full h-full object-cover" fallback={buyerTeam?.shortName || 'TM'} />
+                                                        <SafeImage src={buyerTeam?.logo} alt={buyerTeam?.name || 'Team'} previewable={true} previewTitle={buyerTeam?.name || 'Team'} className="w-full h-full object-cover" fallback={buyerTeam?.shortName || 'TM'} />
                                                     </div>
                                                     <span>{buyerTeam?.name || 'Assigned Team'}</span>
                                                 </div>
@@ -1395,16 +1414,21 @@ const PublicAuctionView = () => {
                 </div>
             )}
 
-            {/* Team Acquired Squad Modal */}
+            {/* Team Acquired Squad Modal (Bottom Sheet on Mobile, Centered Modal on Desktop) */}
             {viewingTeam && (
                 <div 
-                    className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+                    className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
                     onClick={() => setViewingTeam(null)}
                 >
                     <div 
-                        className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
+                        className="bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[88vh] sm:max-h-[85vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom sm:zoom-in-95 duration-200"
                         onClick={e => e.stopPropagation()}
                     >
+                        {/* Mobile Bottom-Sheet Drag Handle */}
+                        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-slate-50/70 shrink-0">
+                            <div className="w-10 h-1 rounded-full bg-slate-300" />
+                        </div>
+
                         {/* Modal Header */}
                         <div className="p-5 md:p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
                             <div className="flex items-center gap-3.5">
@@ -1552,7 +1576,7 @@ const PublicAuctionView = () => {
                         </div>
 
                         {/* Modal Footer */}
-                        <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+                        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 bg-slate-50 border-t border-slate-100 flex justify-end">
                             <button
                                 onClick={() => setViewingTeam(null)}
                                 className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-xs active:scale-95"
@@ -1690,7 +1714,7 @@ const PublicAuctionView = () => {
             {/* Mobile App-Style Fixed Bottom Navigation Bar */}
             <nav
                 aria-label="Mobile Navigation"
-                className={`md:hidden fixed left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] ${(user?.role || '').toLowerCase() === 'superadmin' ? 'bottom-[48px]' : 'bottom-0'}`}
+                className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 py-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
             >
                 <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
                     {[
@@ -1735,12 +1759,10 @@ const PublicAuctionView = () => {
                 }}
                 aria-label={isScrolledDown ? 'Scroll to top' : 'Scroll to bottom'}
                 title={isScrolledDown ? 'Scroll to Top' : 'Scroll to Bottom'}
-                className="fixed bottom-28 left-3 md:bottom-5 md:left-5 z-50 w-10 h-10 rounded-full bg-white/95 border border-slate-200 text-slate-700 hover:text-blue-600 shadow-lg backdrop-blur-md flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                className="fixed bottom-28 left-3 md:bottom-5 md:left-5 z-[45] w-10 h-10 rounded-full bg-white/95 border border-slate-200 text-slate-700 hover:text-blue-600 shadow-lg backdrop-blur-md flex items-center justify-center transition-all cursor-pointer active:scale-95"
             >
                 {isScrolledDown ? <ArrowUp className="w-4 h-4" /> : <ArrowDown className="w-4 h-4" />}
             </button>
-
-            <SuperAdminMobileSwitcher active="spectator" tournamentId={tournamentId} className="md:hidden" />
         </div>
     );
 };
