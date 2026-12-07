@@ -205,7 +205,7 @@ const LandingPage = () => {
                             color: 'bg-violet-50 text-violet-600 border-violet-100',
                             title: 'Public Live Spectator Stream',
                             subtitle: 'Zero Login Required',
-                            desc: 'Public viewing portal for fans, audience, and community members. Live bid ticker, recent bids ledger stream, current player stats card, and sold roster boards.'
+                            desc: 'Public viewing portal for fans, audience, and community members. Features live bid ticker, Slots/Sets explorer, sold & unsold boards, tap-to-zoom photo previews, mobile bottom-sheet team squads, and live view counter.'
                         },
                         {
                             icon: UserCheck,
@@ -219,7 +219,7 @@ const LandingPage = () => {
                             color: 'bg-indigo-50 text-indigo-600 border-indigo-100',
                             title: 'Smart Slots, Excel Sync & Reports',
                             subtitle: 'Budget, Squads & Multi-Tab Exports',
-                            desc: 'Dual currency scales (L→Cr & K→L) with decimal increments, Excel dropdown Slot Assignment (auto-fetch City & stats + unit-aware 5 L / 20 K pricing), and 1-click Multi-Tab Excel (.xlsx), Formatted PDF & CSV exports.'
+                            desc: 'Dual currency scales (L→Cr & K→L), Drag-and-Drop slot player reordering, Excel dropdown Slot Assignment (auto-fetch City & stats + unit-aware 5 L / 20 K pricing), and 1-click Multi-Tab Excel (.xlsx), Formatted PDF (with Base Price) & CSV exports.'
                         },
                         {
                             icon: RotateCcw,

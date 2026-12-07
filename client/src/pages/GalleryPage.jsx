@@ -21,7 +21,7 @@ export default function GalleryPage() {
                             Dab Cric Auction <span className="text-indigo-600">Gallery</span>
                         </h1>
                         <p className="text-xs sm:text-base text-slate-700 font-medium leading-relaxed">
-                            Browse every screen across our Web Dashboard and Android Mobile App — from Admin Setup, Smart Excel Slots & Export Center to Live Bidding and WebRTC Voice Rooms.
+                            Browse every screen across our Web Dashboard and Android Mobile App — from Admin Setup, Drag-and-Drop Slots &amp; Export Center to Live Bidding, Public Spectator Streams, and WebRTC Voice Rooms.
                         </p>
                     </div>
 

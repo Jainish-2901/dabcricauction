@@ -147,7 +147,7 @@ export default function AboutPage() {
                                 </div>
                                 <h3 className="text-sm font-black text-slate-900 mb-1">Public Live Broadcast</h3>
                                 <p className="text-xs text-slate-800 leading-relaxed font-medium">
-                                    Shareable live stream URL for audience, spectators, and fans to monitor live bids, sold players, and squad compositions on any TV or phone.
+                                    Shareable live stream URL for audience, spectators, and fans to monitor live bids, Slots/Sets, sold &amp; unsold pools, tap-to-zoom photo previews, and mobile bottom-sheet team squads on any TV or phone.
                                 </p>
                             </div>
 
@@ -169,7 +169,7 @@ export default function AboutPage() {
                                 </div>
                                 <h3 className="text-sm font-black text-slate-900 mb-1">Smart Excel/CSV Sync & Multi-Tab Reports</h3>
                                 <p className="text-xs text-slate-800 leading-relaxed font-medium">
-                                    Excel dropdown slot assignment with VLOOKUP auto-fetch, unit-aware BasePrice (`5 L`, `20 K`, `1.5 Cr`), City & Economy tracking, plus 1-click Multi-Tab Excel (`.xlsx`), Formatted PDF, and CSV exports.
+                                    Drag-and-drop slot player reordering, Excel dropdown slot assignment with VLOOKUP auto-fetch, unit-aware BasePrice (`5 L`, `20 K`, `1.5 Cr`), City & Economy tracking, plus 1-click Multi-Tab Excel (`.xlsx`), Formatted PDF (with Base Price), and CSV exports.
                                 </p>
                             </div>
                         </div>

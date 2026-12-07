@@ -35,9 +35,9 @@
   - **Players & Captains City Field**: Full `City / Town` tracking across self-registration, player/owner modals, live auction consoles, public spectator portal, and CSV/Excel/PDF exports.
   - **Career Stats with Economy**: Clean `Matches`, `Runs`, `Wickets`, and `Economy` (supporting decimal values like `0.001`) across all forms, cards, and exports.
   - **Decimal Bid Increments**: Supports float/decimal bid increments (e.g. `7.5 K`) alongside `K`, `L`, and `Cr` unit slabs.
-  - **2-in-1 Slot Excel & CSV Manager**: Download a `.xlsx` Slot Assignment template with live Excel dropdowns (`SlotName` with manual creation + `PlayerName` with `VLOOKUP` auto-fetch for City, Role & Stats), enter unit-aware BasePrice (`5 L`, `20 K`, `1.5 Cr`), and re-import to move existing players, create new slots, and sync player edits in one shot.
+  - **2-in-1 Slot Excel & CSV Manager + Drag-and-Drop Reordering**: Download a `.xlsx` Slot Assignment template with live Excel dropdowns (`SlotName` with manual creation + `PlayerName` with `VLOOKUP` auto-fetch for City, Role & Stats), enter unit-aware BasePrice (`5 L`, `20 K`, `1.5 Cr`), re-import in one shot, and reorder players inside any slot via **Drag-and-Drop** across both Web and Mobile (with Sold players also visible inside Slots).
 - **Interactive Export Center (Multi-Tab Excel `.xlsx`, Formatted PDF `.pdf` & CSV)**:
-  - **Tournament Summary, Teams, Players & Slots Reports**: Styled multi-tab `.xlsx` workbooks (separate sheet per team with Base Price, Sold Price, Squad Total, Main Purse deduction, Remaining Balance, plus Unsold & Pending pools) and matching print-ready `.pdf` reports across both Web and Mobile.
+  - **Tournament Summary, Teams, Players & Slots Reports**: Styled multi-tab `.xlsx` workbooks (separate sheet per team with Base Price, Sold Price, Squad Total, Main Purse deduction, Remaining Balance, plus Slots with Base Price, Unsold & Pending pools) and matching print-ready `.pdf` reports across both Web and Mobile.
 
 ### ⚡ Live Auction Engine & Gavel Controls
 - **Real-Time Live Bidding Engine**: Sub-100ms WebSocket auctions with instant leader updates, timer sync, and dynamic bid increments.
@@ -69,8 +69,8 @@
 - **Web Speed Optimization & Network Resilience**:
   - Route-level `React.lazy` code splitting and Vite `manualChunks` (`xlsx`, `jspdf`, `framer-motion`, `lucide-react`, `@supabase`, `socket.io-client`) reduce the initial entry JS bundle by over 95% for fast 4G/5G startup.
   - Global **Weak Network / Reconnecting Indicator** (`NetworkStatusBanner`) on both Web and Mobile alerts users immediately when offline or reconnecting Socket.IO live sync.
-- **Native-App-Parity Mobile Web UI (`< 768px`)**:
-  - Bottom Navigation Bars with icons + labels across SuperAdmin, Auctioneer/Member (`Stage`, `Teams`, `Players`, `Slots`, `Unsold`, `Bids`, `Logins`, `Voice`), Owner (`Live`, `Squad`, `Slots`, `Teams`, `Unsold`, `Voice`), and Public Spectator views, with mobile card lists replacing cramped tables.
+- **Native-App-Parity Mobile Web UI (`< 768px`) & Responsive Tablet Header**:
+  - Bottom Navigation Bars with icons + labels across SuperAdmin, Auctioneer (`Stage`, `Teams`, `Players`, `Slots`, `Unsold`, `Bids`, `Logins`, `Voice`), Member (`Live`, `Teams`, `Slots`, `Sold`, `Unsold`, `Bids`, `Voice`), Owner (`Live`, `Squad`, `Slots`, `Teams`, `Unsold`, `Voice`), and Public Spectator (`Live`, `Teams`, `Slots`, `Sold`, `Unsold`) views, with mobile bottom-sheet team squad modals, tap-to-zoom logo/player photo previews, and mobile card lists replacing cramped tables.
 - **100% Full Access on Both Platforms (Web & Mobile)**: All roles (SuperAdmin, Auctioneer, Team Owner, Spectator) have full feature parity across both Desktop Web and Android Mobile App (with unified Bottom Navigation Tabs across all role screens). Use any device, or mix them simultaneously for the same tournament (e.g. Auctioneer on laptop, Owners on mobile). Good internet speed (Wi-Fi or 4G/5G) is recommended for seamless real-time sub-second synchronization.
 - **Standalone Android APK (v1.4.0)**:
   - Download Link: [Download dab-cric-auction-v1.4.0.apk](https://github.com/Jainish-2901/dabcricauction/releases/download/v1.4.0/dab-cric-auction-v1.4.0.apk)
