@@ -155,7 +155,7 @@ export function useVoiceChat({ tournamentId, user }) {
             if (!AudioCtx) return;
             let ctx;
             try {
-                ctx = new AudioCtx({ sampleRate: 16000 });
+                ctx = new AudioCtx({ sampleRate: 12000 });
             } catch {
                 ctx = new AudioCtx();
             }
@@ -164,8 +164,8 @@ export function useVoiceChat({ tournamentId, user }) {
             const mixGain = ctx.createGain();
             mixGain.gain.value = 1.0;
 
-            const targetRate = 16000;
-            const bufferSize = ctx.sampleRate <= 24000 ? 2048 : 4096;
+            const targetRate = 12000;
+            const bufferSize = ctx.sampleRate <= 24000 ? 2048 : 8192;
             const processor = ctx.createScriptProcessor(bufferSize, 1, 1);
             const silentGain = ctx.createGain();
             silentGain.gain.value = 0;
@@ -190,7 +190,7 @@ export function useVoiceChat({ tournamentId, user }) {
             broadcastSeqRef.current = 0;
             socket.emit('voice_broadcast_start', {
                 tournamentId,
-                mimeType: 'audio/pcm;rate=16000',
+                mimeType: 'audio/pcm;rate=12000',
                 broadcasterName: user?.name || user?.username || 'Auctioneer'
             });
 

@@ -121,7 +121,7 @@ const PublicAuctionView = () => {
         const AudioCtx = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
         if (AudioCtx) {
             try {
-                const ctx = new AudioCtx({ sampleRate: 16000 });
+                const ctx = new AudioCtx({ sampleRate: 12000 });
                 if (ctx.state === 'suspended') await ctx.resume();
                 listenerCtxRef.current = ctx;
             } catch {
@@ -418,7 +418,7 @@ const PublicAuctionView = () => {
 
         const handleAudioPacket = (data) => {
             if (!isListeningRef.current || !data?.chunk) return;
-            schedulePcmPacket(data.chunk, data.sampleRate || 16000);
+            schedulePcmPacket(data.chunk, data.sampleRate || 12000);
         };
 
         socket.on('voice_broadcast_chunk', handleAudioPacket);
