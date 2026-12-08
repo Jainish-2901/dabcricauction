@@ -1,12 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Trophy, Shield, ArrowLeft, Lock, User, Building, Phone, Eye, EyeOff, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, getDashboardPath } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
 
 const RegisterPage = () => {
     const navigate = useNavigate();
-    const { login } = useAuth();
+    const { user, login } = useAuth();
+
+    useEffect(() => {
+        if (user) {
+            navigate(getDashboardPath(user), { replace: true });
+        }
+    }, [user, navigate]);
 
     const [formData, setFormData] = useState({
         name: '',

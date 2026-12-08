@@ -6,9 +6,10 @@ import {
     AlertCircle, Sparkles, Layers, Users, Wallet, ChevronRight, X, ExternalLink, Crown, Search, RotateCcw, Gavel, CheckCircle2, Eye
 } from 'lucide-react';
 import socket from '../socket';
-import { getBudgetUnits } from '../utils/currency';
+import { getBudgetUnits, getBidIncrement } from '../utils/currency';
 import SafeImage from '../components/SafeImage';
 import { sortSoldPlayersChronologically, sortLogNewestFirst, sortSlotPlayers } from '../utils/playerOrder';
+import { checkTeamCityLock } from '../utils/cityLimit';
 
 const PublicAuctionView = () => {
     const { tournamentId } = useParams();
@@ -51,6 +52,8 @@ const PublicAuctionView = () => {
     const [isConnected, setIsConnected] = useState(false);
     const [biddingState, setBiddingState] = useState('stopped');
     const [countdownTimer, setCountdownTimer] = useState(null);
+    const [passedTeams, setPassedTeams] = useState([]);
+    const [totalTeamsCount, setTotalTeamsCount] = useState(0);
 
     // Navigation and modals
     const [activeTab, setActiveTab] = useState('live'); // 'live' | 'teams' | 'slots' | 'sold' | 'unsold'
@@ -102,11 +105,41 @@ const PublicAuctionView = () => {
             handleConnect();
         }
 
+        socket.on('auction_state', (data) => {
+            if (Array.isArray(data?.passedTeams)) {
+                setPassedTeams(data.passedTeams);
+            }
+            if (data?.totalTeams) {
+                setTotalTeamsCount(data.totalTeams);
+            }
+        });
+
+        socket.on('owner_pass_update', (data) => {
+            if (data) {
+                setPassedTeams(Array.isArray(data.passedTeams) ? data.passedTeams : []);
+                if (data.totalTeams) setTotalTeamsCount(data.totalTeams);
+            }
+        });
+
+        socket.on('player_passed', (data) => {
+            const passedP = data?.player;
+            if (passedP) {
+                setAllPlayers(prev => prev.map(p => (p._id === passedP._id || p.id === passedP._id) ? { ...p, status: 'passed', currentLeadTeamId: null } : p));
+            }
+            fetchTournamentData();
+            setCurrentPlayer(null);
+            setCurrentLeadTeam(null);
+            setBidHistory([]);
+            setPassedTeams([]);
+            setCountdownTimer(null);
+        });
+
         socket.on('new_player', (player) => {
             setCurrentPlayer(player);
             setCurrentBid(player.currentBid || player.basePrice);
             setCurrentLeadTeam(player.currentLeadTeamId || null);
             setBidHistory([]);
+            setPassedTeams([]);
         });
 
         socket.on('bid_update', (data) => {
@@ -126,6 +159,12 @@ const PublicAuctionView = () => {
         socket.on('tournament_views_updated', (data) => {
             if (data?.tournamentId === String(tournamentId) && data.viewsCount !== undefined) {
                 setTournament(prev => prev ? { ...prev, viewsCount: data.viewsCount } : prev);
+            }
+        });
+
+        socket.on('live_viewers_updated', (data) => {
+            if (data?.tournamentId === String(tournamentId) && data.liveViewers !== undefined) {
+                setTournament(prev => prev ? { ...prev, liveViewers: data.liveViewers } : prev);
             }
         });
 
@@ -180,10 +219,12 @@ const PublicAuctionView = () => {
 
         socket.on('sale_rolled_back', (data) => {
             fetchTournamentData();
+            setPassedTeams([]);
             if (data?.player) {
                 setCurrentPlayer(data.player);
                 setCurrentBid(data.player.currentBid || data.player.basePrice);
-                setCurrentLeadTeam(data.player.currentLeadTeamId);
+                setCurrentLeadTeam(data.leadTeam || data.player.currentLeadTeamId || null);
+                if (data.player._id) fetchBidsForPlayer(data.player._id);
             }
             setSoldLog(prev => prev.filter(log => log.player?._id !== data?.player?._id && log.player?.id !== data?.player?._id));
         });
@@ -216,6 +257,7 @@ const PublicAuctionView = () => {
             fetchTournamentData();
             setCurrentPlayer(null);
             setCurrentLeadTeam(null);
+            setPassedTeams([]);
             setCountdownTimer(null);
         });
 
@@ -248,6 +290,7 @@ const PublicAuctionView = () => {
             setCurrentPlayer(null);
             setCurrentLeadTeam(null);
             setBidHistory([]);
+            setPassedTeams([]);
             setCountdownTimer(null);
         });
 
@@ -269,6 +312,9 @@ const PublicAuctionView = () => {
         });
 
         return () => {
+            socket.off('auction_state');
+            socket.off('owner_pass_update');
+            socket.off('player_passed');
             socket.off('new_player');
             socket.off('bid_update');
             socket.off('player_sold');
@@ -285,6 +331,7 @@ const PublicAuctionView = () => {
             socket.off('unsold_reopened_to_slot');
             socket.off('player_released_to_pending');
             socket.off('tournament_views_updated');
+            socket.off('live_viewers_updated');
             socket.off('connect');
         };
     }, [tournamentId]);
@@ -419,6 +466,12 @@ const PublicAuctionView = () => {
                                     {Number(tournament.viewsCount || 0).toLocaleString()} Views
                                 </span>
                             </div>
+                            <div className="flex items-center gap-1 px-2 py-1 bg-emerald-50 border border-emerald-200 rounded-full whitespace-nowrap" title="Currently Watching Live">
+                                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+                                <span className="text-emerald-700 font-mono text-[10px] font-bold tabular-nums">
+                                    {Number(tournament.liveViewers || 0)} Watching
+                                </span>
+                            </div>
                             <div className="flex items-center gap-1 px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-full">
                                 <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
                                 <span className="text-emerald-700 font-mono text-[10px] font-bold uppercase">
@@ -528,6 +581,12 @@ const PublicAuctionView = () => {
                         <Eye className="w-3.5 h-3.5 text-slate-600" />
                         <span className="text-slate-700 font-mono text-xs font-bold tabular-nums">
                             {Number(tournament.viewsCount || 0).toLocaleString()} Views
+                        </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-full whitespace-nowrap" title="Currently Watching Live">
+                        <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
+                        <span className="text-emerald-700 font-mono text-xs font-bold tabular-nums">
+                            {Number(tournament.liveViewers || 0)} Watching
                         </span>
                     </div>
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-full whitespace-nowrap">
@@ -746,6 +805,9 @@ const PublicAuctionView = () => {
                                                         );
                                                     })()}
                                                 </div>
+                                                <div className="mt-2.5 text-[11px] font-bold text-slate-500 bg-slate-50 py-1 px-2.5 rounded-xl border border-slate-200 inline-flex items-center gap-1.5">
+                                                    <span>Next Min Increment: <strong className="text-blue-700 font-black">+₹{formatAmount(getBidIncrement(currentBid, tournament?.bidIncrementRules, tournament?.budgetScale))}</strong> (Rule Configured)</span>
+                                                </div>
                                             </div>
 
                                             {currentLeadTeam ? (
@@ -837,6 +899,63 @@ const PublicAuctionView = () => {
                                 </div>
                             )}
                         </div>
+
+                        {/* Active Player City Limit Locked Teams */}
+                        {currentPlayer && (() => {
+                            const lockedTeams = (Array.isArray(teams) ? teams : [])
+                                .map(t => ({ team: t, lock: checkTeamCityLock({ team: t, players: allPlayers, player: currentPlayer, tournament }) }))
+                                .filter(x => x.lock.locked);
+                            if (lockedTeams.length === 0) return null;
+                            return (
+                                <div className="bg-rose-50/90 border border-rose-200 rounded-3xl p-5 shadow-sm">
+                                    <div className="flex items-center justify-between mb-2.5">
+                                        <span className="text-xs font-black uppercase tracking-wider text-rose-800">
+                                            🔒 City Limit Locked ({lockedTeams[0].lock.city})
+                                        </span>
+                                        <span className="text-[10px] font-black text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-300">
+                                            Max {lockedTeams[0].lock.limit} / Team
+                                        </span>
+                                    </div>
+                                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                                        {lockedTeams.map(({ team: t, lock }, idx) => (
+                                            <div key={t._id || idx} className="px-3 py-2 rounded-xl bg-white/85 border border-rose-200 text-xs font-bold text-rose-900">
+                                                {t.name}{t.captainName ? ` (${t.captainName})` : ''}: {lock.count}/{lock.limit} from {lock.city}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        })()}
+
+                        {/* Active Player Owner Pass Log */}
+                        {currentPlayer && (
+                            <div className="bg-amber-50/80 border border-amber-200 rounded-3xl p-5 shadow-sm">
+                                <div className="flex items-center justify-between mb-2.5">
+                                    <span className="text-xs font-black uppercase tracking-wider text-amber-900">
+                                        ⏭️ Active Player Owner Passes
+                                    </span>
+                                    <span className="text-[10px] font-black text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
+                                        {passedTeams.length} / {totalTeamsCount || teams.length}
+                                    </span>
+                                </div>
+                                {passedTeams.length === 0 ? (
+                                    <p className="text-xs text-amber-800/70 italic">No owners passed on {currentPlayer.name} yet.</p>
+                                ) : (
+                                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                                        {passedTeams.map((pt, idx) => (
+                                            <div key={pt.teamId || idx} className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/85 border border-amber-200 text-xs gap-2">
+                                                <span className="font-bold text-slate-800 truncate">
+                                                    #{idx + 1} {pt.ownerName ? `${pt.teamName} (${pt.ownerName})` : pt.teamName}
+                                                </span>
+                                                <span className="text-[10px] font-bold text-amber-700 shrink-0">
+                                                    {pt.passedAt ? new Date(pt.passedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Passed'}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
@@ -1624,6 +1743,63 @@ const PublicAuctionView = () => {
                                 Close
                             </button>
                         </div>
+
+                        {/* Active Player City Limit Locked Teams */}
+                        {currentPlayer && (() => {
+                            const lockedTeams = (Array.isArray(teams) ? teams : [])
+                                .map(t => ({ team: t, lock: checkTeamCityLock({ team: t, players: allPlayers, player: currentPlayer, tournament }) }))
+                                .filter(x => x.lock.locked);
+                            if (lockedTeams.length === 0) return null;
+                            return (
+                                <div className="bg-rose-50/90 border border-rose-200 rounded-3xl p-5 shadow-sm">
+                                    <div className="flex items-center justify-between mb-2.5">
+                                        <span className="text-xs font-black uppercase tracking-wider text-rose-800">
+                                            🔒 City Limit Locked ({lockedTeams[0].lock.city})
+                                        </span>
+                                        <span className="text-[10px] font-black text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-300">
+                                            Max {lockedTeams[0].lock.limit} / Team
+                                        </span>
+                                    </div>
+                                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                                        {lockedTeams.map(({ team: t, lock }, idx) => (
+                                            <div key={t._id || idx} className="px-3 py-2 rounded-xl bg-white/85 border border-rose-200 text-xs font-bold text-rose-900">
+                                                {t.name}{t.captainName ? ` (${t.captainName})` : ''}: {lock.count}/{lock.limit} from {lock.city}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        })()}
+
+                        {/* Active Player Owner Pass Log */}
+                        {currentPlayer && (
+                            <div className="bg-amber-50/80 border border-amber-200 rounded-3xl p-5 shadow-sm">
+                                <div className="flex items-center justify-between mb-2.5">
+                                    <span className="text-xs font-black uppercase tracking-wider text-amber-900">
+                                        ⏭️ Active Player Owner Passes
+                                    </span>
+                                    <span className="text-[10px] font-black text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
+                                        {passedTeams.length} / {totalTeamsCount || teams.length}
+                                    </span>
+                                </div>
+                                {passedTeams.length === 0 ? (
+                                    <p className="text-xs text-amber-800/70 italic">No owners passed on {currentPlayer.name} yet.</p>
+                                ) : (
+                                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                                        {passedTeams.map((pt, idx) => (
+                                            <div key={pt.teamId || idx} className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/85 border border-amber-200 text-xs gap-2">
+                                                <span className="font-bold text-slate-800 truncate">
+                                                    #{idx + 1} {pt.ownerName ? `${pt.teamName} (${pt.ownerName})` : pt.teamName}
+                                                </span>
+                                                <span className="text-[10px] font-bold text-amber-700 shrink-0">
+                                                    {pt.passedAt ? new Date(pt.passedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Passed'}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
@@ -1747,6 +1923,63 @@ const PublicAuctionView = () => {
                                 Dismiss
                             </button>
                         </div>
+
+                        {/* Active Player City Limit Locked Teams */}
+                        {currentPlayer && (() => {
+                            const lockedTeams = (Array.isArray(teams) ? teams : [])
+                                .map(t => ({ team: t, lock: checkTeamCityLock({ team: t, players: allPlayers, player: currentPlayer, tournament }) }))
+                                .filter(x => x.lock.locked);
+                            if (lockedTeams.length === 0) return null;
+                            return (
+                                <div className="bg-rose-50/90 border border-rose-200 rounded-3xl p-5 shadow-sm">
+                                    <div className="flex items-center justify-between mb-2.5">
+                                        <span className="text-xs font-black uppercase tracking-wider text-rose-800">
+                                            🔒 City Limit Locked ({lockedTeams[0].lock.city})
+                                        </span>
+                                        <span className="text-[10px] font-black text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-300">
+                                            Max {lockedTeams[0].lock.limit} / Team
+                                        </span>
+                                    </div>
+                                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                                        {lockedTeams.map(({ team: t, lock }, idx) => (
+                                            <div key={t._id || idx} className="px-3 py-2 rounded-xl bg-white/85 border border-rose-200 text-xs font-bold text-rose-900">
+                                                {t.name}{t.captainName ? ` (${t.captainName})` : ''}: {lock.count}/{lock.limit} from {lock.city}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        })()}
+
+                        {/* Active Player Owner Pass Log */}
+                        {currentPlayer && (
+                            <div className="bg-amber-50/80 border border-amber-200 rounded-3xl p-5 shadow-sm">
+                                <div className="flex items-center justify-between mb-2.5">
+                                    <span className="text-xs font-black uppercase tracking-wider text-amber-900">
+                                        ⏭️ Active Player Owner Passes
+                                    </span>
+                                    <span className="text-[10px] font-black text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
+                                        {passedTeams.length} / {totalTeamsCount || teams.length}
+                                    </span>
+                                </div>
+                                {passedTeams.length === 0 ? (
+                                    <p className="text-xs text-amber-800/70 italic">No owners passed on {currentPlayer.name} yet.</p>
+                                ) : (
+                                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                                        {passedTeams.map((pt, idx) => (
+                                            <div key={pt.teamId || idx} className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/85 border border-amber-200 text-xs gap-2">
+                                                <span className="font-bold text-slate-800 truncate">
+                                                    #{idx + 1} {pt.ownerName ? `${pt.teamName} (${pt.ownerName})` : pt.teamName}
+                                                </span>
+                                                <span className="text-[10px] font-bold text-amber-700 shrink-0">
+                                                    {pt.passedAt ? new Date(pt.passedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Passed'}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

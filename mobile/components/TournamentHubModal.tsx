@@ -8,7 +8,8 @@ import {
     ScrollView,
     Alert,
     Platform,
-    Share
+    Share,
+    TextInput
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { buildPublicAuctionShareMessage, buildPlayerRegShareMessage } from '../lib/shareLinks';
@@ -64,12 +65,15 @@ export const TournamentHubModal: React.FC<TournamentHubModalProps> = ({
     const [copiedLink, setCopiedLink] = useState<'spectator' | 'player' | null>(null);
     const [isRegOpen, setIsRegOpen] = useState(tournament?.registrationOpen !== false);
     const [togglingReg, setTogglingReg] = useState(false);
+    const [cityLimitInput, setCityLimitInput] = useState(tournament?.maxPlayersPerCity ? String(tournament.maxPlayersPerCity) : '');
+    const [savingCityLimit, setSavingCityLimit] = useState(false);
 
     useEffect(() => {
         if (tournament) {
             setIsRegOpen(tournament.registrationOpen !== false);
+            setCityLimitInput(tournament.maxPlayersPerCity ? String(tournament.maxPlayersPerCity) : '');
         }
-    }, [tournament?.registrationOpen]);
+    }, [tournament?.registrationOpen, tournament?.maxPlayersPerCity]);
 
     if (!tournament) return null;
 
@@ -318,6 +322,100 @@ export const TournamentHubModal: React.FC<TournamentHubModalProps> = ({
                                     <Text style={styles.linkPrimaryBtnText}>
                                         {isRegOpen ? 'Register Player' : 'Open Form (Closed)'}
                                     </Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+
+                        {/* 5b. Per-City Player Limit Quick Config */}
+                        <View style={[styles.actionCard, { flexDirection: 'column', alignItems: 'stretch', gap: 8 }]}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <Text style={styles.actionTitle}>Per-City Player Limit (Per Team)</Text>
+                                <Text style={{ fontSize: 10, fontWeight: '900', color: '#4f46e5' }}>
+                                    {tournament.maxPlayersPerCity ? `Max ${tournament.maxPlayersPerCity} / City` : 'Unlimited'}
+                                </Text>
+                            </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                <TouchableOpacity
+                                    onPress={async () => {
+                                        try {
+                                            setSavingCityLimit(true);
+                                            const res = await apiFetch(`/api/tournaments/${tournament._id}`, {
+                                                method: 'PUT',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ maxPlayersPerCity: null })
+                                            });
+                                            if (res.ok) {
+                                                setCityLimitInput('');
+                                                tournament.maxPlayersPerCity = null;
+                                                toast.success('Updated', 'Per-City limit set to Unlimited');
+                                            }
+                                        } catch {
+                                            toast.error('Error', 'Failed to update city limit');
+                                        } finally {
+                                            setSavingCityLimit(false);
+                                        }
+                                    }}
+                                    style={{
+                                        paddingHorizontal: 10,
+                                        paddingVertical: 7,
+                                        borderRadius: 8,
+                                        backgroundColor: !cityLimitInput ? '#4f46e5' : '#f1f5f9',
+                                        borderWidth: 1,
+                                        borderColor: !cityLimitInput ? '#4f46e5' : '#cbd5e1'
+                                    }}
+                                >
+                                    <Text style={{ fontSize: 11, fontWeight: '900', color: !cityLimitInput ? '#ffffff' : '#475569' }}>
+                                        Unlimited
+                                    </Text>
+                                </TouchableOpacity>
+                                <TextInput
+                                    value={cityLimitInput}
+                                    onChangeText={setCityLimitInput}
+                                    keyboardType="numeric"
+                                    placeholder={`1 - ${tournament.squadSizeLimit || 25}`}
+                                    placeholderTextColor="#94a3b8"
+                                    style={{
+                                        flex: 1,
+                                        backgroundColor: '#f8fafc',
+                                        borderWidth: 1,
+                                        borderColor: '#cbd5e1',
+                                        borderRadius: 8,
+                                        paddingHorizontal: 10,
+                                        paddingVertical: 6,
+                                        fontSize: 12,
+                                        fontWeight: '800',
+                                        color: '#0f172a'
+                                    }}
+                                />
+                                <TouchableOpacity
+                                    disabled={savingCityLimit}
+                                    onPress={async () => {
+                                        const squadCap = Number(tournament.squadSizeLimit) || 25;
+                                        const val = cityLimitInput.trim() ? parseInt(cityLimitInput.trim(), 10) : null;
+                                        if (val !== null && (isNaN(val) || val < 1 || val > squadCap)) {
+                                            toast.warning('Invalid Limit', `Enter between 1 and ${squadCap}`);
+                                            return;
+                                        }
+                                        try {
+                                            setSavingCityLimit(true);
+                                            const res = await apiFetch(`/api/tournaments/${tournament._id}`, {
+                                                method: 'PUT',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ maxPlayersPerCity: val })
+                                            });
+                                            if (res.ok) {
+                                                tournament.maxPlayersPerCity = val;
+                                                toast.success('Saved', val ? `Per-City limit set to ${val}` : 'Per-City limit set to Unlimited');
+                                            }
+                                        } catch {
+                                            toast.error('Error', 'Failed to save city limit');
+                                        } finally {
+                                            setSavingCityLimit(false);
+                                        }
+                                    }}
+                                    style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, backgroundColor: '#0f172a' }}
+                                >
+                                    <Text style={{ fontSize: 11, fontWeight: '900', color: '#ffffff' }}>Save</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>

@@ -67,19 +67,24 @@ const SpectatorAnalyticsModal = ({
     const safeName = (tournamentName || data?.tournamentName || 'Tournament').replace(/[^a-z0-9]/gi, '_');
 
     const handleExportCSV = () => {
-        const headers = ['#', 'Device Type', 'OS', 'Browser / App', 'Location', 'Opens Count', 'First Opened', 'Last Opened'];
+        const peakLive = Math.max(Number(data?.peakLiveViewers || 0), Number(data?.liveViewers || 0));
+        const summaryLine = `Summary,Total Opens: ${data?.totalViews || 0},Unique Devices: ${data?.uniqueDevices || 0},Live Now: ${data?.liveViewers || 0},Highest Live Viewers: ${peakLive}`;
+        const headers = ['#', 'Device Type', 'OS', 'Browser / App', 'City', 'State', 'Country', 'Location', 'Opens Count', 'First Opened', 'Last Opened'];
         const rows = devices.map((d, i) => [
             i + 1,
             d.deviceType || 'Desktop',
             d.os || '-',
             d.browser || '-',
+            d.city || '-',
+            d.region || '-',
+            d.country || '-',
             d.locationLabel || 'Unknown Location',
             d.openCount || 1,
             formatTime(d.firstOpenedAt),
             formatTime(d.lastOpenedAt)
         ]);
-        const csvLines = [headers, ...rows]
-            .map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+        const csvLines = [summaryLine, ...[headers, ...rows]
+            .map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))]
             .join('\n');
         downloadCSV(csvLines, `${safeName}_Spectator_Analytics.csv`);
     };
@@ -87,17 +92,19 @@ const SpectatorAnalyticsModal = ({
     const handleExportExcel = async () => {
         const wb = new ExcelJS.Workbook();
         const ws = wb.addWorksheet('Spectator Analytics');
+        const peakLive = Math.max(Number(data?.peakLiveViewers || 0), Number(data?.liveViewers || 0));
 
         ws.addRow([`${tournamentName || data?.tournamentName || 'Tournament'} - Spectator Analytics Report`]);
         ws.addRow([
             `Total Views: ${data?.totalViews || 0}`,
             `Unique Devices: ${data?.uniqueDevices || 0}`,
             `Live Watching: ${data?.liveViewers || 0}`,
+            `Highest Live Viewers: ${peakLive}`,
             `Generated: ${new Date().toLocaleString()}`
         ]);
         ws.addRow([]);
 
-        const headerRow = ws.addRow(['#', 'Device Type', 'OS', 'Browser / App', 'Location', 'Opens Count', 'First Opened', 'Last Opened']);
+        const headerRow = ws.addRow(['#', 'Device Type', 'OS', 'Browser / App', 'City', 'State', 'Country', 'Location', 'Opens Count', 'First Opened', 'Last Opened']);
         headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
         headerRow.eachCell(cell => {
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
@@ -109,6 +116,9 @@ const SpectatorAnalyticsModal = ({
                 d.deviceType || 'Desktop',
                 d.os || '-',
                 d.browser || '-',
+                d.city || '-',
+                d.region || '-',
+                d.country || '-',
                 d.locationLabel || 'Unknown Location',
                 Number(d.openCount) || 1,
                 formatTime(d.firstOpenedAt),
@@ -132,25 +142,28 @@ const SpectatorAnalyticsModal = ({
 
     const handleExportPDF = () => {
         const doc = new jsPDF({ orientation: 'landscape' });
+        const peakLive = Math.max(Number(data?.peakLiveViewers || 0), Number(data?.liveViewers || 0));
         doc.setFontSize(14);
         doc.text(`${tournamentName || data?.tournamentName || 'Tournament'} — Spectator Analytics`, 14, 15);
         doc.setFontSize(9);
         doc.setTextColor(100);
         doc.text(
-            `Total Views: ${data?.totalViews || 0}   |   Unique Devices: ${data?.uniqueDevices || 0}   |   Live Watching: ${data?.liveViewers || 0}   |   Exported: ${new Date().toLocaleString()}`,
+            `Total Views: ${data?.totalViews || 0}   |   Unique Devices: ${data?.uniqueDevices || 0}   |   Live Now: ${data?.liveViewers || 0}   |   Highest Live: ${peakLive}   |   Exported: ${new Date().toLocaleString()}`,
             14,
             22
         );
 
         autoTable(doc, {
             startY: 27,
-            head: [['#', 'Device', 'OS', 'Browser / App', 'Location', 'Opens', 'First Opened', 'Last Opened']],
+            head: [['#', 'Device', 'OS', 'Browser', 'City', 'State', 'Country', 'Opens', 'First Opened', 'Last Opened']],
             body: devices.map((d, i) => [
                 i + 1,
                 d.deviceType || 'Desktop',
                 d.os || '-',
                 d.browser || '-',
-                d.locationLabel || 'Unknown Location',
+                d.city || '-',
+                d.region || '-',
+                d.country || '-',
                 Number(d.openCount) || 1,
                 formatTime(d.firstOpenedAt),
                 formatTime(d.lastOpenedAt)
@@ -238,7 +251,7 @@ const SpectatorAnalyticsModal = ({
                     ) : (
                         <>
                             {/* KPI Cards */}
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                                 <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
                                     <span className="text-[10px] font-black uppercase text-slate-400 flex items-center gap-1">
                                         <Eye className="w-3 h-3" /> Total Opens
@@ -256,6 +269,14 @@ const SpectatorAnalyticsModal = ({
                                         <Activity className="w-3 h-3" /> Live Now
                                     </span>
                                     <p className="text-xl font-black text-emerald-800 mt-0.5">{Number(data?.liveViewers || 0)}</p>
+                                </div>
+                                <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200">
+                                    <span className="text-[10px] font-black uppercase text-amber-700 flex items-center gap-1">
+                                        🏆 Highest Live
+                                    </span>
+                                    <p className="text-xl font-black text-amber-900 mt-0.5">
+                                        {Math.max(Number(data?.peakLiveViewers || 0), Number(data?.liveViewers || 0))}
+                                    </p>
                                 </div>
                                 <div className="p-3 rounded-2xl bg-purple-50/70 border border-purple-200">
                                     <span className="text-[10px] font-black uppercase text-purple-700 flex items-center gap-1">

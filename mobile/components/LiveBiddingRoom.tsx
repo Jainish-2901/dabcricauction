@@ -20,6 +20,7 @@ import { apiFetch } from '../lib/api';
 import { getBudgetUnits, getBidIncrement } from '../lib/currency';
 import { sortSoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
 import { useAppTheme, useThemedStyles } from '../lib/theme';
+import { checkTeamCityLock } from '../lib/cityLimit';
 import { toast } from '../lib/toast';
 import SafeImage from './SafeImage';
 import { useVoiceChat } from '../hooks/useVoiceChat';
@@ -93,6 +94,8 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
     const styles = useThemedStyles(rawStyles);
     const [teamData, setTeamData] = useState<TeamData>(team);
     const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null);
+    const [passedTeams, setPassedTeams] = useState<any[]>([]);
+    const [totalTeamsCount, setTotalTeamsCount] = useState<number>(0);
     const [currentBid, setCurrentBid] = useState<number>(0);
     const [leadTeam, setLeadTeam] = useState<any>(null);
     const [biddingState, setBiddingState] = useState<'active' | 'paused' | 'break' | 'stopped'>('active');
@@ -194,10 +197,20 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
             setCurrentBid(player.basePrice || 20);
             setLeadTeam(null);
             setBidLogs([]);
+            setPassedTeams([]);
             if (player?._id) {
                 fetchBidsForPlayer(player._id);
             }
             showNotice(`New Player: ${player.name}`);
+        });
+
+        socket.on('owner_passes_updated', (data: any) => {
+            if (Array.isArray(data?.passedTeams)) {
+                setPassedTeams(data.passedTeams);
+            }
+            if (data?.totalTeams !== undefined) {
+                setTotalTeamsCount(Number(data.totalTeams) || 0);
+            }
         });
 
         socket.on('bid_update', (data: { amount: number; team: any; timestamp?: string }) => {
@@ -269,6 +282,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
             fetchTournament();
             setCurrentPlayer(null);
             setLeadTeam(null);
+            setPassedTeams([]);
         });
 
         socket.on('player_unsold', (data?: { player?: Player }) => {
@@ -288,6 +302,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
             fetchTournament();
             setCurrentPlayer(null);
             setLeadTeam(null);
+            setPassedTeams([]);
             showNotice('Player marked as Unsold.');
         });
 
@@ -300,7 +315,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
             }
         });
 
-        socket.on('sale_rolled_back', (data: { player: Player; refundedTeamId: string; refundedAmount: number }) => {
+        socket.on('sale_rolled_back', (data: { player: Player; leadTeam?: any; refundedTeamId: string; refundedAmount: number }) => {
             if (data.refundedTeamId === team._id) {
                 setTeamData(prev => ({
                     ...prev,
@@ -311,10 +326,12 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
             if (data.player) {
                 setCurrentPlayer(data.player);
                 setCurrentBid(data.player.currentBid || data.player.basePrice);
-                setLeadTeam(data.player.currentLeadTeamId || null);
+                setLeadTeam(data.leadTeam || data.player.currentLeadTeamId || null);
+                if (data.player._id) fetchBidsForPlayer(data.player._id);
             }
+            setPassedTeams([]);
             fetchTournament();
-            toast.info('Sale Rolled Back', `Sale reverted! Bidding reopened on ${data.player?.name}.`);
+            toast.info('Sale Rolled Back', `Sale reverted! Bidding reopened on ${data.player?.name} at current bid.`);
         });
 
         socket.on('bid_undone', (data: { currentBid: number; leadTeam: any; bids?: any[]; message?: string }) => {
@@ -372,6 +389,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
             socket.off('unsold_reopened_to_slot');
             socket.off('auction_ended');
             socket.off('player_released_to_pending');
+            socket.off('owner_passes_updated');
             socket.off('connect', handleConnect);
             socket.disconnect();
         };
@@ -561,11 +579,11 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                             previewTitle={isViewer ? (tournament?.name || 'Member View') : teamData.name}
                         />
                     </View>
-                    <View>
-                        <Text style={styles.teamName}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.teamName} numberOfLines={1}>
                             {isViewer ? (resolvedUser?.name || resolvedUser?.username || 'Auction Member') : teamData.name}
                         </Text>
-                        <Text style={styles.teamSub}>
+                        <Text style={styles.teamSub} numberOfLines={1}>
                             {isViewer ? `${tournament?.name || 'Dab Cric Auction'} • Member` : 'Dab Cric Auction • Owner Room'}
                         </Text>
                     </View>
@@ -573,14 +591,14 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
 
                 <View style={styles.headerRight}>
                     {isViewer ? (
-                        <View style={[styles.purseBadge, { backgroundColor: '#ecfdf5', borderColor: '#a7f3d0' }]}>
-                            <Text style={[styles.purseLabel, { color: '#047857' }]}>MEMBER</Text>
-                            <Text style={[styles.purseAmount, { color: '#059669', fontSize: 12 }]}>View + Voice</Text>
+                        <View style={[styles.purseBadge, { backgroundColor: '#ecfdf5', borderColor: '#a7f3d0', paddingHorizontal: 7, paddingVertical: 3 }]}>
+                            <Text style={[styles.purseLabel, { color: '#047857', fontSize: 7.5 }]}>MEMBER</Text>
+                            <Text style={[styles.purseAmount, { color: '#059669', fontSize: 10 }]}>View+Voice</Text>
                         </View>
                     ) : (
                         <View style={styles.purseBadge}>
                             <Text style={styles.purseLabel}>PURSE LEFT</Text>
-                            <Text style={styles.purseAmount}>₹ {remainingPurse} <Text style={styles.purseUnit}>{largeUnit}</Text></Text>
+                            <Text style={styles.purseAmount}>₹ {Number((Number(remainingPurse) || 0).toFixed(2))} <Text style={styles.purseUnit}>{largeUnit}</Text></Text>
                         </View>
                     )}
                     <TouchableOpacity 
@@ -773,6 +791,11 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                                 ) : (
                                     <Text style={styles.awaitingText}>Awaiting opening bid...</Text>
                                 )}
+                                <View style={{ marginTop: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: isDark ? '#1e293b' : '#ffffff', borderWidth: 1, borderColor: colors.border }}>
+                                    <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textSecondary }}>
+                                        Next Min Increment: <Text style={{ color: '#2563eb', fontWeight: '900' }}>+₹{formatAmount(dynamicInc)}</Text> (Rule Configured)
+                                    </Text>
+                                </View>
                             </View>
 
                             {/* Quick Bid Action Buttons (Hidden for View-Only Members) */}
@@ -810,35 +833,89 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                                         <Text style={styles.slabInfoText}>Admin Slab: {formatInc(dynamicInc)}</Text>
                                     </View>
 
-                                    {/* Main Hammer Bid Button */}
-                                    <TouchableOpacity
-                                        style={[
-                                            styles.hammerMainButton,
-                                            isLeading && styles.hammerMainButtonLeading,
-                                            (biddingState !== 'active') && styles.hammerMainButtonDisabled
-                                        ]}
-                                        onPress={() => handlePlaceBid()}
-                                        disabled={isLeading || biddingState !== 'active'}
-                                        activeOpacity={0.85}
-                                    >
-                                        <View style={styles.hammerIconCircle}>
-                                            <Gavel size={22} color={isLeading ? '#15803d' : '#ffffff'} />
-                                        </View>
-                                        <View style={styles.hammerTextCol}>
-                                            <Text style={[styles.hammerSubText, isLeading && styles.hammerSubTextLeading]}>
-                                                {isLeading ? 'YOU HOLD WINNING BID' : !leadTeam ? 'OPEN AT BASE PRICE' : 'SMASH HAMMER TO BID'}
-                                            </Text>
-                                            <Text style={[styles.hammerMainText, isLeading && styles.hammerMainTextLeading]}>
-                                                {isLeading ? `Leading at ${formatPrice(currentBid)}` : !leadTeam ? `HAMMER OPENING: ${formatPrice(nextBidAmount)}` : `HAMMER BID: ${formatPrice(nextBidAmount)}`}
-                                            </Text>
-                                        </View>
-                                        {!isLeading && (
-                                            <View style={styles.hammerIncCol}>
-                                                <Text style={styles.hammerIncLabel}>{!leadTeam ? 'Opening' : 'Slab'}</Text>
-                                                <Text style={styles.hammerIncVal}>{!leadTeam ? 'Base' : formatInc(dynamicInc)}</Text>
-                                            </View>
-                                        )}
-                                    </TouchableOpacity>
+                                    {/* Main Hammer Bid Button + Pass Button */}
+                                    {(() => {
+                                        const hasPassed = passedTeams.some((pt: any) => String(pt.teamId) === String(teamData._id));
+                                        const totalOwners = totalTeamsCount || (otherTeams.length + 1);
+                                        const cityLock = checkTeamCityLock({
+                                            team: teamData,
+                                            players: allPlayers,
+                                            player: currentPlayer,
+                                            tournament
+                                        });
+                                        const handleOwnerPass = () => {
+                                            if (!currentPlayer?._id || !teamData?._id || isLeading || hasPassed || biddingState !== 'active') return;
+                                            socket.emit('owner_pass_player', {
+                                                tournamentId,
+                                                playerId: currentPlayer._id,
+                                                teamId: teamData._id,
+                                                ownerName: resolvedUser?.name || resolvedUser?.username || ''
+                                            });
+                                        };
+                                        return (
+                                            <>
+                                                {cityLock.locked && (
+                                                    <View style={{ marginBottom: 10, padding: 12, borderRadius: 12, backgroundColor: '#fff1f2', borderWidth: 1, borderColor: '#fecdd3' }}>
+                                                        <Text style={{ fontSize: 10, fontWeight: '900', color: '#be123c', textTransform: 'uppercase' }}>
+                                                            🔒 City Limit Locked ({cityLock.city}: {cityLock.count}/{cityLock.limit})
+                                                        </Text>
+                                                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#881337', marginTop: 2 }}>
+                                                            {cityLock.city} ના {cityLock.count} players તમારા squad માં already add થઈ ગયા છે, એટલે આ player પર bid કરી શકાશે નહીં.
+                                                        </Text>
+                                                    </View>
+                                                )}
+
+                                                <TouchableOpacity
+                                                    style={[
+                                                        styles.hammerMainButton,
+                                                        isLeading && styles.hammerMainButtonLeading,
+                                                        (cityLock.locked || biddingState !== 'active') && styles.hammerMainButtonDisabled
+                                                    ]}
+                                                    onPress={() => handlePlaceBid()}
+                                                    disabled={isLeading || cityLock.locked || biddingState !== 'active'}
+                                                    activeOpacity={0.85}
+                                                >
+                                                    <View style={styles.hammerIconCircle}>
+                                                        <Gavel size={22} color={isLeading ? '#15803d' : '#ffffff'} />
+                                                    </View>
+                                                    <View style={styles.hammerTextCol}>
+                                                        <Text style={[styles.hammerSubText, isLeading && styles.hammerSubTextLeading]}>
+                                                            {cityLock.locked ? `🔒 CITY LIMIT LOCKED (${cityLock.city})` : isLeading ? 'YOU HOLD WINNING BID' : !leadTeam ? 'OPEN AT BASE PRICE' : 'SMASH HAMMER TO BID'}
+                                                        </Text>
+                                                        <Text style={[styles.hammerMainText, isLeading && styles.hammerMainTextLeading]}>
+                                                            {cityLock.locked ? `Bid Locked (${cityLock.count}/${cityLock.limit} ${cityLock.city})` : isLeading ? `Leading at ${formatPrice(currentBid)}` : !leadTeam ? `HAMMER OPENING: ${formatPrice(nextBidAmount)}` : `HAMMER BID: ${formatPrice(nextBidAmount)}`}
+                                                        </Text>
+                                                    </View>
+                                                    {!isLeading && !cityLock.locked && (
+                                                        <View style={styles.hammerIncCol}>
+                                                            <Text style={styles.hammerIncLabel}>{!leadTeam ? 'Opening' : 'Slab'}</Text>
+                                                            <Text style={styles.hammerIncVal}>{!leadTeam ? 'Base' : formatInc(dynamicInc)}</Text>
+                                                        </View>
+                                                    )}
+                                                </TouchableOpacity>
+
+                                                {!isLeading && biddingState === 'active' && (
+                                                    hasPassed ? (
+                                                        <View style={{ marginTop: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a', alignItems: 'center' }}>
+                                                            <Text style={{ fontSize: 12, fontWeight: '900', color: '#b45309' }}>
+                                                                ✓ You Passed ({passedTeams.length}/{totalOwners} Owners Passed)
+                                                            </Text>
+                                                        </View>
+                                                    ) : (
+                                                        <TouchableOpacity
+                                                            onPress={handleOwnerPass}
+                                                            activeOpacity={0.8}
+                                                            style={{ marginTop: 8, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, alignItems: 'center' }}
+                                                        >
+                                                            <Text style={{ fontSize: 12, fontWeight: '900', color: colors.text }}>
+                                                                ⏭️ Pass Player ({passedTeams.length}/{totalOwners} Passed)
+                                                            </Text>
+                                                        </TouchableOpacity>
+                                                    )
+                                                )}
+                                            </>
+                                        );
+                                    })()}
                                 </View>
                             )}
                         </View>
@@ -851,6 +928,73 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                             <Text style={styles.emptySubtitle}>
                                 The auctioneer is preparing the next player. The live card will appear automatically.
                             </Text>
+                        </View>
+                    )}
+
+                    {/* Active Player City Limit Locked Teams (Shown to Owner & Member View) */}
+                    {currentPlayer && (() => {
+                        const allViewTeams = [teamData, ...otherTeams].filter((t: any) => t && t._id && t._id !== 'viewer_team');
+                        const lockedTeams = allViewTeams
+                            .map((t: any) => ({ team: t, lock: checkTeamCityLock({ team: t, players: allPlayers, player: currentPlayer, tournament }) }))
+                            .filter((x: any) => x.lock.locked);
+                        if (lockedTeams.length === 0) return null;
+                        return (
+                            <View style={[styles.card, { marginTop: 12, backgroundColor: isDark ? '#2a1215' : '#fff1f2', borderColor: isDark ? '#9f1239' : '#fecdd3' }]}>
+                                <View style={styles.sectionHeaderRow}>
+                                    <Text style={[styles.sectionTitle, { color: isDark ? '#fda4af' : '#be123c' }]}>
+                                        🔒 City Limit Locked ({lockedTeams[0].lock.city})
+                                    </Text>
+                                    <Text style={{ fontSize: 11, fontWeight: '900', color: isDark ? '#fda4af' : '#be123c' }}>
+                                        Max {lockedTeams[0].lock.limit} / Team
+                                    </Text>
+                                </View>
+                                <View style={{ gap: 6 }}>
+                                    {lockedTeams.map(({ team: t, lock }: any, i: number) => (
+                                        <Text key={t._id || i} style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#fecdd3' : '#881337' }}>
+                                            • {t.name}{t.captainName ? ` (${t.captainName})` : ''}: {lock.count}/{lock.limit} players from {lock.city}
+                                        </Text>
+                                    ))}
+                                </View>
+                            </View>
+                        );
+                    })()}
+
+                    {/* Active Player Owner Pass Log (Shown to Owner & Member View) */}
+                    {currentPlayer && (
+                        <View style={[styles.card, { marginTop: 12, backgroundColor: isDark ? '#1c1917' : '#fffbeb', borderColor: isDark ? '#78350f' : '#fde68a' }]}>
+                            <View style={styles.sectionHeaderRow}>
+                                <Text style={[styles.sectionTitle, { color: isDark ? '#fbbf24' : '#92400e' }]}>
+                                    ⏭️ Owner Pass Log
+                                </Text>
+                                <Text style={{ fontSize: 11, fontWeight: '900', color: isDark ? '#fbbf24' : '#b45309' }}>
+                                    {passedTeams.length} / {totalTeamsCount || (otherTeams.length + 1)} Passed
+                                </Text>
+                            </View>
+                            {passedTeams.length === 0 ? (
+                                <Text style={{ fontSize: 11, color: isDark ? '#d6d3d1' : '#92400e', fontStyle: 'italic' }}>
+                                    No owners passed on {currentPlayer.name} yet.
+                                </Text>
+                            ) : (
+                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                                    {passedTeams.map((pt: any, i: number) => (
+                                        <View
+                                            key={pt.teamId || i}
+                                            style={{
+                                                paddingHorizontal: 10,
+                                                paddingVertical: 5,
+                                                borderRadius: 10,
+                                                backgroundColor: colors.card,
+                                                borderWidth: 1,
+                                                borderColor: isDark ? '#78350f' : '#fcd34d'
+                                            }}
+                                        >
+                                            <Text style={{ fontSize: 11, fontWeight: '800', color: colors.text }}>
+                                                #{i + 1} {pt.ownerName ? `${pt.teamName} (${pt.ownerName})` : pt.teamName}
+                                            </Text>
+                                        </View>
+                                    ))}
+                                </View>
+                            )}
                         </View>
                     )}
 
@@ -963,9 +1107,9 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                                                         previewTitle={t.name}
                                                     />
                                                 </View>
-                                                <View>
-                                                    <Text style={styles.competitorName}>{t.name}</Text>
-                                                    <Text style={styles.competitorSquadCount}>
+                                                <View style={{ flex: 1, minWidth: 0 }}>
+                                                    <Text style={styles.competitorName} numberOfLines={1}>{t.name}</Text>
+                                                    <Text style={styles.competitorSquadCount} numberOfLines={1}>
                                                         {squadCount} {squadCount === 1 ? 'player' : 'players'} • Tap squad
                                                     </Text>
                                                 </View>
@@ -973,7 +1117,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
 
                                             <View style={styles.competitorRight}>
                                                 <View style={styles.competitorPursePill}>
-                                                    <Text style={styles.competitorPurseText}>₹{t.budget - (t.spent || 0)} {largeUnit}</Text>
+                                                    <Text style={styles.competitorPurseText}>₹{Number(((Number(t.budget) || 0) - (Number(t.spent) || 0)).toFixed(2))} {largeUnit}</Text>
                                                 </View>
                                                 <ChevronRight size={16} color="#94a3b8" />
                                             </View>
@@ -1284,7 +1428,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                                             <View>
                                                 <Text style={styles.competitorName}>{t.name}</Text>
                                                 <Text style={styles.competitorSquadCount}>
-                                                    {squadCount} acquired • Purse: ₹{t.budget - (t.spent || 0)} {largeUnit}
+                                                    {squadCount} acquired • Purse: ₹{Number(((Number(t.budget) || 0) - (Number(t.spent) || 0)).toFixed(2))} {largeUnit}
                                                 </Text>
                                             </View>
                                         </View>
@@ -1385,7 +1529,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                                         <View style={{ flex: 1, marginLeft: 10 }}>
                                             <Text style={styles.modalTeamName}>{viewingTeam.name}</Text>
                                             <Text style={styles.modalTeamSub}>
-                                                Purse: ₹{viewingTeam.budget - (viewingTeam.spent || 0)} {largeUnit} • Spent: ₹{viewingTeam.spent || 0} {largeUnit}
+                                                Purse: ₹{Number(((Number(viewingTeam.budget) || 0) - (Number(viewingTeam.spent) || 0)).toFixed(2))} {largeUnit} • Spent: ₹{Number((Number(viewingTeam.spent) || 0).toFixed(2))} {largeUnit}
                                             </Text>
                                         </View>
                                     </View>
@@ -1724,8 +1868,9 @@ const rawStyles: any = {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        gap: 8,
         backgroundColor: '#ffffff',
         borderBottomWidth: 1,
         borderBottomColor: '#e2e8f0',
@@ -1734,7 +1879,9 @@ const rawStyles: any = {
     teamInfo: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
+        gap: 8,
+        flex: 1,
+        minWidth: 0,
     },
     teamLogoBadge: {
         width: 38,
@@ -1762,7 +1909,8 @@ const rawStyles: any = {
     headerRight: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        gap: 6,
+        flexShrink: 0,
     },
     purseBadge: {
         backgroundColor: '#f0fdf4',
@@ -1790,8 +1938,8 @@ const rawStyles: any = {
         fontWeight: '600',
     },
     iconButton: {
-        width: 34,
-        height: 34,
+        width: 32,
+        height: 32,
         borderRadius: 10,
         backgroundColor: '#f1f5f9',
         justifyContent: 'center',
@@ -1964,6 +2112,8 @@ const rawStyles: any = {
     },
     badgeRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
         gap: 6,
     },
     categoryBadge: {

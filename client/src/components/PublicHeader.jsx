@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Smartphone, Download, Menu, X, ArrowRight, ShieldCheck, FileText } from 'lucide-react';
+import { useAuth, getDashboardPath } from '../context/AuthContext';
 
 const APK_URL = "https://github.com/Jainish-2901/dabcricauction/releases/download/v1.4.0/dab-cric-auction-v1.4.0.apk";
 
 export default function PublicHeader() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const location = useLocation();
+    const { user } = useAuth();
 
     const isActive = (path) => {
         if (path === '/') return location.pathname === '/';
@@ -124,10 +126,10 @@ export default function PublicHeader() {
                     </a>
 
                     <Link
-                        to="/login"
+                        to={user ? getDashboardPath(user) : "/login"}
                         className="px-3.5 py-1.5 bg-slate-900 hover:bg-blue-600 text-white rounded-xl text-xs font-bold shadow-xs transition-all active:scale-95"
                     >
-                        Sign In
+                        {user ? 'Dashboard' : 'Sign In'}
                     </Link>
 
                     {/* Mobile Hamburger Button */}
@@ -242,11 +244,11 @@ export default function PublicHeader() {
                             <Download className="w-3.5 h-3.5" /> Download APK (v1.4.0)
                         </a>
                         <Link
-                            to="/register"
+                            to={user ? getDashboardPath(user) : "/register"}
                             onClick={() => setMobileOpen(false)}
                             className="flex-1 text-center py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-bold"
                         >
-                            Register Host
+                            {user ? 'Dashboard' : 'Register Host'}
                         </Link>
                     </div>
                 </div>

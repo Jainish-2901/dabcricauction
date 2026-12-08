@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { 
-    Gavel, ArrowRight, User, Users, CheckCircle2, AlertCircle, 
+import {
+    Gavel, ArrowRight, User, Users, CheckCircle2, AlertCircle,
     Pause, Play, RotateCcw, Shuffle, Undo2, ArrowLeft, Timer, Coffee, Sparkles, TrendingUp, Layers, X, Flag, Trophy, Crown, FileText, Search, Download, LogOut, Mic, Shield, Eye
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -16,6 +16,7 @@ import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from '../components/voice/VoiceChatPanel';
 import SuperAdminMobileSwitcher from '../components/SuperAdminMobileSwitcher';
 import SpectatorAnalyticsModal from '../components/SpectatorAnalyticsModal';
+import { checkTeamCityLock } from '../utils/cityLimit';
 
 const AdminAuctionConsole = () => {
     const { user, logout } = useAuth();
@@ -41,6 +42,8 @@ const AdminAuctionConsole = () => {
     const [winningTeam, setWinningTeam] = useState(null);
     const [sidebarTab, setSidebarTab] = useState('teams');
     const [bidLogs, setBidLogs] = useState([]);
+    const [passedTeams, setPassedTeams] = useState([]);
+    const [totalTeamsCount, setTotalTeamsCount] = useState(0);
     const [playerFilter, setPlayerFilter] = useState('all');
     const [notice, setNotice] = useState(null);
     const [biddingState, setBiddingState] = useState('active');
@@ -121,6 +124,7 @@ const AdminAuctionConsole = () => {
                 });
             }
             setCountdownTimer(null);
+            setPassedTeams([]);
             showNotice('success', `🔨 ${data?.player?.name || 'Player'} SOLD to ${data?.team?.name || 'Winner'} for ${formatPrice(data?.player?.soldPrice || data?.player?.sold_price || data?.player?.currentBid || 0)}!`);
             nextPlayer();
         });
@@ -136,13 +140,25 @@ const AdminAuctionConsole = () => {
                 });
             }
             setCountdownTimer(null);
-            showNotice('info', `${unsoldPlayer?.name || 'Player'} marked as Unsold.`);
+            setPassedTeams([]);
+            showNotice('info', data?.autoUnsoldByAllPass
+                ? `All owners passed! ${unsoldPlayer?.name || 'Player'} automatically marked Unsold.`
+                : `${unsoldPlayer?.name || 'Player'} marked as Unsold.`);
             nextPlayer();
         });
 
         socket.on('bidding_state_changed', ({ state }) => {
             setBiddingState(state);
             showNotice('info', `Bidding ${state.toUpperCase()}`);
+        });
+
+        socket.on('owner_passes_updated', (data) => {
+            if (Array.isArray(data?.passedTeams)) {
+                setPassedTeams(data.passedTeams);
+            }
+            if (data?.totalTeams !== undefined) {
+                setTotalTeamsCount(Number(data.totalTeams) || 0);
+            }
         });
 
         socket.on('tournament_views_updated', (data) => {
@@ -204,10 +220,14 @@ const AdminAuctionConsole = () => {
             if (data?.player) {
                 setCurrentPlayer(data.player);
                 setCurrentBid(data.player.currentBid || data.player.basePrice);
-                setWinningTeam(data.player.currentLeadTeamId);
+                const leadId = data.player.currentLeadTeamId;
+                const resolvedLead = data.leadTeam || (leadId ? teams.find(t => String(t._id || t.id) === String(leadId)) : null);
+                setWinningTeam(resolvedLead || null);
+                if (data.player._id) fetchBidsForPlayer(data.player._id);
             }
+            setPassedTeams([]);
             setLastSoldPlayer(null);
-            showNotice('info', `Sale rolled back! Bidding reopened on ${data?.player?.name || 'Player'}.`);
+            showNotice('info', `Sale rolled back! Bidding reopened on ${data?.player?.name || 'Player'} at current bid.`);
         });
 
         // 10-Second Timer Listeners
@@ -291,6 +311,7 @@ const AdminAuctionConsole = () => {
             socket.off('player_sold');
             socket.off('player_unsold');
             socket.off('bidding_state_changed');
+            socket.off('owner_passes_updated');
             socket.off('tournament_views_updated');
             socket.off('live_viewers_updated');
             socket.off('slot_changed');
@@ -499,7 +520,7 @@ const AdminAuctionConsole = () => {
                     biddingState: 'active',
                     slotDrawMode: modeToUse
                 });
-            } catch (e) {}
+            } catch (e) { }
             socket.emit('start_auction', { tournamentId, activeSlotId: selectedSlotId, slotDrawMode: modeToUse });
             setTournament(prev => ({ ...prev, status: 'live', biddingState: 'active', slotDrawMode: modeToUse }));
             setBiddingState('active');
@@ -660,8 +681,21 @@ const AdminAuctionConsole = () => {
         socket.emit('undo_last_bid', { tournamentId, playerId: currentPlayer._id });
     };
 
+    const getMostRecentSoldPlayer = (list = []) => {
+        const soldNonCaptains = list.filter(
+            p => p.status === 'sold' && !p.isCaptain && !String(p._id || '').startsWith('pl_cap_') && !String(p._id || '').startsWith('owner_cap_')
+        );
+        const pool = soldNonCaptains.length > 0 ? soldNonCaptains : list.filter(p => p.status === 'sold');
+        if (pool.length === 0) return null;
+        return [...pool].sort((a, b) => {
+            const aTime = new Date(a?.soldAt || a?.stats?.soldAt || a?.updatedAt || 0).getTime();
+            const bTime = new Date(b?.soldAt || b?.stats?.soldAt || b?.updatedAt || 0).getTime();
+            return bTime - aTime;
+        })[0] || null;
+    };
+
     const handleRollbackLastSale = () => {
-        const playerToRollback = lastSoldPlayer || players.find(p => p.status === 'sold');
+        const playerToRollback = lastSoldPlayer || getMostRecentSoldPlayer(players);
         if (!playerToRollback) {
             showNotice('error', 'No recent sold player to rollback');
             return;
@@ -999,11 +1033,10 @@ const AdminAuctionConsole = () => {
                         </div>
 
                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                            <span className={`w-2.5 h-2.5 rounded-full ${
-                                biddingState === 'active' ? 'bg-emerald-500 animate-pulse' :
-                                biddingState === 'paused' ? 'bg-amber-500' : 
-                                biddingState === 'break' ? 'bg-purple-500' : 'bg-rose-500'
-                            }`} />
+                            <span className={`w-2.5 h-2.5 rounded-full ${biddingState === 'active' ? 'bg-emerald-500 animate-pulse' :
+                                    biddingState === 'paused' ? 'bg-amber-500' :
+                                        biddingState === 'break' ? 'bg-purple-500' : 'bg-rose-500'
+                                }`} />
                             <span className="text-xs uppercase font-bold tracking-wider text-slate-600">
                                 Bidding {biddingState}
                             </span>
@@ -1043,19 +1076,17 @@ const AdminAuctionConsole = () => {
                     >
                         <RotateCcw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                     </button>
-                    {isViewer && (
-                        <button
-                            onClick={() => {
-                                voice.leaveVoiceRoom();
-                                logout();
-                                navigate('/login');
-                            }}
-                            className="p-2 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl transition-all"
-                            title="Logout"
-                        >
-                            <LogOut className="w-4 h-4" />
-                        </button>
-                    )}
+                    <button
+                        onClick={() => {
+                            voice.leaveVoiceRoom();
+                            logout();
+                            navigate('/login');
+                        }}
+                        className="p-2 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl transition-all"
+                        title="Logout"
+                    >
+                        <LogOut className="w-4 h-4" />
+                    </button>
                 </div>
 
                 {/* Mobile 3-Column Master Controls: Pause/Resume | Break | End (Same as App) */}
@@ -1064,11 +1095,10 @@ const AdminAuctionConsole = () => {
                         <div className="grid grid-cols-3 gap-2">
                             <button
                                 onClick={() => handleToggleBiddingState(biddingState === 'active' ? 'paused' : 'active')}
-                                className={`py-2 px-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 border transition-all ${
-                                    biddingState === 'active'
+                                className={`py-2 px-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 border transition-all ${biddingState === 'active'
                                         ? 'bg-amber-50 border-amber-200 text-amber-800'
                                         : 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                                }`}
+                                    }`}
                             >
                                 {biddingState === 'active' ? (
                                     <>
@@ -1085,11 +1115,10 @@ const AdminAuctionConsole = () => {
 
                             <button
                                 onClick={() => handleToggleBiddingState(biddingState === 'break' ? 'active' : 'break')}
-                                className={`py-2 px-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 border transition-all ${
-                                    biddingState === 'break'
+                                className={`py-2 px-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 border transition-all ${biddingState === 'break'
                                         ? 'bg-purple-600 border-purple-600 text-white'
                                         : 'bg-slate-50 border-slate-200 text-slate-700'
-                                }`}
+                                    }`}
                             >
                                 <Coffee className="w-3.5 h-3.5 shrink-0" />
                                 <span>{biddingState === 'break' ? 'End Break' : 'Break'}</span>
@@ -1212,11 +1241,10 @@ const AdminAuctionConsole = () => {
                     )}
 
                     {notice && (
-                        <div className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border shadow-sm ${
-                            notice.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' :
-                            notice.type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-800' :
-                            'bg-blue-50 border-blue-200 text-blue-800'
-                        }`}>
+                        <div className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border shadow-sm ${notice.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' :
+                                notice.type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-800' :
+                                    'bg-blue-50 border-blue-200 text-blue-800'
+                            }`}>
                             {notice.type === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
                             {notice.type === 'error' && <AlertCircle className="w-4 h-4 text-rose-600" />}
                             {notice.text}
@@ -1347,11 +1375,10 @@ const AdminAuctionConsole = () => {
                         <>
                             <button
                                 onClick={handleBringAllUnsoldToSlot}
-                                className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer ${
-                                    unsoldPlayers.length > 0
+                                className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer ${unsoldPlayers.length > 0
                                         ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/20'
                                         : 'bg-white hover:bg-amber-50 text-amber-800 border border-amber-300'
-                                }`}
+                                    }`}
                                 title="Bring all unsold players into the Re-Auction slot together"
                             >
                                 <RotateCcw className="w-3.5 h-3.5" />
@@ -1375,45 +1402,45 @@ const AdminAuctionConsole = () => {
 
             {/* Quick Random Slot Draw (Admin/Auctioneer only) */}
             {!isViewer && (
-            <div className="bg-white border border-slate-200 rounded-2xl px-5 py-3 mb-5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
-                <div className="flex items-center gap-2 text-slate-700">
-                    <Shuffle className="w-4 h-4 text-blue-600" />
-                    <span className="font-extrabold uppercase tracking-wider text-[11px] text-slate-700">Category Random Draw:</span>
-                </div>
+                <div className="bg-white border border-slate-200 rounded-2xl px-5 py-3 mb-5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
+                    <div className="flex items-center gap-2 text-slate-700">
+                        <Shuffle className="w-4 h-4 text-blue-600" />
+                        <span className="font-extrabold uppercase tracking-wider text-[11px] text-slate-700">Category Random Draw:</span>
+                    </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                        onClick={() => handlePickRandomPlayer()}
-                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg font-bold transition-all text-xs"
-                    >
-                        Any Pending
-                    </button>
-                    <button
-                        onClick={() => handlePickRandomPlayer('Batsman')}
-                        className="px-3 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 rounded-lg font-bold transition-all text-xs"
-                    >
-                        Random Batsman
-                    </button>
-                    <button
-                        onClick={() => handlePickRandomPlayer('Bowler')}
-                        className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-lg font-bold transition-all text-xs"
-                    >
-                        Random Bowler
-                    </button>
-                    <button
-                        onClick={() => handlePickRandomPlayer('All-Rounder')}
-                        className="px-3 py-1.5 bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 rounded-lg font-bold transition-all text-xs"
-                    >
-                        Random All-Rounder
-                    </button>
-                    <button
-                        onClick={() => handlePickRandomPlayer('Wicket Keeper')}
-                        className="px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 rounded-lg font-bold transition-all text-xs"
-                    >
-                        Random Wicket Keeper
-                    </button>
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                            onClick={() => handlePickRandomPlayer()}
+                            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg font-bold transition-all text-xs"
+                        >
+                            Any Pending
+                        </button>
+                        <button
+                            onClick={() => handlePickRandomPlayer('Batsman')}
+                            className="px-3 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 rounded-lg font-bold transition-all text-xs"
+                        >
+                            Random Batsman
+                        </button>
+                        <button
+                            onClick={() => handlePickRandomPlayer('Bowler')}
+                            className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-lg font-bold transition-all text-xs"
+                        >
+                            Random Bowler
+                        </button>
+                        <button
+                            onClick={() => handlePickRandomPlayer('All-Rounder')}
+                            className="px-3 py-1.5 bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 rounded-lg font-bold transition-all text-xs"
+                        >
+                            Random All-Rounder
+                        </button>
+                        <button
+                            onClick={() => handlePickRandomPlayer('Wicket Keeper')}
+                            className="px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 rounded-lg font-bold transition-all text-xs"
+                        >
+                            Random Wicket Keeper
+                        </button>
+                    </div>
                 </div>
-            </div>
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:h-[calc(100vh-190px)]">
@@ -1468,41 +1495,41 @@ const AdminAuctionConsole = () => {
                                 {/* Cricket Career Stats Bar */}
                                 {currentPlayer.stats && (
                                     <>
-                                    <div className="grid grid-cols-4 gap-1.5 w-full bg-slate-50 p-2 rounded-xl border border-slate-200 mb-3 sm:hidden">
-                                        <div className="bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center">
-                                            <span className="block text-[9px] font-bold text-slate-400 uppercase">M</span>
-                                            <span className="text-xs font-black text-slate-800">{currentPlayer.stats.matches || 0}</span>
+                                        <div className="grid grid-cols-4 gap-1.5 w-full bg-slate-50 p-2 rounded-xl border border-slate-200 mb-3 sm:hidden">
+                                            <div className="bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center">
+                                                <span className="block text-[9px] font-bold text-slate-400 uppercase">M</span>
+                                                <span className="text-xs font-black text-slate-800">{currentPlayer.stats.matches || 0}</span>
+                                            </div>
+                                            <div className="bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center">
+                                                <span className="block text-[9px] font-bold text-slate-400 uppercase">Runs</span>
+                                                <span className="text-xs font-black text-slate-800">{currentPlayer.stats.runs || 0}</span>
+                                            </div>
+                                            <div className="bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center">
+                                                <span className="block text-[9px] font-bold text-slate-400 uppercase">Wkts</span>
+                                                <span className="text-xs font-black text-slate-800">{currentPlayer.stats.wickets || 0}</span>
+                                            </div>
+                                            <div className="bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center">
+                                                <span className="block text-[9px] font-bold text-slate-400 uppercase">Econ</span>
+                                                <span className="text-xs font-black text-slate-800">{currentPlayer.stats.economy || currentPlayer.economy || '-'}</span>
+                                            </div>
                                         </div>
-                                        <div className="bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center">
-                                            <span className="block text-[9px] font-bold text-slate-400 uppercase">Runs</span>
-                                            <span className="text-xs font-black text-slate-800">{currentPlayer.stats.runs || 0}</span>
+                                        <div className="hidden sm:flex flex-wrap items-center justify-center gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200 mb-5 max-w-lg w-full">
+                                            <span className="font-extrabold text-slate-400 text-[10px] uppercase mr-1">Career Stats:</span>
+                                            <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-bold text-slate-700">Matches: {currentPlayer.stats.matches || 0}</span>
+                                            <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-bold text-slate-700">Runs: {currentPlayer.stats.runs || 0}</span>
+                                            <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-bold text-slate-700">Wickets: {currentPlayer.stats.wickets || 0}</span>
+                                            <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-bold text-slate-700">Econ: {currentPlayer.stats.economy || currentPlayer.economy || '-'}</span>
+                                            {currentPlayer.cricHeroesProfileUrl && (
+                                                <a
+                                                    href={currentPlayer.cricHeroesProfileUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="text-blue-600 hover:text-blue-800 font-bold text-[11px] underline ml-auto"
+                                                >
+                                                    CricHeroes ↗
+                                                </a>
+                                            )}
                                         </div>
-                                        <div className="bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center">
-                                            <span className="block text-[9px] font-bold text-slate-400 uppercase">Wkts</span>
-                                            <span className="text-xs font-black text-slate-800">{currentPlayer.stats.wickets || 0}</span>
-                                        </div>
-                                        <div className="bg-white border border-slate-200 rounded-lg py-1.5 px-1 text-center">
-                                            <span className="block text-[9px] font-bold text-slate-400 uppercase">Econ</span>
-                                            <span className="text-xs font-black text-slate-800">{currentPlayer.stats.economy || currentPlayer.economy || '-'}</span>
-                                        </div>
-                                    </div>
-                                    <div className="hidden sm:flex flex-wrap items-center justify-center gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200 mb-5 max-w-lg w-full">
-                                        <span className="font-extrabold text-slate-400 text-[10px] uppercase mr-1">Career Stats:</span>
-                                        <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-bold text-slate-700">Matches: {currentPlayer.stats.matches || 0}</span>
-                                        <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-bold text-slate-700">Runs: {currentPlayer.stats.runs || 0}</span>
-                                        <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-bold text-slate-700">Wickets: {currentPlayer.stats.wickets || 0}</span>
-                                        <span className="px-2 py-0.5 bg-white border border-slate-200 rounded-md font-bold text-slate-700">Econ: {currentPlayer.stats.economy || currentPlayer.economy || '-'}</span>
-                                        {currentPlayer.cricHeroesProfileUrl && (
-                                            <a
-                                                href={currentPlayer.cricHeroesProfileUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="text-blue-600 hover:text-blue-800 font-bold text-[11px] underline ml-auto"
-                                            >
-                                                CricHeroes ↗
-                                            </a>
-                                        )}
-                                    </div>
                                     </>
                                 )}
 
@@ -1587,84 +1614,136 @@ const AdminAuctionConsole = () => {
 
                     {/* Stage Action Controls (Admin / Auctioneer Only) */}
                     {!isViewer && (
-                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-3 justify-between items-stretch sm:items-center shadow-sm">
-                        {/* 10-Second Timer Trigger (Full-width first on mobile like App) */}
-                        <button
-                            onClick={countdownTimer ? handleCancelTimer : handleTrigger10sTimer}
-                            disabled={!currentPlayer}
-                            className={`sm:order-2 w-full sm:w-auto justify-center px-5 py-3 sm:py-2.5 rounded-xl font-black text-xs shadow-sm transition-all flex items-center gap-2 ${
-                                countdownTimer
-                                    ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse'
-                                    : 'bg-amber-500 hover:bg-amber-600 text-white'
-                            }`}
-                            title="Trigger 10s countdown. Sells player to lead team automatically if no one bids!"
-                        >
-                            <Timer className="w-4 h-4" />
-                            <span>{countdownTimer ? `Cancel 10s Timer (${countdownTimer.timeLeft}s)` : '⏱️ Trigger Final Call (10s Timer)'}</span>
-                        </button>
-
-                        <div className="grid grid-cols-2 sm:contents gap-2">
+                        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap gap-2.5 sm:gap-3 justify-between items-stretch sm:items-center shadow-sm">
+                            {/* 10-Second Timer Trigger (Full-width first on mobile like App) */}
                             <button
-                                onClick={handleUnsold}
+                                onClick={countdownTimer ? handleCancelTimer : handleTrigger10sTimer}
                                 disabled={!currentPlayer}
-                                className="sm:order-1 px-4 sm:px-5 py-2.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 rounded-xl font-bold text-xs transition-all text-center"
+                                className={`sm:order-2 w-full sm:w-auto justify-center px-5 py-3 sm:py-2.5 rounded-xl font-black text-xs shadow-sm transition-all flex items-center gap-2 ${countdownTimer
+                                        ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse'
+                                        : 'bg-amber-500 hover:bg-amber-600 text-white'
+                                    }`}
+                                title="Trigger 10s countdown. Sells player to lead team automatically if no one bids!"
                             >
-                                Mark Unsold
+                                <Timer className="w-4 h-4" />
+                                <span>{countdownTimer ? `Cancel 10s Timer (${countdownTimer.timeLeft}s)` : '⏱️ Trigger Final Call (10s Timer)'}</span>
                             </button>
 
-                            <button
-                                onClick={handlePassAndNext}
-                                className="sm:order-4 px-4 sm:px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5"
-                            >
-                                Pass / Next <ArrowRight className="w-4 h-4" />
-                            </button>
+                            <div className="grid grid-cols-2 sm:contents gap-2">
+                                <button
+                                    onClick={handleUnsold}
+                                    disabled={!currentPlayer}
+                                    className="sm:order-1 px-4 sm:px-5 py-2.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 rounded-xl font-bold text-xs transition-all text-center"
+                                >
+                                    Mark Unsold
+                                </button>
+
+                                <button
+                                    onClick={handlePassAndNext}
+                                    className="sm:order-4 px-4 sm:px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5"
+                                >
+                                    Pass / Next <ArrowRight className="w-4 h-4" />
+                                </button>
+                            </div>
+
+                            {tournament?.auctionType === 'owner_driven' ? (
+                                <div className="sm:order-3 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+                                    <button
+                                        onClick={handleSellAtCurrentBid}
+                                        disabled={!currentPlayer || !winningTeam}
+                                        className="w-full sm:w-auto justify-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-2 text-xs cursor-pointer"
+                                    >
+                                        <Gavel className="w-4 h-4" /> Hammer Sold to ({winningTeam?.shortName || winningTeam?.name || 'Leader'})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleOpenDirectSellModal(currentPlayer)}
+                                        disabled={!currentPlayer}
+                                        className="w-full sm:w-auto justify-center px-4 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-1.5 text-xs cursor-pointer"
+                                        title="Directly sell/assign this player to any team at an entered custom price"
+                                    >
+                                        <Gavel className="w-3.5 h-3.5" /> Direct Sell to Team...
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="sm:order-3 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+                                    <input
+                                        type="number"
+                                        placeholder={`Final Price (${smallUnit})`}
+                                        className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-slate-900 text-xs w-full sm:w-36 focus:border-blue-600 focus:outline-none"
+                                        value={adminPrice}
+                                        onChange={e => setAdminPrice(e.target.value)}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => handleOpenDirectSellModal(currentPlayer)}
+                                        disabled={!currentPlayer}
+                                        className="w-full sm:w-auto justify-center px-4 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-1.5 text-xs cursor-pointer"
+                                        title="Directly sell/assign this player to any team at custom price"
+                                    >
+                                        <Gavel className="w-3.5 h-3.5" /> Direct Sell to Team...
+                                    </button>
+                                    <span className="text-[11px] text-slate-500 hidden sm:inline">or select a team in sidebar</span>
+                                </div>
+                            )}
                         </div>
-
-                        {tournament?.auctionType === 'owner_driven' ? (
-                            <div className="sm:order-3 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
-                                <button
-                                    onClick={handleSellAtCurrentBid}
-                                    disabled={!currentPlayer || !winningTeam}
-                                    className="w-full sm:w-auto justify-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-2 text-xs cursor-pointer"
-                                >
-                                    <Gavel className="w-4 h-4" /> Hammer Sold to ({winningTeam?.shortName || winningTeam?.name || 'Leader'})
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => handleOpenDirectSellModal(currentPlayer)}
-                                    disabled={!currentPlayer}
-                                    className="w-full sm:w-auto justify-center px-4 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-1.5 text-xs cursor-pointer"
-                                    title="Directly sell/assign this player to any team at an entered custom price"
-                                >
-                                    <Gavel className="w-3.5 h-3.5" /> Direct Sell to Team...
-                                </button>
-                            </div>
-                        ) : (
-                            <div className="sm:order-3 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
-                                <input
-                                    type="number"
-                                    placeholder={`Final Price (${smallUnit})`}
-                                    className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-slate-900 text-xs w-full sm:w-36 focus:border-blue-600 focus:outline-none"
-                                    value={adminPrice}
-                                    onChange={e => setAdminPrice(e.target.value)}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => handleOpenDirectSellModal(currentPlayer)}
-                                    disabled={!currentPlayer}
-                                    className="w-full sm:w-auto justify-center px-4 py-2.5 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white rounded-xl font-bold shadow-sm transition-all flex items-center gap-1.5 text-xs cursor-pointer"
-                                    title="Directly sell/assign this player to any team at custom price"
-                                >
-                                    <Gavel className="w-3.5 h-3.5" /> Direct Sell to Team...
-                                </button>
-                                <span className="text-[11px] text-slate-500 hidden sm:inline">or select a team in sidebar</span>
-                            </div>
-                        )}
-                    </div>
                     )}
 
-                    {/* Mobile App-Style Stage Stack: Live Bids, Connected Teams, Player Pool Status */}
+                    {/* Mobile App-Style Stage Stack: Live Owner Pass Log, City Limit Lock, Live Bids, Connected Teams, Player Pool Status */}
                     <div className="lg:hidden space-y-4">
+                        {/* Active Player City Limit Locked Teams (Auctioneer & Member) */}
+                        {currentPlayer && (() => {
+                            const lockedTeams = (Array.isArray(teams) ? teams : [])
+                                .map(t => ({ team: t, lock: checkTeamCityLock({ team: t, players, player: currentPlayer, tournament }) }))
+                                .filter(x => x.lock.locked);
+                            if (lockedTeams.length === 0) return null;
+                            return (
+                                <div className="bg-rose-50/80 border border-rose-200 rounded-2xl p-4 shadow-sm">
+                                    <div className="flex items-center justify-between mb-2">
+                                        <span className="text-xs font-black text-rose-900">
+                                            🔒 City Limit Locked ({lockedTeams[0].lock.city})
+                                        </span>
+                                        <span className="text-[11px] font-black text-rose-800 bg-rose-100 px-2 py-0.5 rounded-full border border-rose-300">
+                                            Max {lockedTeams[0].lock.limit} / Team
+                                        </span>
+                                    </div>
+                                    <div className="space-y-1">
+                                        {lockedTeams.map(({ team: t, lock }, idx) => (
+                                            <div key={t._id || idx} className="text-[11px] font-bold text-rose-900 bg-white/80 border border-rose-200 rounded-xl px-2.5 py-1.5">
+                                                • {t.name}{t.captainName ? ` (${t.captainName})` : ''}: {lock.count}/{lock.limit} players from {lock.city} (Cannot bid)
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        })()}
+
+                        {/* Active Player Owner Pass Log (Auctioneer & Member) */}
+                        {currentPlayer && (
+                            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 shadow-sm">
+                                <div className="flex items-center justify-between mb-2">
+                                    <span className="text-xs font-black text-amber-900 flex items-center gap-1.5">
+                                        <span>⏭️ Owner Pass Log ({currentPlayer.name})</span>
+                                    </span>
+                                    <span className="text-[11px] font-black text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300">
+                                        {passedTeams.length} / {totalTeamsCount || teams.length} Passed
+                                    </span>
+                                </div>
+                                {passedTeams.length > 0 ? (
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {passedTeams.map((pt, i) => (
+                                            <span key={pt.teamId || i} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white border border-amber-200 text-[11px] font-bold text-slate-800">
+                                                <span className="font-black text-amber-700">#{i + 1}</span>
+                                                <span>{pt.ownerName ? `${pt.teamName} (${pt.ownerName})` : pt.teamName}</span>
+                                            </span>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="text-[11px] text-amber-800/80 italic">No owners have passed on this player yet.</p>
+                                )}
+                            </div>
+                        )}
+
                         {/* Live Bids Stream */}
                         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                             <div className="flex items-center justify-between mb-2.5">
@@ -1780,49 +1859,43 @@ const AdminAuctionConsole = () => {
                     <div className="hidden lg:flex p-1 bg-slate-100 rounded-xl mb-4 gap-1 overflow-x-auto">
                         <button
                             onClick={() => setSidebarTab('teams')}
-                            className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 ${
-                                sidebarTab === 'teams' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
-                            }`}
+                            className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 ${sidebarTab === 'teams' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+                                }`}
                         >
                             Teams ({teams.length})
                         </button>
                         <button
                             onClick={() => setSidebarTab('players')}
-                            className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 ${
-                                sidebarTab === 'players' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
-                            }`}
+                            className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 ${sidebarTab === 'players' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+                                }`}
                         >
                             Queue ({filteredPlayers.length})
                         </button>
                         <button
                             onClick={() => setSidebarTab('slots')}
-                            className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 ${
-                                sidebarTab === 'slots' ? 'bg-white text-purple-700 shadow-sm' : 'text-slate-500 hover:text-slate-900'
-                            }`}
+                            className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 ${sidebarTab === 'slots' ? 'bg-white text-purple-700 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+                                }`}
                         >
                             Slots ({slots.length})
                         </button>
                         <button
                             onClick={() => setSidebarTab('unsold')}
-                            className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 ${
-                                sidebarTab === 'unsold' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
-                            }`}
+                            className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 ${sidebarTab === 'unsold' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+                                }`}
                         >
                             Unsold ({unsoldPlayers.length})
                         </button>
                         <button
                             onClick={() => setSidebarTab('bids')}
-                            className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 ${
-                                sidebarTab === 'bids' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-900'
-                            }`}
+                            className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 ${sidebarTab === 'bids' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-900'
+                                }`}
                         >
                             Bids ({bidLogs.length})
                         </button>
                         <button
                             onClick={() => setSidebarTab('voice')}
-                            className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 flex items-center justify-center gap-1 ${
-                                sidebarTab === 'voice' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                            }`}
+                            className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 flex items-center justify-center gap-1 ${sidebarTab === 'voice' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                                }`}
                         >
                             {voice.isJoined && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
                             🎙️ Voice {voice.participants.length > 0 ? `(${voice.participants.length})` : ''}
@@ -1839,9 +1912,8 @@ const AdminAuctionConsole = () => {
                                         setSidebarTab('attendance');
                                         socket.emit('get_room_presence', { tournamentId });
                                     }}
-                                    className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 flex items-center justify-center gap-1 ${
-                                        sidebarTab === 'attendance' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                                    }`}
+                                    className={`flex-1 py-2 px-2 text-xs font-bold rounded-lg transition-all shrink-0 flex items-center justify-center gap-1 ${sidebarTab === 'attendance' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                                        }`}
                                 >
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                     Logins ({joinedCount}/{tournamentCredentials.length})
@@ -1857,14 +1929,14 @@ const AdminAuctionConsole = () => {
                                 {isViewer
                                     ? 'Tournament teams and remaining purses (click to view squad):'
                                     : tournament.auctionType === 'admin_driven' && adminPrice
-                                    ? 'Click a team to force-sell the player at the specified price:'
-                                    : 'Connected tournament teams and purses (1-click to bid for a team):'}
+                                        ? 'Click a team to force-sell the player at the specified price:'
+                                        : 'Connected tournament teams and purses (1-click to bid for a team):'}
                             </p>
 
                             {teams.map(team => {
                                 const remaining = ((Number(team.budget) || 0) - (Number(team.spent) || 0)).toFixed(2);
                                 const isLeader = winningTeam?._id === team._id;
-                                const teamSquad = players.filter(p => p.soldToTeamId === team._id || (team.players && team.players.includes(p._id)));
+                                const teamSquad = players.filter(p => (p.soldToTeamId === team._id || p.soldToTeamId === team.id || (team.players && team.players.includes(p._id))) && p.status === 'sold');
                                 const hasCapInPlayers = teamSquad.some(p => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
                                 const totalSquadCount = teamSquad.length + (team.isOwnerCaptain && !hasCapInPlayers ? 1 : 0);
 
@@ -1878,11 +1950,10 @@ const AdminAuctionConsole = () => {
                                                 setViewingTeam(team);
                                             }
                                         }}
-                                        className={`w-full flex items-center justify-between p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                                            isLeader
+                                        className={`w-full flex items-center justify-between p-3 rounded-2xl border text-left transition-all cursor-pointer ${isLeader
                                                 ? 'border-emerald-300 bg-emerald-50/80 shadow-2xs'
                                                 : 'hover:border-blue-400 hover:bg-blue-50/60 border-slate-200 bg-slate-50 shadow-2xs'
-                                        }`}
+                                            }`}
                                     >
                                         <div className="flex items-center gap-3">
                                             <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center font-black text-xs uppercase border border-slate-200 text-slate-700 shadow-2xs overflow-hidden shrink-0">
@@ -1920,11 +1991,10 @@ const AdminAuctionConsole = () => {
                                                             type="button"
                                                             onClick={(e) => handleAdminTeamBid(team, e)}
                                                             disabled={winningTeam?._id === team._id}
-                                                            className={`px-2.5 py-1 text-xs font-black rounded-lg transition-all shadow-xs ${
-                                                                winningTeam?._id === team._id
+                                                            className={`px-2.5 py-1 text-xs font-black rounded-lg transition-all shadow-xs ${winningTeam?._id === team._id
                                                                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 cursor-default'
                                                                     : 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer active:scale-95'
-                                                            }`}
+                                                                }`}
                                                             title={`Register bid of ₹${formatAmount(nextAdminBidAmount)} for ${team.name}`}
                                                         >
                                                             {winningTeam?._id === team._id ? '✓ Leader' : `+Bid ₹${formatAmount(nextAdminBidAmount)}`}
@@ -1955,19 +2025,17 @@ const AdminAuctionConsole = () => {
                                 {activeSlotObj && (
                                     <button
                                         onClick={() => setOnlyActiveSlotInQueue(!onlyActiveSlotInQueue)}
-                                        className={`w-full py-1.5 px-3 rounded-lg text-xs font-black flex items-center justify-between transition-all border ${
-                                            onlyActiveSlotInQueue
+                                        className={`w-full py-1.5 px-3 rounded-lg text-xs font-black flex items-center justify-between transition-all border ${onlyActiveSlotInQueue
                                                 ? 'bg-purple-50 text-purple-800 border-purple-300'
                                                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                                        }`}
+                                            }`}
                                     >
                                         <span className="flex items-center gap-1.5">
                                             <Layers className="w-3.5 h-3.5 text-purple-600" />
                                             <span>Current Slot Only ({activeSlotObj.name})</span>
                                         </span>
-                                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
-                                            onlyActiveSlotInQueue ? 'bg-purple-600 text-white' : 'bg-slate-200 text-slate-700'
-                                        }`}>
+                                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${onlyActiveSlotInQueue ? 'bg-purple-600 text-white' : 'bg-slate-200 text-slate-700'
+                                            }`}>
                                             {onlyActiveSlotInQueue ? 'Active' : 'Show All'}
                                         </span>
                                     </button>
@@ -1985,11 +2053,10 @@ const AdminAuctionConsole = () => {
                                         <button
                                             key={f.id}
                                             onClick={() => setPlayerFilter(f.id)}
-                                            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all shrink-0 cursor-pointer ${
-                                                playerFilter === f.id
+                                            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all shrink-0 cursor-pointer ${playerFilter === f.id
                                                     ? 'bg-blue-600 text-white shadow-xs'
                                                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                            }`}
+                                                }`}
                                         >
                                             {f.label}
                                         </button>
@@ -2021,15 +2088,14 @@ const AdminAuctionConsole = () => {
                                             <div
                                                 key={p._id}
                                                 onClick={() => !isViewer && !isSold && selectPlayer(p)}
-                                                className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
-                                                    isCurrent
+                                                className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${isCurrent
                                                         ? 'border-blue-400 bg-blue-50'
                                                         : isSold
-                                                        ? 'border-slate-200 bg-slate-50 opacity-65 cursor-not-allowed'
-                                                        : isViewer
-                                                        ? 'border-slate-200 bg-white shadow-2xs'
-                                                        : 'border-slate-200 bg-white hover:border-blue-300 cursor-pointer shadow-2xs'
-                                                }`}
+                                                            ? 'border-slate-200 bg-slate-50 opacity-65 cursor-not-allowed'
+                                                            : isViewer
+                                                                ? 'border-slate-200 bg-white shadow-2xs'
+                                                                : 'border-slate-200 bg-white hover:border-blue-300 cursor-pointer shadow-2xs'
+                                                    }`}
                                             >
                                                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                                     <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-600 border border-slate-200 shrink-0 overflow-hidden">
@@ -2086,17 +2152,16 @@ const AdminAuctionConsole = () => {
                                                             </button>
                                                         </>
                                                     )}
-                                                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                                                        isCurrent
+                                                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${isCurrent
                                                             ? 'bg-blue-600 text-white'
                                                             : p.status === 'sold'
-                                                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                                            : p.status === 'unsold'
-                                                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                                            : isPassed
-                                                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                                            : 'bg-slate-100 text-slate-600'
-                                                    }`}>
+                                                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                                                : p.status === 'unsold'
+                                                                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                                                    : isPassed
+                                                                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                                                        : 'bg-slate-100 text-slate-600'
+                                                        }`}>
                                                         {isCurrent ? 'LIVE' : isPassed ? 'PASSED' : p.status === 'sold' ? `SOLD (${formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice)})` : p.status}
                                                     </span>
                                                 </div>
@@ -2174,20 +2239,17 @@ const AdminAuctionConsole = () => {
                                         return (
                                             <div
                                                 key={slot._id}
-                                                className={`rounded-2xl border transition-all overflow-hidden ${
-                                                    isCurrent
+                                                className={`rounded-2xl border transition-all overflow-hidden ${isCurrent
                                                         ? 'border-purple-400 bg-purple-50/30 shadow-xs'
                                                         : 'border-slate-200 bg-white'
-                                                }`}
+                                                    }`}
                                             >
                                                 {/* Slot Header */}
-                                                <div className={`p-2.5 border-b flex items-center justify-between gap-2 ${
-                                                    isCurrent ? 'bg-purple-100/70 border-purple-200' : 'bg-slate-50 border-slate-100'
-                                                }`}>
+                                                <div className={`p-2.5 border-b flex items-center justify-between gap-2 ${isCurrent ? 'bg-purple-100/70 border-purple-200' : 'bg-slate-50 border-slate-100'
+                                                    }`}>
                                                     <div className="flex items-center gap-2 min-w-0">
-                                                        <div className={`w-6 h-6 rounded-lg flex items-center justify-center font-black text-[10px] shrink-0 ${
-                                                            isCurrent ? 'bg-purple-600 text-white' : 'bg-slate-200 text-slate-700'
-                                                        }`}>
+                                                        <div className={`w-6 h-6 rounded-lg flex items-center justify-center font-black text-[10px] shrink-0 ${isCurrent ? 'bg-purple-600 text-white' : 'bg-slate-200 text-slate-700'
+                                                            }`}>
                                                             {isUnsoldSlot ? '🔄' : (slot.order || slot.name.substring(0, 2))}
                                                         </div>
                                                         <div className="min-w-0">
@@ -2225,9 +2287,8 @@ const AdminAuctionConsole = () => {
                                                             return (
                                                                 <div
                                                                     key={p._id}
-                                                                    className={`p-2 rounded-xl flex items-center justify-between gap-2 transition-all ${
-                                                                        isCur ? 'bg-purple-100/60 border border-purple-300' : 'hover:bg-slate-50'
-                                                                    }`}
+                                                                    className={`p-2 rounded-xl flex items-center justify-between gap-2 transition-all ${isCur ? 'bg-purple-100/60 border border-purple-300' : 'hover:bg-slate-50'
+                                                                        }`}
                                                                 >
                                                                     <div className="flex items-center gap-2 min-w-0 flex-1">
                                                                         <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-600 border border-slate-200 shrink-0 overflow-hidden">
@@ -2399,6 +2460,61 @@ const AdminAuctionConsole = () => {
                                     ))
                                 )}
                             </div>
+
+                            {currentPlayer && (() => {
+                                const lockedTeams = (Array.isArray(teams) ? teams : [])
+                                    .map(t => ({ team: t, lock: checkTeamCityLock({ team: t, players, player: currentPlayer, tournament }) }))
+                                    .filter(x => x.lock.locked);
+                                if (lockedTeams.length === 0) return null;
+                                return (
+                                    <div className="mt-3 pt-3 border-t border-slate-200">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <span className="text-[11px] font-black uppercase tracking-wider text-rose-800">
+                                                🔒 City Limit Locked ({lockedTeams[0].lock.city})
+                                            </span>
+                                            <span className="text-[10px] font-black text-rose-800 bg-rose-100 px-2 py-0.5 rounded-full border border-rose-300">
+                                                Max {lockedTeams[0].lock.limit}
+                                            </span>
+                                        </div>
+                                        <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                                            {lockedTeams.map(({ team: t, lock }, idx) => (
+                                                <div key={t._id || idx} className="px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-bold text-rose-900">
+                                                    {t.name}{t.captainName ? ` (${t.captainName})` : ''}: {lock.count}/{lock.limit} from {lock.city}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                );
+                            })()}
+
+                            {currentPlayer && (
+                                <div className="mt-3 pt-3 border-t border-slate-200">
+                                    <div className="flex items-center justify-between mb-2">
+                                        <span className="text-[11px] font-black uppercase tracking-wider text-amber-900">
+                                            ⏭️ Active Player Owner Passes
+                                        </span>
+                                        <span className="text-[10px] font-black text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300">
+                                            {passedTeams.length} / {totalTeamsCount || teams.length}
+                                        </span>
+                                    </div>
+                                    {passedTeams.length === 0 ? (
+                                        <p className="text-[11px] text-slate-400 italic">No owners passed on {currentPlayer.name} yet.</p>
+                                    ) : (
+                                        <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                                            {passedTeams.map((pt, idx) => (
+                                                <div key={pt.teamId || idx} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs gap-2">
+                                                    <span className="font-bold text-slate-800 truncate">
+                                                        #{idx + 1} {pt.ownerName ? `${pt.teamName} (${pt.ownerName})` : pt.teamName}
+                                                    </span>
+                                                    <span className="text-[10px] font-bold text-amber-700 shrink-0">
+                                                        {pt.passedAt ? new Date(pt.passedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Passed'}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -2511,14 +2627,14 @@ const AdminAuctionConsole = () => {
                                 </span>
                                 <h2 className="text-xl font-black text-white">
                                     {slotModalContext === 'start' ? '🚀 Select Starting Slot to Begin Auction' :
-                                     slotModalContext === 'completed' ? '🎉 Slot Complete! Select Next Slot' :
-                                     slotModalContext === 'resume' ? '☕ Select Slot & Resume Bidding' :
-                                     '🎯 Switch Active Auction Slot'}
+                                        slotModalContext === 'completed' ? '🎉 Slot Complete! Select Next Slot' :
+                                            slotModalContext === 'resume' ? '☕ Select Slot & Resume Bidding' :
+                                                '🎯 Switch Active Auction Slot'}
                                 </h2>
                                 <p className="text-xs text-purple-100 mt-1">
                                     {slotModalContext === 'start' ? 'Select which set of players will open the bidding. The stage will automatically load the first player in this slot.' :
-                                     slotModalContext === 'completed' ? 'All players in the previous slot have been auctioned. Pick the next slot from the remaining unauctioned sets.' :
-                                     'Players from this slot will be called up for live bidding.'}
+                                        slotModalContext === 'completed' ? 'All players in the previous slot have been auctioned. Pick the next slot from the remaining unauctioned sets.' :
+                                            'Players from this slot will be called up for live bidding.'}
                                 </p>
                             </div>
 
@@ -2548,11 +2664,10 @@ const AdminAuctionConsole = () => {
                                     <button
                                         type="button"
                                         onClick={() => setSlotDrawMode('order')}
-                                        className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer flex items-center gap-3 ${
-                                            slotDrawMode === 'order'
+                                        className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer flex items-center gap-3 ${slotDrawMode === 'order'
                                                 ? 'border-indigo-600 bg-indigo-600 text-white shadow-md'
                                                 : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300'
-                                        }`}
+                                            }`}
                                     >
                                         <span className="text-xl">🔢</span>
                                         <div>
@@ -2565,11 +2680,10 @@ const AdminAuctionConsole = () => {
                                     <button
                                         type="button"
                                         onClick={() => setSlotDrawMode('random')}
-                                        className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer flex items-center gap-3 ${
-                                            slotDrawMode === 'random'
+                                        className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer flex items-center gap-3 ${slotDrawMode === 'random'
                                                 ? 'border-purple-600 bg-purple-600 text-white shadow-md'
                                                 : 'border-slate-200 bg-white text-slate-700 hover:border-purple-300'
-                                        }`}
+                                            }`}
                                     >
                                         <span className="text-xl">🎲</span>
                                         <div>
@@ -2605,11 +2719,10 @@ const AdminAuctionConsole = () => {
                             ) : (
                                 <>
                                     {/* Dedicated Re-Auction Unsold Card */}
-                                    <div className={`p-4 rounded-2xl border-2 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-3 ${
-                                        activeSlotId?.startsWith('slot_unsold')
+                                    <div className={`p-4 rounded-2xl border-2 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-3 ${activeSlotId?.startsWith('slot_unsold')
                                             ? 'border-amber-500 bg-amber-100/70 shadow-sm'
                                             : 'border-amber-300 bg-amber-50/70 hover:border-amber-400 shadow-2xs'
-                                    }`}>
+                                        }`}>
                                         <div className="flex items-center gap-3.5">
                                             <div className="w-11 h-11 rounded-xl bg-amber-500 text-white flex items-center justify-center font-black text-base shrink-0 shadow-xs">
                                                 🔄
@@ -2664,26 +2777,24 @@ const AdminAuctionConsole = () => {
                                         return (
                                             <div
                                                 key={slot._id}
-                                                className={`p-4 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                                                    isCurrent
+                                                className={`p-4 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isCurrent
                                                         ? isUnsoldSlot ? 'border-amber-500 bg-amber-50/70 shadow-sm' : 'border-purple-500 bg-purple-50/70 shadow-sm'
                                                         : isFinished
-                                                        ? 'border-slate-200 bg-slate-50/60 opacity-60'
-                                                        : isUnsoldSlot
-                                                        ? 'border-amber-300 bg-amber-50/40 hover:border-amber-400 shadow-2xs'
-                                                        : 'border-slate-200 bg-white hover:border-purple-300 shadow-2xs'
-                                                }`}
+                                                            ? 'border-slate-200 bg-slate-50/60 opacity-60'
+                                                            : isUnsoldSlot
+                                                                ? 'border-amber-300 bg-amber-50/40 hover:border-amber-400 shadow-2xs'
+                                                                : 'border-slate-200 bg-white hover:border-purple-300 shadow-2xs'
+                                                    }`}
                                             >
                                                 <div className="flex items-center gap-3.5">
-                                                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-black text-sm shrink-0 shadow-xs ${
-                                                        isCurrent
+                                                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-black text-sm shrink-0 shadow-xs ${isCurrent
                                                             ? isUnsoldSlot ? 'bg-amber-600 text-white' : 'bg-purple-600 text-white'
                                                             : isFinished
-                                                            ? 'bg-slate-200 text-slate-500'
-                                                            : isUnsoldSlot
-                                                            ? 'bg-amber-100 border border-amber-300 text-amber-800'
-                                                            : 'bg-indigo-50 border border-indigo-200 text-indigo-700'
-                                                    }`}>
+                                                                ? 'bg-slate-200 text-slate-500'
+                                                                : isUnsoldSlot
+                                                                    ? 'bg-amber-100 border border-amber-300 text-amber-800'
+                                                                    : 'bg-indigo-50 border border-indigo-200 text-indigo-700'
+                                                        }`}>
                                                         {isUnsoldSlot ? '🔄' : (slot.order || slot.name.substring(0, 2))}
                                                     </div>
 
@@ -2734,23 +2845,22 @@ const AdminAuctionConsole = () => {
                                                             }
                                                         }}
                                                         disabled={isFinished && sPending.length === 0}
-                                                        className={`px-4 py-2 rounded-xl text-xs font-black shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 ${
-                                                            isCurrent
+                                                        className={`px-4 py-2 rounded-xl text-xs font-black shadow-xs transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 ${isCurrent
                                                                 ? isUnsoldSlot ? 'bg-amber-700 text-white hover:bg-amber-800' : 'bg-purple-700 text-white hover:bg-purple-800'
                                                                 : isFinished
-                                                                ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                                                                : isUnsoldSlot
-                                                                ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                                                                : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                                                        }`}
+                                                                    ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                                                                    : isUnsoldSlot
+                                                                        ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                                                                        : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                                                            }`}
                                                     >
                                                         <Play className="w-3.5 h-3.5" />
                                                         <span>
                                                             {slotModalContext === 'start'
                                                                 ? (isUnsoldSlot ? 'Start Re-Auction Slot' : 'Start with this Slot')
                                                                 : isCurrent
-                                                                ? 'Continue Slot'
-                                                                : (isUnsoldSlot ? 'Bring All to Auction Slot' : 'Activate this Slot')}
+                                                                    ? 'Continue Slot'
+                                                                    : (isUnsoldSlot ? 'Bring All to Auction Slot' : 'Activate this Slot')}
                                                         </span>
                                                     </button>
                                                 </div>
@@ -2799,11 +2909,11 @@ const AdminAuctionConsole = () => {
 
             {/* Team Purchased Squad Modal for Auctioneer */}
             {viewingTeam && (
-                <div 
+                <div
                     className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
                     onClick={() => setViewingTeam(null)}
                 >
-                    <div 
+                    <div
                         className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
                         onClick={e => e.stopPropagation()}
                     >
@@ -2830,7 +2940,7 @@ const AdminAuctionConsole = () => {
                                         )}
                                     </h3>
                                     <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                        <span className="whitespace-nowrap">Purse Left: <strong className="text-emerald-700 font-black">₹{viewingTeam.budget - (viewingTeam.spent || 0)} {largeUnit}</strong></span>
+                                        <span className="whitespace-nowrap">Purse Left: <strong className="text-emerald-700 font-black">₹{Number(((Number(viewingTeam.budget) || 0) - (Number(viewingTeam.spent) || 0)).toFixed(2))} {largeUnit}</strong></span>
                                         <span className="whitespace-nowrap">• Spent: ₹{viewingTeam.spent || 0} {largeUnit}</span>
                                     </p>
                                 </div>
@@ -2938,7 +3048,7 @@ const AdminAuctionConsole = () => {
                                                                     {p.isCaptain ? 'Retention Fee' : `Base: ${formatPrice(p.basePrice || 0)}`}
                                                                 </div>
                                                             </div>
-                                                            {!p.isCaptain && (
+                                                            {!isViewer && !p.isCaptain && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleReleasePlayerToPending(p, viewingTeam)}
@@ -2980,11 +3090,11 @@ const AdminAuctionConsole = () => {
 
             {/* Real-time Sold / Unsold Announcement Pop-Up Modal */}
             {announcementModal && (
-                <div 
+                <div
                     className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
                     onClick={() => setAnnouncementModal(null)}
                 >
-                    <div 
+                    <div
                         className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-200 relative text-center"
                         onClick={e => e.stopPropagation()}
                     >
@@ -2992,7 +3102,7 @@ const AdminAuctionConsole = () => {
                             <div className={`h-full ${announcementModal.type === 'sold' ? 'bg-emerald-500' : 'bg-amber-500'} animate-pulse`} />
                         </div>
 
-                        <button 
+                        <button
                             onClick={() => setAnnouncementModal(null)}
                             className="absolute top-4 right-4 p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors cursor-pointer z-10"
                         >
@@ -3166,7 +3276,7 @@ const AdminAuctionConsole = () => {
                                         const remaining = ((Number(t.budget) || 100) - (Number(t.spent) || 0)).toFixed(2);
                                         const maxLimit = tournament?.squadSizeLimit || 25;
                                         const teamIdVal = t._id || t.id;
-                                        const tPlayers = (Array.isArray(players) ? players : []).filter(p => p.soldToTeamId === teamIdVal);
+                                        const tPlayers = (Array.isArray(players) ? players : []).filter(p => (p.soldToTeamId === teamIdVal || (t.players && t.players.includes(p._id))) && p.status === 'sold');
                                         const hasCap = t.isOwnerCaptain && !tPlayers.some(p => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
                                         const squadCount = tPlayers.length + (hasCap ? 1 : 0);
                                         return (
@@ -3233,16 +3343,15 @@ const AdminAuctionConsole = () => {
 
             {/* Mobile App-Like Bottom Navigation Bar (All Tabs: Stage, Teams, Players, Slots, Unsold, Bids, Logins for Auctioneer, Voice) */}
             <nav className={`lg:hidden fixed left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 pt-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] ${(user?.role || '').toLowerCase() === 'superadmin' ? 'bottom-[48px] pb-1.5' : 'bottom-0 pb-[max(0.5rem,env(safe-area-inset-bottom))]'}`}>
-                <div className="flex items-center justify-between gap-0.5 overflow-x-auto max-w-lg mx-auto no-scrollbar">
+                <div className={`grid ${isViewer ? 'grid-cols-7' : 'grid-cols-8'} gap-0.5 max-w-lg mx-auto`}>
                     <button
                         type="button"
                         onClick={() => setMobileNav('stage')}
-                        className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
-                            mobileNav === 'stage' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
-                        }`}
+                        className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition-all ${mobileNav === 'stage' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                            }`}
                     >
                         <Gavel className="w-4 h-4 shrink-0" />
-                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">{isViewer ? 'Live' : 'Stage'}</span>
+                        <span className="text-[8.5px] sm:text-[9px] font-extrabold mt-0.5 truncate max-w-full">{isViewer ? 'Live' : 'Stage'}</span>
                     </button>
 
                     <button
@@ -3251,12 +3360,11 @@ const AdminAuctionConsole = () => {
                             setMobileNav('teams');
                             setSidebarTab('teams');
                         }}
-                        className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
-                            mobileNav === 'teams' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
-                        }`}
+                        className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition-all ${mobileNav === 'teams' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                            }`}
                     >
                         <Shield className="w-4 h-4 shrink-0" />
-                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Teams</span>
+                        <span className="text-[8.5px] sm:text-[9px] font-extrabold mt-0.5 truncate max-w-full">Teams</span>
                     </button>
 
                     {!isViewer && (
@@ -3266,12 +3374,11 @@ const AdminAuctionConsole = () => {
                                 setMobileNav('players');
                                 setSidebarTab('players');
                             }}
-                            className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
-                                mobileNav === 'players' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
-                            }`}
+                            className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition-all ${mobileNav === 'players' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                                }`}
                         >
                             <Users className="w-4 h-4 shrink-0" />
-                            <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Players</span>
+                            <span className="text-[8.5px] sm:text-[9px] font-extrabold mt-0.5 truncate max-w-full">Players</span>
                         </button>
                     )}
 
@@ -3281,12 +3388,11 @@ const AdminAuctionConsole = () => {
                             setMobileNav('slots');
                             setSidebarTab('slots');
                         }}
-                        className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
-                            mobileNav === 'slots' ? 'text-purple-600 bg-purple-50/80' : 'text-slate-500'
-                        }`}
+                        className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition-all ${mobileNav === 'slots' ? 'text-purple-600 bg-purple-50/80' : 'text-slate-500'
+                            }`}
                     >
                         <Layers className="w-4 h-4 shrink-0" />
-                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Slots</span>
+                        <span className="text-[8.5px] sm:text-[9px] font-extrabold mt-0.5 truncate max-w-full">Slots</span>
                     </button>
 
                     {isViewer && (
@@ -3298,12 +3404,11 @@ const AdminAuctionConsole = () => {
                                 setPlayerFilter('sold');
                                 setOnlyActiveSlotInQueue(false);
                             }}
-                            className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
-                                mobileNav === 'players' ? 'text-emerald-600 bg-emerald-50/80' : 'text-slate-500'
-                            }`}
+                            className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition-all ${mobileNav === 'players' ? 'text-emerald-600 bg-emerald-50/80' : 'text-slate-500'
+                                }`}
                         >
                             <CheckCircle2 className="w-4 h-4 shrink-0" />
-                            <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Sold</span>
+                            <span className="text-[8.5px] sm:text-[9px] font-extrabold mt-0.5 truncate max-w-full">Sold</span>
                         </button>
                     )}
 
@@ -3313,12 +3418,11 @@ const AdminAuctionConsole = () => {
                             setMobileNav('unsold');
                             setSidebarTab('unsold');
                         }}
-                        className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
-                            mobileNav === 'unsold' ? 'text-amber-600 bg-amber-50/80' : 'text-slate-500'
-                        }`}
+                        className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition-all ${mobileNav === 'unsold' ? 'text-amber-600 bg-amber-50/80' : 'text-slate-500'
+                            }`}
                     >
                         <RotateCcw className="w-4 h-4 shrink-0" />
-                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Unsold</span>
+                        <span className="text-[8.5px] sm:text-[9px] font-extrabold mt-0.5 truncate max-w-full">Unsold</span>
                     </button>
 
                     <button
@@ -3327,12 +3431,11 @@ const AdminAuctionConsole = () => {
                             setMobileNav('bids');
                             setSidebarTab('bids');
                         }}
-                        className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
-                            mobileNav === 'bids' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
-                        }`}
+                        className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition-all ${mobileNav === 'bids' ? 'text-blue-600 bg-blue-50/80' : 'text-slate-500'
+                            }`}
                     >
                         <TrendingUp className="w-4 h-4 shrink-0" />
-                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Bids</span>
+                        <span className="text-[8.5px] sm:text-[9px] font-extrabold mt-0.5 truncate max-w-full">Bids</span>
                     </button>
 
                     {!isViewer && (
@@ -3343,12 +3446,11 @@ const AdminAuctionConsole = () => {
                                 setSidebarTab('attendance');
                                 socket.emit('get_room_presence', { tournamentId });
                             }}
-                            className={`flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
-                                mobileNav === 'attendance' ? 'text-indigo-600 bg-indigo-50/80' : 'text-slate-500'
-                            }`}
+                            className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition-all ${mobileNav === 'attendance' ? 'text-indigo-600 bg-indigo-50/80' : 'text-slate-500'
+                                }`}
                         >
                             <CheckCircle2 className="w-4 h-4 shrink-0" />
-                            <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Logins</span>
+                            <span className="text-[8.5px] sm:text-[9px] font-extrabold mt-0.5 truncate max-w-full">Logins</span>
                         </button>
                     )}
 
@@ -3358,13 +3460,12 @@ const AdminAuctionConsole = () => {
                             setMobileNav('voice');
                             setSidebarTab('voice');
                         }}
-                        className={`relative flex-1 min-w-[44px] flex flex-col items-center justify-center py-1.5 px-1 rounded-xl transition-all shrink-0 ${
-                            mobileNav === 'voice' ? 'text-emerald-600 bg-emerald-50/80' : 'text-slate-500'
-                        }`}
+                        className={`relative flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition-all ${mobileNav === 'voice' ? 'text-emerald-600 bg-emerald-50/80' : 'text-slate-500'
+                            }`}
                     >
                         {voice.isJoined && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse absolute top-1 right-2" />}
                         <Mic className="w-4 h-4 shrink-0" />
-                        <span className="text-[9px] font-extrabold mt-0.5 truncate max-w-full">Voice</span>
+                        <span className="text-[8.5px] sm:text-[9px] font-extrabold mt-0.5 truncate max-w-full">Voice</span>
                     </button>
                 </div>
             </nav>

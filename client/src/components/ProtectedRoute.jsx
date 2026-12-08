@@ -18,8 +18,8 @@ const ProtectedRoute = ({ children, role }) => {
     }
 
     if (role) {
-        const roles = Array.isArray(role) ? role : [role];
-        if (!roles.includes(user.role)) {
+        const roles = (Array.isArray(role) ? role : [role]).map(r => r.toLowerCase());
+        if (!roles.includes((user.role || '').toLowerCase())) {
             return <Navigate to="/" replace />;
         }
     }

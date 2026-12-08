@@ -38,11 +38,13 @@ import {
 } from 'lucide-react';
 import PublicHeader from '../components/PublicHeader';
 import PublicFooter from '../components/PublicFooter';
+import { useAuth, getDashboardPath } from '../context/AuthContext';
 
 const APK_URL = "https://github.com/Jainish-2901/dabcricauction/releases/download/v1.4.0/dab-cric-auction-v1.4.0.apk";
 
 const LandingPage = () => {
     const navigate = useNavigate();
+    const { user } = useAuth();
     const [spectatorCode, setSpectatorCode] = useState('');
     const [imageModalOpen, setImageModalOpen] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -103,10 +105,10 @@ const LandingPage = () => {
                     className="flex flex-col sm:flex-row gap-3 sm:gap-3.5 justify-center w-full sm:w-auto px-3 sm:px-0"
                 >
                     <Link
-                        to="/login"
+                        to={user ? getDashboardPath(user) : "/login"}
                         className="w-full sm:w-auto px-6 sm:px-7 py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-lg shadow-blue-500/25 transition-all flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-98 text-sm sm:text-base"
                     >
-                        <span>Enter Auctioneer / Owner Portal</span>
+                        <span>{user ? 'Go to Your Dashboard' : 'Enter Auctioneer / Owner Portal'}</span>
                         <ArrowRight className="w-4 h-4 shrink-0" />
                     </Link>
                     <Link
@@ -198,14 +200,14 @@ const LandingPage = () => {
                             color: 'bg-emerald-50 text-emerald-600 border-emerald-100',
                             title: 'Team Owner Bidding Keypad',
                             subtitle: 'Interactive Mobile & Web Keypad',
-                            desc: 'Dedicated owner view with 1-tap live bidding button, dynamic K/L/Cr purse balance, captain-first squad roster preview with retention fee calculations, and instant outbid notifications.'
+                            desc: 'Dedicated owner view with 1-tap live bidding, Next Min Increment rules, Pass Player button (can still bid anytime to auto-clear pass), Per-City squad lock alerts, dynamic K/L/Cr purse balance, captain-first squad preview, and instant outbid alerts.'
                         },
                         {
                             icon: Radio,
                             color: 'bg-violet-50 text-violet-600 border-violet-100',
                             title: 'Public Live Spectator Stream',
                             subtitle: 'Zero Login Required',
-                            desc: 'Public viewing portal for fans, audience, and community members. Features live bid ticker, Slots/Sets explorer, sold & unsold boards, tap-to-zoom photo previews, mobile bottom-sheet team squads, and live view counter.'
+                            desc: 'Public viewing portal for fans, audience, and community members. Features live bid ticker, Next Min Increment badge, live Owner Pass & City Limit Locked logs, Slots/Sets explorer, sold & unsold boards, tap-to-zoom photo previews, mobile bottom-sheet team squads, and live view & watching counters.'
                         },
                         {
                             icon: UserCheck,
@@ -226,7 +228,7 @@ const LandingPage = () => {
                             color: 'bg-rose-50 text-rose-600 border-rose-100',
                             title: 'Audit-Safe Rollback & Undo',
                             subtitle: 'Zero Data Loss Guarantee',
-                            desc: 'Accidental high bid? Step-by-step Erase Last Bid deletes only the recent bid back to the previous leader. Roll back sold sales or return players to the Unsold pool with zero data loss.'
+                            desc: 'Accidental high bid or premature gavel? Step-by-step Erase Last Bid deletes only the recent bid back to the previous leader, and Rollback Sale resumes the most recent sold player at their last sold bid.'
                         },
                         {
                             icon: Shield,

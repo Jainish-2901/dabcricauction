@@ -27,11 +27,15 @@ const getTournaments = async (req, res) => {
         const username = req.query.username || req.headers['x-username'];
         const tournaments = await db.getTournaments({ userId, username });
         const io = req.app.get('socketio');
-        const enriched = (tournaments || []).map(t => ({
-            ...t,
-            viewsCount: Number(t.viewsCount) || 0,
-            liveViewers: io?.sockets?.adapter?.rooms?.get(String(t._id))?.size || 0
-        }));
+        const enriched = (tournaments || []).map(t => {
+            const liveViewers = io?.sockets?.adapter?.rooms?.get(String(t._id))?.size || 0;
+            return {
+                ...t,
+                viewsCount: Number(t.viewsCount) || 0,
+                liveViewers,
+                peakLiveViewers: Math.max(Number(t.peakLiveViewers) || 0, liveViewers)
+            };
+        });
         res.json(enriched);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -43,10 +47,12 @@ const getTournamentById = async (req, res) => {
         const tournament = await db.getTournamentById(req.params.id);
         if (!tournament) return res.status(404).json({ message: 'Tournament not found' });
         const io = req.app.get('socketio');
+        const liveViewers = io?.sockets?.adapter?.rooms?.get(String(tournament._id))?.size || 0;
         res.json({
             ...tournament,
             viewsCount: Number(tournament.viewsCount) || 0,
-            liveViewers: io?.sockets?.adapter?.rooms?.get(String(tournament._id))?.size || 0
+            liveViewers,
+            peakLiveViewers: Math.max(Number(tournament.peakLiveViewers) || 0, liveViewers)
         });
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -95,7 +101,8 @@ const getTournamentViewsAnalytics = async (req, res) => {
         const analytics = await db.getTournamentViewAnalytics(id);
         const io = req.app.get('socketio');
         const liveViewers = io?.sockets?.adapter?.rooms?.get(String(id))?.size || 0;
-        res.json({ ...analytics, liveViewers });
+        const peakLiveViewers = Math.max(Number(analytics?.peakLiveViewers) || 0, liveViewers);
+        res.json({ ...analytics, liveViewers, peakLiveViewers });
     } catch (error) {
         res.status(500).json({ message: error.message });
     }
@@ -444,6 +451,42 @@ const exportTournamentSlotsExcel = async (req, res) => {
     }
 };
 
+const exportTournamentAnalyticsExcel = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const io = req.app.get('socketio');
+        const liveViewers = io?.sockets?.adapter?.rooms?.get(String(id))?.size || 0;
+        const [buffer, prefix] = await Promise.all([exportService.generateAnalyticsExcelBuffer(id, liveViewers), getSafeTournamentPrefix(id)]);
+        sendExcel(res, `${prefix}_Spectator_Analytics.xlsx`, buffer);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const exportTournamentAnalyticsPDF = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const io = req.app.get('socketio');
+        const liveViewers = io?.sockets?.adapter?.rooms?.get(String(id))?.size || 0;
+        const [buffer, prefix] = await Promise.all([exportService.generateAnalyticsPDFBuffer(id, liveViewers), getSafeTournamentPrefix(id)]);
+        sendPDF(res, `${prefix}_Spectator_Analytics.pdf`, buffer);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+const exportTournamentAnalyticsCSV = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const [csv, prefix] = await Promise.all([exportService.exportAnalyticsCSV(id), getSafeTournamentPrefix(id)]);
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${prefix}_Spectator_Analytics.csv"`);
+        res.send('\uFEFF' + csv);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 const exportTournamentSummaryPDF = async (req, res) => {
     try {
         const { id } = req.params;
@@ -588,10 +631,13 @@ module.exports = {
     exportTournamentPlayersExcel,
     exportTournamentTeamsExcel,
     exportTournamentSlotsExcel,
+    exportTournamentAnalyticsExcel,
     exportTournamentSummaryPDF,
     exportTournamentPlayersPDF,
     exportTournamentTeamsPDF,
     exportTournamentSlotsPDF,
+    exportTournamentAnalyticsPDF,
+    exportTournamentAnalyticsCSV,
     getTournamentBids,
     replaceInjuredPlayer,
     tradePlayers,

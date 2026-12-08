@@ -6,12 +6,13 @@ import {
     TouchableOpacity,
     ScrollView,
     Share,
+    Linking,
     ActivityIndicator,
     StyleSheet
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { X, Eye, RotateCcw, MapPin, Smartphone, Monitor, Tablet, Share2, Copy } from 'lucide-react-native';
-import { apiFetch } from '../lib/api';
+import { X, Eye, RotateCcw, MapPin, Smartphone, Monitor, Tablet, Share2, FileSpreadsheet, FileText, Download } from 'lucide-react-native';
+import { apiFetch, getApiUrl } from '../lib/api';
 import { toast } from '../lib/toast';
 import { useAppTheme } from '../lib/theme';
 
@@ -82,27 +83,48 @@ export const SpectatorAnalyticsModal: React.FC<SpectatorAnalyticsModalProps> = (
     const devices: any[] = Array.isArray(data?.devices) ? data.devices : [];
 
     const buildCSV = () => {
-        const headers = ['#', 'Device Type', 'OS', 'Browser / App', 'Location', 'Opens Count', 'First Opened', 'Last Opened'];
+        const peakLive = Math.max(Number(data?.peakLiveViewers || 0), Number(data?.liveViewers || 0));
+        const summaryLine = `Summary,Total Opens: ${data?.totalViews || 0},Unique Devices: ${data?.uniqueDevices || 0},Live Now: ${data?.liveViewers || 0},Highest Live Viewers: ${peakLive}`;
+        const headers = ['#', 'Device Type', 'OS', 'Browser / App', 'City', 'State', 'Country', 'Location', 'Opens Count', 'First Opened', 'Last Opened'];
         const rows = devices.map((d, i) => [
             i + 1,
             d.deviceType || 'Desktop',
             d.os || '-',
             d.browser || '-',
+            d.city || '-',
+            d.region || '-',
+            d.country || '-',
             d.locationLabel || 'Unknown Location',
             Number(d.openCount) || 1,
             formatTime(d.firstOpenedAt),
             formatTime(d.lastOpenedAt)
         ]);
-        return [headers, ...rows]
-            .map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+        return [summaryLine, ...[headers, ...rows]
+            .map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))]
             .join('\n');
+    };
+
+    const handleDownloadFile = async (format: 'excel' | 'pdf' | 'csv') => {
+        if (!tournamentId) return;
+        const url = `${getApiUrl()}/api/tournaments/${tournamentId}/export-analytics-${format}`;
+        try {
+            await Linking.openURL(url);
+        } catch {
+            if (format === 'csv' && devices.length > 0) {
+                await Clipboard.setStringAsync(buildCSV());
+                toast.success('Copied CSV', 'Spectator analytics CSV copied to clipboard');
+            } else {
+                toast.error('Export Failed', `Could not open ${format.toUpperCase()} download link`);
+            }
+        }
     };
 
     const handleShareReport = async () => {
         if (devices.length === 0) return;
+        const peakLive = Math.max(Number(data?.peakLiveViewers || 0), Number(data?.liveViewers || 0));
         const lines = [
             `📊 ${tournamentName || data?.tournamentName || 'Tournament'} - Spectator Analytics`,
-            `Total Opens: ${data?.totalViews || 0} | Unique Devices: ${data?.uniqueDevices || 0} | Live Now: ${data?.liveViewers || 0}`,
+            `Total Opens: ${data?.totalViews || 0} | Unique Devices: ${data?.uniqueDevices || 0} | Live Now: ${data?.liveViewers || 0} | Highest Live: ${peakLive}`,
             '',
             ...devices.map((d, i) =>
                 `${i + 1}. ${d.os || d.deviceType} (${d.browser || 'Browser'}) • ${d.locationLabel || 'Unknown'} — ${Number(d.openCount) || 1}x opens`
@@ -201,12 +223,18 @@ export const SpectatorAnalyticsModal: React.FC<SpectatorAnalyticsModalProps> = (
                                         <Text style={styles.kpiValue}>{Number(data?.totalViews || 0).toLocaleString()}</Text>
                                     </View>
                                     <View style={[styles.kpiCard, { backgroundColor: isDark ? '#172554' : '#eff6ff', borderColor: isDark ? '#1e40af' : '#bfdbfe' }]}>
-                                        <Text style={[styles.kpiLabel, { color: isDark ? '#93c5fd' : '#1d4ed8' }]}>UNIQUE DEVICES</Text>
+                                        <Text style={[styles.kpiLabel, { color: isDark ? '#93c5fd' : '#1d4ed8' }]}>UNIQUE</Text>
                                         <Text style={[styles.kpiValue, { color: isDark ? '#dbeafe' : '#1e3a8a' }]}>{Number(data?.uniqueDevices || 0).toLocaleString()}</Text>
                                     </View>
                                     <View style={[styles.kpiCard, { backgroundColor: isDark ? '#052e16' : '#ecfdf5', borderColor: isDark ? '#166534' : '#a7f3d0' }]}>
-                                        <Text style={[styles.kpiLabel, { color: isDark ? '#4ade80' : '#047857' }]}>LIVE NOW</Text>
+                                        <Text style={[styles.kpiLabel, { color: isDark ? '#4ade80' : '#047857' }]}>LIVE</Text>
                                         <Text style={[styles.kpiValue, { color: isDark ? '#bbf7d0' : '#065f46' }]}>{Number(data?.liveViewers || 0)}</Text>
+                                    </View>
+                                    <View style={[styles.kpiCard, { backgroundColor: isDark ? '#451a03' : '#fffbeb', borderColor: isDark ? '#b45309' : '#fde68a' }]}>
+                                        <Text style={[styles.kpiLabel, { color: isDark ? '#fbbf24' : '#b45309' }]}>PEAK LIVE</Text>
+                                        <Text style={[styles.kpiValue, { color: isDark ? '#fde68a' : '#78350f' }]}>
+                                            {Math.max(Number(data?.peakLiveViewers || 0), Number(data?.liveViewers || 0))}
+                                        </Text>
                                     </View>
                                 </View>
 
@@ -252,23 +280,39 @@ export const SpectatorAnalyticsModal: React.FC<SpectatorAnalyticsModalProps> = (
                         )}
                     </ScrollView>
 
-                    <View style={styles.footer}>
-                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <View style={[styles.footer, { flexWrap: 'wrap', gap: 8 }]}>
+                        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', flex: 1 }}>
                             <TouchableOpacity
-                                onPress={handleCopyCSV}
+                                onPress={() => handleDownloadFile('excel')}
                                 disabled={devices.length === 0}
-                                style={[styles.exportBtn, { opacity: devices.length === 0 ? 0.5 : 1 }]}
+                                style={[styles.shareBtn, { paddingHorizontal: 10, opacity: devices.length === 0 ? 0.5 : 1 }]}
                             >
-                                <Copy size={14} color="#0f172a" />
-                                <Text style={styles.exportBtnText}>Copy CSV</Text>
+                                <FileSpreadsheet size={13} color="#ffffff" />
+                                <Text style={styles.shareBtnText}>Excel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                onPress={() => handleDownloadFile('pdf')}
+                                disabled={devices.length === 0}
+                                style={[styles.shareBtn, { backgroundColor: '#e11d48', paddingHorizontal: 10, opacity: devices.length === 0 ? 0.5 : 1 }]}
+                            >
+                                <FileText size={13} color="#ffffff" />
+                                <Text style={styles.shareBtnText}>PDF</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                onPress={() => handleDownloadFile('csv')}
+                                disabled={devices.length === 0}
+                                style={[styles.exportBtn, { paddingHorizontal: 10, opacity: devices.length === 0 ? 0.5 : 1 }]}
+                            >
+                                <Download size={13} color="#0f172a" />
+                                <Text style={styles.exportBtnText}>CSV</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 onPress={handleShareReport}
                                 disabled={devices.length === 0}
-                                style={[styles.shareBtn, { opacity: devices.length === 0 ? 0.5 : 1 }]}
+                                style={[styles.exportBtn, { paddingHorizontal: 10, opacity: devices.length === 0 ? 0.5 : 1 }]}
                             >
-                                <Share2 size={14} color="#ffffff" />
-                                <Text style={styles.shareBtnText}>Export / Share</Text>
+                                <Share2 size={13} color="#0f172a" />
+                                <Text style={styles.exportBtnText}>Share</Text>
                             </TouchableOpacity>
                         </View>
                         {!embedded && onClose && (

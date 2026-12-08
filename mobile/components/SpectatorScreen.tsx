@@ -40,7 +40,8 @@ import { sortSoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOr
 import { useAppTheme, useThemedStyles } from '../lib/theme';
 import { apiFetch } from '../lib/api';
 import SafeImage from './SafeImage';
-import { getBudgetUnits } from '../lib/currency';
+import { getBudgetUnits, getBidIncrement } from '../lib/currency';
+import { checkTeamCityLock } from '../lib/cityLimit';
 import { toast } from '../lib/toast';
 import { safeStorage } from '../lib/storage';
 
@@ -68,6 +69,8 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
     const [slots, setSlots] = useState<any[]>([]);
     const [countdownTimer, setCountdownTimer] = useState<{ timeLeft: number } | null>(null);
     const [bidHistory, setBidHistory] = useState<any[]>([]);
+    const [passedTeams, setPassedTeams] = useState<any[]>([]);
+    const [totalTeamsCount, setTotalTeamsCount] = useState<number>(0);
     const [isConnected, setIsConnected] = useState<boolean>(false);
 
     const [activeTab, setActiveTab] = useState<'live' | 'teams' | 'slots' | 'sold' | 'unsold'>('live');
@@ -144,11 +147,40 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
             handleConnect();
         }
 
+        socket.on('auction_state', (data: any) => {
+            if (Array.isArray(data?.passedTeams)) {
+                setPassedTeams(data.passedTeams);
+            }
+            if (data?.totalTeams) {
+                setTotalTeamsCount(data.totalTeams);
+            }
+        });
+
+        socket.on('owner_pass_update', (data: any) => {
+            if (data) {
+                setPassedTeams(Array.isArray(data.passedTeams) ? data.passedTeams : []);
+                if (data.totalTeams) setTotalTeamsCount(data.totalTeams);
+            }
+        });
+
+        socket.on('player_passed', (data: any) => {
+            setCountdownTimer(null);
+            setPassedTeams([]);
+            const passedP = data?.player;
+            if (passedP) {
+                setAllPlayers(prev => prev.map(p => (p._id === passedP._id || (p as any).id === passedP._id) ? { ...p, status: 'passed' } : p));
+            }
+            fetchTournament();
+            setCurrentPlayer(null);
+            setLeadTeam(null);
+        });
+
         socket.on('new_player', (player: any) => {
             setCurrentPlayer(player);
             setCurrentBid(player.basePrice || 20);
             setLeadTeam(null);
             setBidHistory([]);
+            setPassedTeams([]);
             if (player?._id) {
                 fetchBidsForPlayer(player._id);
             }
@@ -170,6 +202,12 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
         socket.on('tournament_views_updated', (data: any) => {
             if (data?.tournamentId === String(tournamentId) && data.viewsCount !== undefined) {
                 setTournament((prev: any) => prev ? { ...prev, viewsCount: data.viewsCount } : prev);
+            }
+        });
+
+        socket.on('live_viewers_updated', (data: any) => {
+            if (data?.tournamentId === String(tournamentId) && data.liveViewers !== undefined) {
+                setTournament((prev: any) => prev ? { ...prev, liveViewers: data.liveViewers } : prev);
             }
         });
 
@@ -218,10 +256,12 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
             fetchTournament();
             setCurrentPlayer(null);
             setLeadTeam(null);
+            setPassedTeams([]);
         });
 
         socket.on('player_unsold', (data?: { player?: any }) => {
             setCountdownTimer(null);
+            setPassedTeams([]);
             const unsoldP = data?.player || currentPlayer;
             if (unsoldP) {
                 setAllPlayers(prev => {
@@ -284,10 +324,14 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
         });
 
         return () => {
+            socket.off('auction_state');
+            socket.off('owner_pass_update');
+            socket.off('player_passed');
             socket.off('new_player');
             socket.off('bid_update');
             socket.off('bidding_state_changed');
             socket.off('tournament_views_updated');
+            socket.off('live_viewers_updated');
             socket.off('slot_changed');
             socket.off('auction_status_changed');
             socket.off('timer_tick');
@@ -371,6 +415,12 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                                 <Eye size={10} color={colors.textSecondary} />
                                 <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textSecondary }}>
                                     {Number(tournament?.viewsCount || 0).toLocaleString()} Views
+                                </Text>
+                            </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginLeft: 4, backgroundColor: isDark ? '#052e16' : '#ecfdf5', borderWidth: 1, borderColor: isDark ? '#166534' : '#a7f3d0', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 10 }}>
+                                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' }} />
+                                <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#4ade80' : '#047857' }}>
+                                    {Number(tournament?.liveViewers || 0)} Watching
                                 </Text>
                             </View>
                         </View>
@@ -550,6 +600,11 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                                 ) : (
                                     <Text style={styles.waitingTxt}>Awaiting opening bid</Text>
                                 )}
+                                <View style={{ marginTop: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: isDark ? '#1e293b' : '#ffffff', borderWidth: 1, borderColor: colors.border }}>
+                                    <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textSecondary }}>
+                                        Next Min Increment: <Text style={{ color: '#2563eb', fontWeight: '900' }}>+₹{formatAmount(getBidIncrement(currentBid, tournament?.bidIncrementRules, tournament?.budgetScale))}</Text> (Rule Configured)
+                                    </Text>
+                                </View>
                             </View>
                         </View>
                     ) : (
@@ -586,6 +641,72 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                             ))
                         )}
                     </View>
+
+                    {/* Active Player City Limit Locked Teams */}
+                    {currentPlayer && (() => {
+                        const lockedTeams = (Array.isArray(teams) ? teams : [])
+                            .map((t: any) => ({ team: t, lock: checkTeamCityLock({ team: t, players: allPlayers, player: currentPlayer, tournament }) }))
+                            .filter((x: any) => x.lock.locked);
+                        if (lockedTeams.length === 0) return null;
+                        return (
+                            <View style={[styles.card, { marginTop: 12, backgroundColor: isDark ? '#2a1215' : '#fff1f2', borderColor: isDark ? '#9f1239' : '#fecdd3' }]}>
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                                    <Text style={[styles.sectionTitle, { color: isDark ? '#fda4af' : '#be123c' }]}>
+                                        🔒 City Limit Locked ({lockedTeams[0].lock.city})
+                                    </Text>
+                                    <Text style={{ fontSize: 11, fontWeight: '900', color: isDark ? '#fda4af' : '#be123c' }}>
+                                        Max {lockedTeams[0].lock.limit} / Team
+                                    </Text>
+                                </View>
+                                <View style={{ gap: 6 }}>
+                                    {lockedTeams.map(({ team: t, lock }: any, i: number) => (
+                                        <Text key={t._id || i} style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#fecdd3' : '#881337' }}>
+                                            • {t.name}{t.captainName ? ` (${t.captainName})` : ''}: {lock.count}/{lock.limit} players from {lock.city}
+                                        </Text>
+                                    ))}
+                                </View>
+                            </View>
+                        );
+                    })()}
+
+                    {/* Active Player Owner Pass Log */}
+                    {currentPlayer && (
+                        <View style={[styles.card, { marginTop: 12, backgroundColor: isDark ? '#1c1917' : '#fffbeb', borderColor: isDark ? '#78350f' : '#fde68a' }]}>
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                                <Text style={[styles.sectionTitle, { color: isDark ? '#fbbf24' : '#92400e' }]}>
+                                    ⏭️ Owner Pass Log
+                                </Text>
+                                <Text style={{ fontSize: 11, fontWeight: '900', color: isDark ? '#fbbf24' : '#b45309' }}>
+                                    {passedTeams.length} / {totalTeamsCount || teams.length} Passed
+                                </Text>
+                            </View>
+                            {passedTeams.length === 0 ? (
+                                <Text style={{ fontSize: 11, color: isDark ? '#d6d3d1' : '#92400e', fontStyle: 'italic' }}>
+                                    No owners passed on {currentPlayer.name} yet.
+                                </Text>
+                            ) : (
+                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                                    {passedTeams.map((pt: any, i: number) => (
+                                        <View
+                                            key={pt.teamId || i}
+                                            style={{
+                                                paddingHorizontal: 10,
+                                                paddingVertical: 5,
+                                                borderRadius: 10,
+                                                backgroundColor: colors.card,
+                                                borderWidth: 1,
+                                                borderColor: isDark ? '#78350f' : '#fcd34d'
+                                            }}
+                                        >
+                                            <Text style={{ fontSize: 11, fontWeight: '800', color: colors.text }}>
+                                                #{i + 1} {pt.ownerName ? `${pt.teamName} (${pt.ownerName})` : pt.teamName}
+                                            </Text>
+                                        </View>
+                                    ))}
+                                </View>
+                            )}
+                        </View>
+                    )}
                 </ScrollView>
             ) : activeTab === 'teams' ? (
                 /* Teams & Purses Tab */

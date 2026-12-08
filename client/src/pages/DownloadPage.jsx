@@ -143,7 +143,7 @@ export default function DownloadPage() {
                                     </div>
                                 </div>
                                 <p className="text-[11px] text-slate-100 leading-relaxed font-medium">
-                                    SuperAdmin tournament configuration, drag-and-drop Slot player reordering, Multi-Tab Excel &amp; PDF Export Center, Live Voice Room moderation, Auctioneer master gavel, Read-Only Member View (`Live, Teams, Slots, Sold, Unsold, Bids, Voice`), and projector broadcast.
+                                    SuperAdmin tournament &amp; Per-City limit configuration, persistent session &amp; mobile logout, drag-and-drop Slot reordering, Multi-Tab Excel &amp; PDF Export Center, Live Voice Room moderation, Auctioneer master gavel, transparent Owner Pass &amp; City Lock logs across Owner, Member &amp; Public views, and Next Min Increment display.
                                 </p>
                             </div>
 
@@ -159,7 +159,7 @@ export default function DownloadPage() {
                                     </div>
                                 </div>
                                 <p className="text-[11px] text-slate-100 leading-relaxed font-medium">
-                                    Full native Android experience: 1-tap quick bid buttons, drag-and-drop Slot reordering, live purse tracking, squad management, Live Audio Voice Room (with Speaker/Earpiece toggle), Read-Only Member View, Export Center, and mobile auctioneer gavel controls.
+                                    Full native Android experience: 1-tap quick bid &amp; Pass Player buttons (bid anytime to clear pass), Next Min Increment badge, Per-City squad lock &amp; Owner Pass logs across Owner, Member &amp; Public views, drag-and-drop Slot reordering, live purse tracking, Live Audio Voice Room (with Speaker/Earpiece toggle), Export Center, and mobile gavel controls.
                                 </p>
                             </div>
                         </div>

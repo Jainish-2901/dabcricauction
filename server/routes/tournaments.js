@@ -29,10 +29,13 @@ const {
     exportTournamentPlayersExcel,
     exportTournamentTeamsExcel,
     exportTournamentSlotsExcel,
+    exportTournamentAnalyticsExcel,
     exportTournamentSummaryPDF,
     exportTournamentPlayersPDF,
     exportTournamentTeamsPDF,
     exportTournamentSlotsPDF,
+    exportTournamentAnalyticsPDF,
+    exportTournamentAnalyticsCSV,
     getTournamentBids,
     replaceInjuredPlayer,
     tradePlayers,
@@ -83,6 +86,9 @@ router.get('/:id/export-summary-pdf', exportTournamentSummaryPDF);
 router.get('/:id/export-players-pdf', exportTournamentPlayersPDF);
 router.get('/:id/export-teams-pdf', exportTournamentTeamsPDF);
 router.get('/:id/export-slots-pdf', exportTournamentSlotsPDF);
+router.get('/:id/export-analytics-excel', exportTournamentAnalyticsExcel);
+router.get('/:id/export-analytics-pdf', exportTournamentAnalyticsPDF);
+router.get('/:id/export-analytics-csv', exportTournamentAnalyticsCSV);
 
 // Bid Logs & Audit Trail
 router.get('/:id/bids', getTournamentBids);

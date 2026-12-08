@@ -138,7 +138,11 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
         };
         const onLiveViewersUpdated = (data: any) => {
             if (!data?.tournamentId || data.liveViewers === undefined) return;
-            setTournaments(prev => prev.map(t => String(t._id) === String(data.tournamentId) ? { ...t, liveViewers: data.liveViewers } : t));
+            setTournaments(prev => prev.map(t => String(t._id) === String(data.tournamentId) ? {
+                ...t,
+                liveViewers: data.liveViewers,
+                peakLiveViewers: Math.max(Number(t.peakLiveViewers) || 0, Number(data.peakLiveViewers) || 0, Number(data.liveViewers) || 0)
+            } : t));
         };
         socket.on('tournament_views_updated', onViewsUpdated);
         socket.on('live_viewers_updated', onLiveViewersUpdated);
@@ -251,6 +255,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     const [editingTourney, setEditingTourney] = useState<any>(null);
     const [editTourneyName, setEditTourneyName] = useState('');
     const [editTourneySquadLimit, setEditTourneySquadLimit] = useState('25');
+    const [editTourneyCityLimit, setEditTourneyCityLimit] = useState('');
     const [editTourneyScale, setEditTourneyScale] = useState<'L_TO_CR' | 'K_TO_L'>('L_TO_CR');
     const [editTourneyAuctionType, setEditTourneyAuctionType] = useState<'owner_driven' | 'admin_driven'>('owner_driven');
     const [editTourneyStartDate, setEditTourneyStartDate] = useState('');
@@ -586,6 +591,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
         setEditingTourney(t);
         setEditTourneyName(t.name || '');
         setEditTourneySquadLimit(String(t.squadSizeLimit || 25));
+        setEditTourneyCityLimit(t.maxPlayersPerCity ? String(t.maxPlayersPerCity) : '');
 
         const scale = t.budgetScale === 'K_TO_L' ? 'K_TO_L' : 'L_TO_CR';
         setEditTourneyScale(scale);
@@ -731,11 +737,19 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
         try {
             const defUnit = editTourneyScale === 'K_TO_L' ? 'K' : 'L';
             const allowedUnits: ('K' | 'L' | 'Cr')[] = editTourneyScale === 'K_TO_L' ? ['K', 'L'] : ['L', 'Cr'];
+            const squadCap = parseInt(editTourneySquadLimit) || 25;
+            const rawCityLim = editTourneyCityLimit.trim() ? parseInt(editTourneyCityLimit.trim(), 10) : null;
+            if (rawCityLim !== null && (isNaN(rawCityLim) || rawCityLim < 1 || rawCityLim > squadCap)) {
+                toast.warning('Invalid City Limit', `Per-City limit must be between 1 and ${squadCap}.`);
+                setSavingTourney(false);
+                return;
+            }
             const payload = {
                 name: editTourneyName.trim(),
                 startDate: editTourneyStartDate.trim() || null,
                 time: editTourneyTime.trim() || null,
-                squadSizeLimit: parseInt(editTourneySquadLimit) || 25,
+                squadSizeLimit: squadCap,
+                maxPlayersPerCity: rawCityLim,
                 budgetScale: editTourneyScale,
                 auctionType: editTourneyAuctionType,
                 logo: editTourneyLogo.trim(),
@@ -1745,6 +1759,11 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' }} />
                                                             <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#4ade80' : '#047857' }}>
                                                                 {Number(t.liveViewers || 0)} Live
+                                                            </Text>
+                                                        </View>
+                                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: isDark ? '#451a03' : '#fffbeb', borderWidth: 1, borderColor: isDark ? '#b45309' : '#fde68a', paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 8 }}>
+                                                            <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#fbbf24' : '#b45309' }}>
+                                                                🏆 {Math.max(Number(t.peakLiveViewers || 0), Number(t.liveViewers || 0))} Peak
                                                             </Text>
                                                         </View>
                                                     </View>
@@ -3891,6 +3910,44 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                             />
                             <Text style={styles.fieldHelperNote}>
                                 Strict roster capacity. Teams cannot buy players once limit is reached.
+                            </Text>
+
+                            {/* 3b. Per-City Player Limit per Team */}
+                            <View style={[styles.fieldHeaderRow, { marginTop: 10 }]}>
+                                <Text style={[styles.fieldLabel, { marginBottom: 0 }]}>PER-CITY PLAYER LIMIT (PER TEAM)</Text>
+                                <View style={styles.fixedAdminBadge}>
+                                    <Text style={styles.fixedAdminText}>
+                                        {editTourneyCityLimit ? `Max ${editTourneyCityLimit} / City` : 'Unlimited'}
+                                    </Text>
+                                </View>
+                            </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 3 }}>
+                                <TouchableOpacity
+                                    onPress={() => setEditTourneyCityLimit('')}
+                                    style={{
+                                        paddingHorizontal: 12,
+                                        paddingVertical: 10,
+                                        borderRadius: 10,
+                                        backgroundColor: !editTourneyCityLimit ? '#4f46e5' : '#f1f5f9',
+                                        borderWidth: 1,
+                                        borderColor: !editTourneyCityLimit ? '#4f46e5' : '#e2e8f0'
+                                    }}
+                                >
+                                    <Text style={{ fontSize: 11, fontWeight: '900', color: !editTourneyCityLimit ? '#ffffff' : '#475569' }}>
+                                        Unlimited
+                                    </Text>
+                                </TouchableOpacity>
+                                <TextInput
+                                    style={[styles.modalInput, { flex: 1, fontWeight: '900', marginBottom: 0 }]}
+                                    value={editTourneyCityLimit}
+                                    onChangeText={setEditTourneyCityLimit}
+                                    keyboardType="numeric"
+                                    placeholder={`1 - ${parseInt(editTourneySquadLimit) || 25}`}
+                                    placeholderTextColor="#94a3b8"
+                                />
+                            </View>
+                            <Text style={styles.fieldHelperNote}>
+                                Includes captain + bought players from same city. Leave empty for Unlimited.
                             </Text>
 
                             {/* 4. Auction Scale & Currency Unit */}

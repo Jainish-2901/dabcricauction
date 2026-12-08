@@ -36,7 +36,7 @@ const PWAInstallBanner = () => {
     const { isIOS, isAndroid } = detectPlatform();
 
     useEffect(() => {
-        if (installed) return;
+        if (installed || dismissed) return;
 
         const handleBeforeInstall = (e) => {
             e.preventDefault();
@@ -60,7 +60,7 @@ const PWAInstallBanner = () => {
             window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
             window.removeEventListener('appinstalled', handleAppInstalled);
         };
-    }, [installed]);
+    }, [installed, dismissed]);
 
     const handleDismiss = () => {
         setDismissed(true);

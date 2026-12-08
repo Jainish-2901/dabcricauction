@@ -76,31 +76,27 @@ const isPrivateIp = (ip) => {
     );
 };
 
-const lookupLocation = async (req, ip) => {
-    // 1. Check hosting proxy geo headers first (zero latency on Vercel / Cloudflare)
-    const headerCity = req.headers['x-vercel-ip-city'] || req.headers['cf-ipcity'];
-    const headerRegion = req.headers['x-vercel-ip-country-region'] || req.headers['cf-region'];
-    const headerCountry = req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'];
-    if (headerCity || headerCountry) {
-        const city = headerCity ? decodeURIComponent(String(headerCity)) : '';
-        const region = headerRegion ? decodeURIComponent(String(headerRegion)) : '';
-        const country = headerCountry ? String(headerCountry) : '';
-        const label = [city, region, country].filter(Boolean).join(', ') || 'Unknown Location';
-        return { city, region, country, label };
-    }
-
+const lookupLocationByIp = async (ip, fallbackCountry = '', fallbackRegion = '') => {
     if (!ip || isPrivateIp(ip)) {
-        return { city: 'Local', region: '', country: '', label: 'Local / Private Network' };
+        return { city: 'Local', region: '', country: fallbackCountry, label: 'Local / Private Network' };
     }
 
     if (ipGeoCache.has(ip)) {
         return ipGeoCache.get(ip);
     }
 
-    // 2. Lightweight IP lookup with short 1500ms timeout
+    const saveCache = (result) => {
+        if (ipGeoCache.size >= MAX_GEO_CACHE) {
+            const firstKey = ipGeoCache.keys().next().value;
+            ipGeoCache.delete(firstKey);
+        }
+        ipGeoCache.set(ip, result);
+        return result;
+    };
+
     try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 1500);
+        const timer = setTimeout(() => controller.abort(), 1800);
         const resp = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, {
             signal: controller.signal,
             headers: { 'User-Agent': 'CricAuction/1.0' }
@@ -108,25 +104,60 @@ const lookupLocation = async (req, ip) => {
         clearTimeout(timer);
         if (resp.ok) {
             const data = await resp.json();
-            if (!data.error) {
+            if (!data.error && (data.city || data.region || data.country_name)) {
                 const city = data.city || '';
-                const region = data.region_code || data.region || '';
-                const country = data.country_name || data.country_code || '';
+                const region = data.region || data.region_code || '';
+                const country = data.country_name || data.country_code || fallbackCountry;
                 const label = [city, region, country].filter(Boolean).join(', ') || 'Unknown Location';
-                const result = { city, region, country, label };
-                if (ipGeoCache.size >= MAX_GEO_CACHE) {
-                    const firstKey = ipGeoCache.keys().next().value;
-                    ipGeoCache.delete(firstKey);
+                if (city) {
+                    return saveCache({ city, region, country, label });
                 }
-                ipGeoCache.set(ip, result);
-                return result;
             }
         }
-    } catch (_) {
-        // Ignore timeout / network errors gracefully
+    } catch (_) {}
+
+    try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 1800);
+        const resp = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,regionName,city`, {
+            signal: controller.signal
+        });
+        clearTimeout(timer);
+        if (resp.ok) {
+            const data = await resp.json();
+            if (data.status === 'success') {
+                const city = data.city || '';
+                const region = data.regionName || '';
+                const country = data.country || fallbackCountry;
+                const label = [city, region, country].filter(Boolean).join(', ') || 'Unknown Location';
+                return saveCache({ city, region, country, label });
+            }
+        }
+    } catch (_) {}
+
+    return {
+        city: '',
+        region: fallbackRegion,
+        country: fallbackCountry,
+        label: fallbackCountry || 'Unknown Location'
+    };
+};
+
+const lookupLocation = async (req, ip) => {
+    const headerCity = req.headers['x-vercel-ip-city'] || req.headers['cf-ipcity'];
+    const headerRegion = req.headers['x-vercel-ip-country-region'] || req.headers['cf-region'];
+    const headerCountry = req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'];
+    if (headerCity) {
+        const city = decodeURIComponent(String(headerCity));
+        const region = headerRegion ? decodeURIComponent(String(headerRegion)) : '';
+        const country = headerCountry ? String(headerCountry) : '';
+        const label = [city, region, country].filter(Boolean).join(', ') || 'Unknown Location';
+        return { city, region, country, label };
     }
 
-    return { city: '', region: '', country: '', label: 'Unknown Location' };
+    const fallbackCountry = headerCountry ? String(headerCountry) : '';
+    const fallbackRegion = headerRegion ? decodeURIComponent(String(headerRegion)) : '';
+    return lookupLocationByIp(ip, fallbackCountry, fallbackRegion);
 };
 
 const buildVisitorKey = ({ tournamentId, visitorId, ip, userAgent }) => {
@@ -146,5 +177,6 @@ module.exports = {
     parseDeviceInfo,
     extractClientIp,
     lookupLocation,
+    lookupLocationByIp,
     buildVisitorKey
 };

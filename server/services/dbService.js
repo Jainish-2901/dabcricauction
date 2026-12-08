@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 const supabase = require('../config/supabase');
+const { lookupLocationByIp } = require('../utils/viewAnalytics');
 
 const DB_FILE = path.join(__dirname, '../data/local_db.json');
 
@@ -81,13 +82,15 @@ const supaSync = {
             if (t.slotDrawMode) row.slot_draw_mode = t.slotDrawMode;
             if (t.createdBy) row.created_by = t.createdBy;
             if (t.viewsCount !== undefined) row.views_count = Number(t.viewsCount) || 0;
+            if (t.maxPlayersPerCity !== undefined) row.max_players_per_city = t.maxPlayersPerCity ? Number(t.maxPlayersPerCity) : null;
 
             let { error } = await supabase.from('tournaments').upsert(row, { onConflict: '_id' });
-            if (error && (error.message?.includes('schema cache') || error.message?.includes('column "created_by"') || error.message?.includes('created_by') || error.message?.includes('views_count'))) {
+            if (error && (error.message?.includes('schema cache') || error.message?.includes('column "created_by"') || error.message?.includes('created_by') || error.message?.includes('views_count') || error.message?.includes('max_players_per_city'))) {
                 delete row.created_by;
                 delete row.budget_scale;
                 delete row.slot_draw_mode;
                 delete row.views_count;
+                delete row.max_players_per_city;
                 const retry = await supabase.from('tournaments').upsert(row, { onConflict: '_id' });
                 error = retry.error;
             }
@@ -135,13 +138,17 @@ const supaSync = {
             if (update.viewsCount !== undefined) {
                 row.views_count = Number(update.viewsCount) || 0;
             }
+            if (update.maxPlayersPerCity !== undefined) {
+                row.max_players_per_city = update.maxPlayersPerCity ? Number(update.maxPlayersPerCity) : null;
+            }
 
             let { error } = await supabase.from('tournaments').update(row).eq('_id', id);
-            if (error && (error.message?.includes('schema cache') || error.message?.includes('created_by') || error.message?.includes('column "created_by"') || error.message?.includes('views_count'))) {
+            if (error && (error.message?.includes('schema cache') || error.message?.includes('created_by') || error.message?.includes('column "created_by"') || error.message?.includes('views_count') || error.message?.includes('max_players_per_city'))) {
                 delete row.created_by;
                 delete row.budget_scale;
                 delete row.slot_draw_mode;
                 delete row.views_count;
+                delete row.max_players_per_city;
                 const retry = await supabase.from('tournaments').update(row).eq('_id', id);
                 error = retry.error;
             }
@@ -554,7 +561,9 @@ const hydrateFromSupabase = async () => {
                 currentBiddingPlayerId: r.current_bidding_player_id,
                 bidIncrementRules: r.bid_increment_rules || [],
                 registrationOpen: r.registration_open !== false,
-                viewsCount: Number(r.views_count ?? local?.viewsCount) || 0
+                viewsCount: Number(r.views_count ?? local?.viewsCount) || 0,
+                peakLiveViewers: Number(r.peak_live_viewers ?? local?.peakLiveViewers) || 0,
+                maxPlayersPerCity: (r.max_players_per_city ?? local?.maxPlayersPerCity) ? Number(r.max_players_per_city ?? local?.maxPlayersPerCity) : null
             };
         });
 
@@ -1463,7 +1472,9 @@ const db = {
                         currentBiddingPlayerId: data.current_bidding_player_id,
                         bidIncrementRules: data.bid_increment_rules || [],
                         registrationOpen: data.registration_open !== false,
-                        viewsCount: Number(data.views_count) || 0
+                        viewsCount: Number(data.views_count) || 0,
+                        peakLiveViewers: Number(data.peak_live_viewers) || 0,
+                        maxPlayersPerCity: data.max_players_per_city ? Number(data.max_players_per_city) : null
                     };
                     state.tournaments.push(tourney);
                     writeData(state);
@@ -1490,7 +1501,9 @@ const db = {
             createdBy: creatorId,
             budgetScale: data.budgetScale === 'K_TO_L' ? 'K_TO_L' : 'L_TO_CR',
             squadSizeLimit: Number(data.squadSizeLimit) || 25,
-            viewsCount: Number(data.viewsCount) || 0
+            viewsCount: Number(data.viewsCount) || 0,
+            peakLiveViewers: Number(data.peakLiveViewers) || 0,
+            maxPlayersPerCity: data.maxPlayersPerCity ? Number(data.maxPlayersPerCity) : null
         };
         state.tournaments.push(newT);
         writeData(state);
@@ -1575,6 +1588,28 @@ const db = {
         return nextCount;
     },
 
+    async updatePeakLiveViewers(id, liveCount) {
+        const count = Number(liveCount) || 0;
+        if (count <= 0) return 0;
+        const state = readData();
+        const idx = state.tournaments.findIndex(t => t._id === id || t.id === id);
+        if (idx === -1) return count;
+        const currentPeak = Number(state.tournaments[idx].peakLiveViewers) || 0;
+        if (count > currentPeak) {
+            state.tournaments[idx].peakLiveViewers = count;
+            writeData(state);
+            if (supabase) {
+                supabase.from('tournaments').update({ peak_live_viewers: count }).eq('_id', id).then(({ error }) => {
+                    if (error && !error.message?.includes('peak_live_viewers') && !error.message?.includes('schema cache')) {
+                        console.warn('Supabase updatePeakLiveViewers error:', error.message);
+                    }
+                }).catch(() => {});
+            }
+            return count;
+        }
+        return currentPeak;
+    },
+
     async recordTournamentViewLog(id, logInfo = {}) {
         const state = readData();
         if (!Array.isArray(state.viewLogs)) state.viewLogs = [];
@@ -1594,7 +1629,7 @@ const db = {
                 city: logInfo.city || prev.city || '',
                 region: logInfo.region || prev.region || '',
                 country: logInfo.country || prev.country || '',
-                locationLabel: (logInfo.locationLabel && logInfo.locationLabel !== 'Unknown Location')
+                locationLabel: (logInfo.city || (logInfo.locationLabel && logInfo.locationLabel !== 'Unknown Location' && logInfo.locationLabel.length > 3))
                     ? logInfo.locationLabel
                     : (prev.locationLabel || logInfo.locationLabel || 'Unknown Location'),
                 ip: logInfo.ip || prev.ip || '',
@@ -1697,6 +1732,30 @@ const db = {
 
         logs.sort((a, b) => new Date(b.lastOpenedAt || 0) - new Date(a.lastOpenedAt || 0));
 
+        // Backfill missing City/State/Country for older logs using stored IP address
+        const logsToBackfill = logs.filter(l => !l.city && l.ip);
+        if (logsToBackfill.length > 0) {
+            await Promise.all(logsToBackfill.map(async (l) => {
+                try {
+                    const geo = await lookupLocationByIp(l.ip, l.country || '', l.region || '');
+                    if (geo && (geo.city || (geo.label && geo.label.length > 3))) {
+                        l.city = geo.city || l.city || '';
+                        l.region = geo.region || l.region || '';
+                        l.country = geo.country || l.country || '';
+                        l.locationLabel = geo.label || l.locationLabel;
+                        if (supabase) {
+                            supabase.from('tournament_view_logs').update({
+                                city: l.city,
+                                region: l.region,
+                                country: l.country,
+                                location_label: l.locationLabel
+                            }).eq('_id', l._id).then(() => {}).catch(() => {});
+                        }
+                    }
+                } catch (_) {}
+            }));
+        }
+
         const deviceBreakdown = {};
         const locationBreakdown = {};
         let loggedTotalOpens = 0;
@@ -1719,6 +1778,7 @@ const db = {
             tournamentId: String(id),
             tournamentName: tourney?.name || '',
             totalViews: Math.max(Number(tourney?.viewsCount) || 0, loggedTotalOpens),
+            peakLiveViewers: Number(tourney?.peakLiveViewers) || 0,
             uniqueDevices: logs.length,
             deviceBreakdown: Object.values(deviceBreakdown).sort((a, b) => b.opens - a.opens),
             locationBreakdown: Object.values(locationBreakdown).sort((a, b) => b.opens - a.opens),

@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS public.tournaments (
     current_bidding_player_id TEXT,
     bid_increment_rules JSONB DEFAULT '[]'::jsonb,
     registration_open BOOLEAN DEFAULT true,
+    views_count BIGINT NOT NULL DEFAULT 0,
+    peak_live_viewers BIGINT NOT NULL DEFAULT 0,
+    max_players_per_city INTEGER DEFAULT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -157,6 +160,28 @@ CREATE TABLE IF NOT EXISTS public.transfers (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 7b. Create Spectator View Logs Table (Device, Location & Per-Device Opens)
+CREATE TABLE IF NOT EXISTS public.tournament_view_logs (
+    _id TEXT PRIMARY KEY,
+    tournament_id TEXT NOT NULL,
+    visitor_key TEXT NOT NULL,
+    device_type TEXT,
+    os TEXT,
+    browser TEXT,
+    device_label TEXT,
+    city TEXT,
+    region TEXT,
+    country TEXT,
+    location_label TEXT,
+    ip_address TEXT,
+    open_count BIGINT NOT NULL DEFAULT 1,
+    first_opened_at TIMESTAMPTZ DEFAULT NOW(),
+    last_opened_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_tournament_view_logs_tourney
+ON public.tournament_view_logs (tournament_id, last_opened_at DESC);
+
 -- 8. Enable Row Level Security (RLS) & Add Public Policies for API Access
 ALTER TABLE public.tournaments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
@@ -165,6 +190,7 @@ ALTER TABLE public.players ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bids ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transfers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tournament_view_logs ENABLE ROW LEVEL SECURITY;
 
 -- Allow full access to authenticated / anon keys
 DROP POLICY IF EXISTS "Allow all tournaments" ON public.tournaments;
@@ -187,4 +213,7 @@ CREATE POLICY "Allow all bids" ON public.bids FOR ALL USING (true) WITH CHECK (t
 
 DROP POLICY IF EXISTS "Allow all transfers" ON public.transfers;
 CREATE POLICY "Allow all transfers" ON public.transfers FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow all tournament_view_logs" ON public.tournament_view_logs;
+CREATE POLICY "Allow all tournament_view_logs" ON public.tournament_view_logs FOR ALL USING (true) WITH CHECK (true);
 

@@ -29,6 +29,7 @@ const CreateTournamentModal = ({ isOpen, onClose, onCreated, initialData = null,
         time: '',
         description: '',
         squadSizeLimit: 25,
+        maxPlayersPerCity: '',
         auctionType: 'owner_driven',
         budgetScale: 'L_TO_CR', // 'L_TO_CR' or 'K_TO_L'
         bidIncrementRules: DEFAULT_SLABS_L_CR,
@@ -83,6 +84,7 @@ const CreateTournamentModal = ({ isOpen, onClose, onCreated, initialData = null,
                     time: initialData.time || '',
                     description: initialData.description || '',
                     squadSizeLimit: initialData.squadSizeLimit || 25,
+                    maxPlayersPerCity: initialData.maxPlayersPerCity ? Number(initialData.maxPlayersPerCity) : '',
                     auctionType: initialData.auctionType || 'owner_driven',
                     budgetScale: scale,
                     bidIncrementRules: mappedRules,
@@ -95,6 +97,7 @@ const CreateTournamentModal = ({ isOpen, onClose, onCreated, initialData = null,
                     time: '',
                     description: '',
                     squadSizeLimit: 25,
+                    maxPlayersPerCity: '',
                     auctionType: 'owner_driven',
                     budgetScale: 'L_TO_CR',
                     bidIncrementRules: DEFAULT_SLABS_L_CR,
@@ -237,8 +240,18 @@ const CreateTournamentModal = ({ isOpen, onClose, onCreated, initialData = null,
                     label: r.label || ''
                 };
             });
+            const squadCap = Number(formData.squadSizeLimit) || 25;
+            const rawCityLim = formData.maxPlayersPerCity === '' || formData.maxPlayersPerCity === null || formData.maxPlayersPerCity === undefined
+                ? null
+                : Number(formData.maxPlayersPerCity);
+            if (rawCityLim !== null && (isNaN(rawCityLim) || rawCityLim < 1 || rawCityLim > squadCap)) {
+                toast.warning(`Per-City limit must be between 1 and ${squadCap} (Squad Size Limit).`);
+                setLoading(false);
+                return;
+            }
             const submitData = { 
                 ...formData, 
+                maxPlayersPerCity: rawCityLim,
                 bidIncrementRules: cleanedRules, 
                 logo: formData.logo || '',
                 createdBy: isEdit ? (initialData?.createdBy || user?._id || user?.id) : (user?._id || user?.id)
@@ -429,6 +442,53 @@ const CreateTournamentModal = ({ isOpen, onClose, onCreated, initialData = null,
                         />
                         <p className="text-[10px] text-slate-400 font-medium mt-0.5 leading-tight">
                             Strict roster capacity. Teams cannot buy players once limit is reached.
+                        </p>
+                    </div>
+
+                    {/* Per-City Player Limit per Team */}
+                    <div>
+                        <div className="flex items-center justify-between mb-1">
+                            <label className="block text-[10px] font-black text-slate-700 uppercase tracking-wider">
+                                Per-City Player Limit (Per Team)
+                            </label>
+                            <span className="text-[9px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded font-extrabold border border-indigo-100">
+                                {formData.maxPlayersPerCity ? `Max ${formData.maxPlayersPerCity} / City` : 'Unlimited (Default)'}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setFormData({ ...formData, maxPlayersPerCity: '' })}
+                                className={`px-3 py-1.5 rounded-lg text-[11px] font-black border transition-all shrink-0 cursor-pointer ${
+                                    !formData.maxPlayersPerCity
+                                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                                }`}
+                            >
+                                Unlimited
+                            </button>
+                            <input
+                                type="number"
+                                min="1"
+                                max={Number(formData.squadSizeLimit) || 25}
+                                placeholder={`Or enter 1 - ${Number(formData.squadSizeLimit) || 25}`}
+                                className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-900 text-xs font-black focus:outline-none focus:border-indigo-600 focus:bg-white transition-all"
+                                value={formData.maxPlayersPerCity}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val === '') {
+                                        setFormData({ ...formData, maxPlayersPerCity: '' });
+                                    } else {
+                                        const num = parseInt(val, 10);
+                                        if (!isNaN(num)) {
+                                            setFormData({ ...formData, maxPlayersPerCity: num });
+                                        }
+                                    }
+                                }}
+                            />
+                        </div>
+                        <p className="text-[10px] text-slate-400 font-medium mt-0.5 leading-tight">
+                            Includes retained captain + bought players from the same city. Locks bidding once reached.
                         </p>
                     </div>
 

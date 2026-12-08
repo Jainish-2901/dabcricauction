@@ -7,6 +7,7 @@ import socket from '../socket';
 import { getBudgetUnits, getBidIncrement } from '../utils/currency';
 import toast from '../lib/toast';
 import SafeImage from '../components/SafeImage';
+import { checkTeamCityLock } from '../utils/cityLimit';
 import { sortSoldPlayersChronologically, sortSlotPlayers } from '../utils/playerOrder';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from '../components/voice/VoiceChatPanel';
@@ -35,6 +36,8 @@ const OwnerDashboard = () => {
 
     // Auction State
     const [currentPlayer, setCurrentPlayer] = useState(null);
+    const [passedTeams, setPassedTeams] = useState([]);
+    const [totalTeamsCount, setTotalTeamsCount] = useState(0);
     const [currentBid, setCurrentBid] = useState(0);
     const [currentLeadTeam, setCurrentLeadTeam] = useState(null);
     const [biddingState, setBiddingState] = useState('active');
@@ -75,8 +78,18 @@ const OwnerDashboard = () => {
                 setCurrentBid(player.currentBid || player.basePrice);
                 setCurrentLeadTeam(player.currentLeadTeamId || null);
                 setBidLogs([]);
+                setPassedTeams([]);
                 if (player?._id) {
                     fetchBidsForPlayer(player._id);
+                }
+            });
+
+            socket.on('owner_passes_updated', (data) => {
+                if (Array.isArray(data?.passedTeams)) {
+                    setPassedTeams(data.passedTeams);
+                }
+                if (data?.totalTeams !== undefined) {
+                    setTotalTeamsCount(Number(data.totalTeams) || 0);
                 }
             });
 
@@ -117,6 +130,7 @@ const OwnerDashboard = () => {
                 setCurrentPlayer(null);
                 setCurrentLeadTeam(null);
                 setCountdownTimer(null);
+                setPassedTeams([]);
             });
 
             socket.on('team_updated', (data) => {
@@ -145,6 +159,7 @@ const OwnerDashboard = () => {
                 setCurrentPlayer(null);
                 setCurrentLeadTeam(null);
                 setCountdownTimer(null);
+                setPassedTeams([]);
             });
 
             socket.on('bidding_state_changed', ({ state }) => {
@@ -199,8 +214,10 @@ const OwnerDashboard = () => {
                 if (data?.player) {
                     setCurrentPlayer(data.player);
                     setCurrentBid(data.player.currentBid || data.player.basePrice);
-                    setCurrentLeadTeam(data.player.currentLeadTeamId);
+                    setCurrentLeadTeam(data.leadTeam || data.player.currentLeadTeamId || null);
+                    if (data.player._id) fetchBidsForPlayer(data.player._id);
                 }
+                setPassedTeams([]);
             });
 
             socket.on('unsold_reopened_to_slot', (data) => {
@@ -238,6 +255,7 @@ const OwnerDashboard = () => {
                 socket.off('sale_rolled_back');
                 socket.off('unsold_reopened_to_slot');
                 socket.off('player_released_to_pending');
+                socket.off('owner_passes_updated');
             };
         }
     }, [user]);
@@ -363,12 +381,24 @@ const OwnerDashboard = () => {
                 setCurrentBid(active.currentBid || active.basePrice);
                 if (active.currentLeadTeamId) {
                     setCurrentLeadTeam(active.currentLeadTeamId);
+                } else {
+                    setCurrentLeadTeam(null);
                 }
                 fetchBidsForPlayer(active._id);
+            } else {
+                setCurrentPlayer(null);
+                setCurrentBid(0);
+                setCurrentLeadTeam(null);
+                setBidLogs([]);
             }
         } catch (err) {
             console.error("Failed to fetch tournament", err);
+            throw err;
         }
+    };
+
+    const fetchData = async () => {
+        await fetchTournament();
     };
 
     const fetchTeamData = async () => {
@@ -841,46 +871,102 @@ const OwnerDashboard = () => {
                                             )}
 
                                             {/* PRIMARY PROMINENT HAMMER BID BUTTON */}
-                                            <button
-                                                onClick={() => placeBid()}
-                                                disabled={isLeading || biddingState !== 'active'}
-                                                className={`w-full py-4 px-5 md:px-6 rounded-2xl font-black text-white transition-all flex items-center justify-between cursor-pointer border shadow-lg group active:scale-95 ${
-                                                    isLeading
-                                                        ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed shadow-none'
-                                                        : biddingState !== 'active'
-                                                        ? 'bg-amber-100 border-amber-300 text-amber-900 cursor-not-allowed shadow-none'
-                                                        : 'bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-600 border-blue-400/40 shadow-blue-500/25'
-                                                } ${hammerStriking ? 'scale-95 ring-4 ring-blue-400' : ''}`}
-                                            >
-                                                <div className="flex items-center gap-3.5">
-                                                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-transform ${
-                                                        isLeading ? 'bg-slate-300 text-slate-500' : biddingState !== 'active' ? 'bg-amber-200 text-amber-800' : 'bg-white/20 text-white group-hover:rotate-[-20deg] shadow-inner'
-                                                    }`}>
-                                                        {biddingState === 'paused' ? <Pause className="w-7 h-7 text-amber-800" /> : <Gavel className={`w-7 h-7 ${hammerStriking ? 'animate-bounce text-amber-300' : ''}`} />}
-                                                    </div>
-                                                    <div className="text-left">
-                                                        <span className={`text-[10px] uppercase tracking-wider font-extrabold block ${biddingState !== 'active' ? 'text-amber-800' : 'text-blue-200'}`}>
-                                                            {biddingState === 'paused' ? 'BIDDING PAUSED BY AUCTIONEER' : isLeading ? 'Leading Current Bid' : 'SMASH HAMMER TO BID'}
-                                                        </span>
-                                                        <span className="text-xl md:text-2xl font-black tracking-tight flex items-center gap-1.5">
-                                                            {biddingState === 'paused'
-                                                                ? 'Auction Paused'
-                                                                : isLeading 
-                                                                ? `Leading at ₹${formatAmount(currentBid)}` 
-                                                                : !currentLeadTeam 
-                                                                    ? `HAMMER OPENING BID: ₹${formatAmount(nextBidAmount)}` 
-                                                                    : `HAMMER BID: ₹${formatAmount(nextBidAmount)}`}
-                                                        </span>
-                                                    </div>
-                                                </div>
+                                            {(() => {
+                                                const hasPassed = passedTeams.some(pt => String(pt.teamId) === String(myTeamId));
+                                                const totalOwners = totalTeamsCount || (otherTeams.length + 1);
+                                                const cityLock = checkTeamCityLock({
+                                                    team: teamData,
+                                                    players: allPlayers,
+                                                    player: currentPlayer,
+                                                    tournament
+                                                });
+                                                const handleOwnerPass = () => {
+                                                    if (!currentPlayer?._id || !myTeamId || isLeading || hasPassed || biddingState !== 'active') return;
+                                                    const tId = typeof user?.tournamentId === 'object' ? user.tournamentId._id : user?.tournamentId;
+                                                    socket.emit('owner_pass_player', {
+                                                        tournamentId: tId,
+                                                        playerId: currentPlayer._id,
+                                                        teamId: myTeamId,
+                                                        ownerName: user?.name || user?.username || ''
+                                                    });
+                                                };
+                                                return (
+                                                    <>
+                                                        {cityLock.locked && (
+                                                            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs font-extrabold flex items-start gap-2.5 shadow-2xs">
+                                                                <span className="text-base leading-none shrink-0">🔒</span>
+                                                                <div>
+                                                                    <span className="font-black block uppercase text-[10px] tracking-wider text-rose-700">
+                                                                        City Limit Locked ({cityLock.city}: {cityLock.count}/{cityLock.limit})
+                                                                    </span>
+                                                                    <span>
+                                                                        {cityLock.city} ના {cityLock.count} players તમારા squad માં already add થઈ ગયા છે, એટલે આ player પર bid કરી શકાશે નહીં.
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        )}
 
-                                                {!isLeading && biddingState === 'active' && (
-                                                    <div className="text-right pl-3 border-l border-white/20">
-                                                        <span className="text-[10px] text-blue-200 uppercase font-bold block">{!currentLeadTeam ? 'Opening' : 'Slab Jump'}</span>
-                                                        <span className="text-base font-black text-amber-300">{!currentLeadTeam ? 'Base Price' : `+${formatAmount(dynamicInc)}`}</span>
-                                                    </div>
-                                                )}
-                                            </button>
+                                                        <button
+                                                            onClick={() => placeBid()}
+                                                            disabled={isLeading || cityLock.locked || biddingState !== 'active'}
+                                                            className={`w-full py-4 px-5 md:px-6 rounded-2xl font-black text-white transition-all flex items-center justify-between cursor-pointer border shadow-lg group active:scale-95 ${
+                                                                (isLeading || cityLock.locked)
+                                                                    ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed shadow-none'
+                                                                    : biddingState !== 'active'
+                                                                    ? 'bg-amber-100 border-amber-300 text-amber-900 cursor-not-allowed shadow-none'
+                                                                    : 'bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-600 border-blue-400/40 shadow-blue-500/25'
+                                                            } ${hammerStriking ? 'scale-95 ring-4 ring-blue-400' : ''}`}
+                                                        >
+                                                            <div className="flex items-center gap-3.5">
+                                                                <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-transform ${
+                                                                    (isLeading || cityLock.locked) ? 'bg-slate-300 text-slate-500' : biddingState !== 'active' ? 'bg-amber-200 text-amber-800' : 'bg-white/20 text-white group-hover:rotate-[-20deg] shadow-inner'
+                                                                }`}>
+                                                                    {biddingState === 'paused' ? <Pause className="w-7 h-7 text-amber-800" /> : <Gavel className={`w-7 h-7 ${hammerStriking ? 'animate-bounce text-amber-300' : ''}`} />}
+                                                                </div>
+                                                                <div className="text-left">
+                                                                    <span className={`text-[10px] uppercase tracking-wider font-extrabold block ${biddingState !== 'active' ? 'text-amber-800' : (isLeading || cityLock.locked) ? 'text-slate-500' : 'text-blue-200'}`}>
+                                                                        {biddingState === 'paused' ? 'BIDDING PAUSED BY AUCTIONEER' : cityLock.locked ? `🔒 CITY LIMIT LOCKED (${cityLock.city})` : isLeading ? 'Leading Current Bid' : 'SMASH HAMMER TO BID'}
+                                                                    </span>
+                                                                    <span className="text-xl md:text-2xl font-black tracking-tight flex items-center gap-1.5">
+                                                                        {biddingState === 'paused'
+                                                                            ? 'Auction Paused'
+                                                                            : cityLock.locked
+                                                                            ? `Bid Locked (${cityLock.count}/${cityLock.limit} ${cityLock.city})`
+                                                                            : isLeading
+                                                                            ? `Leading at ₹${formatAmount(currentBid)}`
+                                                                            : !currentLeadTeam
+                                                                                ? `HAMMER OPENING BID: ₹${formatAmount(nextBidAmount)}`
+                                                                                : `HAMMER BID: ₹${formatAmount(nextBidAmount)}`}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+
+                                                            {!isLeading && !cityLock.locked && biddingState === 'active' && (
+                                                                <div className="text-right pl-3 border-l border-white/20">
+                                                                    <span className="text-[10px] text-blue-200 uppercase font-bold block">{!currentLeadTeam ? 'Opening' : 'Slab Jump'}</span>
+                                                                    <span className="text-base font-black text-amber-300">{!currentLeadTeam ? 'Base Price' : `+${formatAmount(dynamicInc)}`}</span>
+                                                                </div>
+                                                            )}
+                                                        </button>
+
+                                                        {!isLeading && biddingState === 'active' && (
+                                                            hasPassed ? (
+                                                                <div className="w-full py-2.5 px-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-black flex items-center justify-center gap-2">
+                                                                    <span>✓ You Passed ({passedTeams.length}/{totalOwners} Owners Passed)</span>
+                                                                </div>
+                                                            ) : (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={handleOwnerPass}
+                                                                    className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-slate-700 hover:text-amber-800 text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-98"
+                                                                >
+                                                                    <span>⏭️ Pass Player ({passedTeams.length}/{totalOwners} Passed)</span>
+                                                                </button>
+                                                            )
+                                                        )}
+                                                    </>
+                                                );
+                                            })()}
                                         </div>
                                     )}
                                 </div>
@@ -893,6 +979,65 @@ const OwnerDashboard = () => {
                             </div>
                         )}
                     </div>
+
+                    {/* Active Player City Limit Locked Teams & Owner Pass Log */}
+                    {currentPlayer && (() => {
+                        const allTeamsList = [teamData, ...otherTeams].filter(Boolean);
+                        const lockedTeams = allTeamsList
+                            .map(t => ({ team: t, lock: checkTeamCityLock({ team: t, players: allPlayers, player: currentPlayer, tournament }) }))
+                            .filter(x => x.lock.locked);
+                        const totalOwners = totalTeamsCount || allTeamsList.length || (otherTeams.length + 1);
+                        return (
+                            <div className={`${(mobileNav === 'live' || mobileNav === 'bids') ? 'grid' : 'hidden md:grid'} grid-cols-1 md:grid-cols-2 gap-4`}>
+                                {lockedTeams.length > 0 && (
+                                    <div className="bg-rose-50/90 border border-rose-200 rounded-2xl p-4 shadow-xs">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <span className="text-[11px] font-black uppercase tracking-wider text-rose-800">
+                                                🔒 City Limit Locked ({lockedTeams[0].lock.city})
+                                            </span>
+                                            <span className="text-[10px] font-black text-rose-800 bg-rose-100 px-2 py-0.5 rounded-full border border-rose-300">
+                                                Max {lockedTeams[0].lock.limit} / Team
+                                            </span>
+                                        </div>
+                                        <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                                            {lockedTeams.map(({ team: t, lock }, idx) => (
+                                                <div key={t._id || idx} className="px-2.5 py-1.5 rounded-lg bg-white/80 border border-rose-200 text-xs font-bold text-rose-900">
+                                                    {t.name}{t.captainName ? ` (${t.captainName})` : ''}: {lock.count}/{lock.limit} from {lock.city}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className={`bg-amber-50/80 border border-amber-200 rounded-2xl p-4 shadow-xs ${lockedTeams.length === 0 ? 'md:col-span-2' : ''}`}>
+                                    <div className="flex items-center justify-between mb-2">
+                                        <span className="text-[11px] font-black uppercase tracking-wider text-amber-900">
+                                            ⏭️ Active Player Owner Passes
+                                        </span>
+                                        <span className="text-[10px] font-black text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300">
+                                            {passedTeams.length} / {totalOwners}
+                                        </span>
+                                    </div>
+                                    {passedTeams.length === 0 ? (
+                                        <p className="text-[11px] text-amber-800/70 italic">No owners passed on {currentPlayer.name} yet.</p>
+                                    ) : (
+                                        <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                                            {passedTeams.map((pt, idx) => (
+                                                <div key={pt.teamId || idx} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/85 border border-amber-200 text-xs gap-2">
+                                                    <span className="font-bold text-slate-800 truncate">
+                                                        #{idx + 1} {pt.ownerName ? `${pt.teamName} (${pt.ownerName})` : pt.teamName}
+                                                    </span>
+                                                    <span className="text-[10px] font-bold text-amber-700 shrink-0">
+                                                        {pt.passedAt ? new Date(pt.passedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Passed'}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })()}
 
                     {/* My Squad, Slots & Unsold Tabs */}
                     <div className={`${(mobileNav === 'squad' || mobileNav === 'slots' || mobileNav === 'unsold' || mobileNav === 'voice') ? 'block' : 'hidden md:block'} bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 shadow-sm`}>

@@ -111,7 +111,11 @@ const SuperAdminDashboard = () => {
         };
         const onLiveViewersUpdated = (data) => {
             if (!data?.tournamentId || data.liveViewers === undefined) return;
-            setTournaments(prev => prev.map(t => String(t._id) === String(data.tournamentId) ? { ...t, liveViewers: data.liveViewers } : t));
+            setTournaments(prev => prev.map(t => String(t._id) === String(data.tournamentId) ? {
+                ...t,
+                liveViewers: data.liveViewers,
+                peakLiveViewers: Math.max(Number(t.peakLiveViewers) || 0, Number(data.peakLiveViewers) || 0, Number(data.liveViewers) || 0)
+            } : t));
         };
         socket.on('tournament_views_updated', onViewsUpdated);
         socket.on('live_viewers_updated', onLiveViewersUpdated);
@@ -1235,6 +1239,13 @@ const SuperAdminDashboard = () => {
                             <User className="w-3.5 h-3.5 text-slate-500" />
                             <span className="hidden sm:inline">Profile</span>
                         </button>
+                        <button
+                            onClick={handleLogout}
+                            className="lg:hidden p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl font-bold text-xs flex items-center gap-1.5 border border-rose-200 transition-all cursor-pointer"
+                            title="Sign Out"
+                        >
+                            <LogOut className="w-3.5 h-3.5" />
+                        </button>
                         {activeTab === 'tournaments' && (
                             <button 
                                 onClick={() => { setEditTournament(null); setShowCreateModal(true); }} 
@@ -1406,6 +1417,9 @@ const SuperAdminDashboard = () => {
                                                                 <span className="inline-flex items-center gap-1 text-[9px] font-black px-1.5 py-0.2 rounded border bg-emerald-50 text-emerald-700 border-emerald-200" title="Currently Watching Live">
                                                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                                                     {Number(t.liveViewers || 0)} Live
+                                                                </span>
+                                                                <span className="inline-flex items-center gap-1 text-[9px] font-black px-1.5 py-0.2 rounded border bg-amber-50 text-amber-800 border-amber-200" title="Highest Concurrent Live Viewers">
+                                                                    🏆 {Math.max(Number(t.peakLiveViewers || 0), Number(t.liveViewers || 0))} Peak
                                                                 </span>
                                                             </div>
                                                         </div>

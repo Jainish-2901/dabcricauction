@@ -1141,15 +1141,139 @@ const exportSlotsCSV = async (tournamentId) => {
     return [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
 };
 
+const formatAnalyticsDate = (iso) => {
+    if (!iso) return '-';
+    try {
+        return new Date(iso).toLocaleString('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    } catch {
+        return String(iso);
+    }
+};
+
+const generateAnalyticsExcelBuffer = async (tournamentId, liveViewers = 0) => {
+    const analytics = await db.getTournamentViewAnalytics(tournamentId);
+    const devices = Array.isArray(analytics?.devices) ? analytics.devices : [];
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Spectator Analytics');
+
+    const peakViewers = Math.max(Number(analytics?.peakLiveViewers) || 0, Number(liveViewers) || 0);
+    ws.addRow([`${analytics?.tournamentName || 'Tournament'} - Spectator Analytics Report`]);
+    ws.addRow([
+        `Total Opens: ${analytics?.totalViews || 0}`,
+        `Unique Devices: ${analytics?.uniqueDevices || 0}`,
+        `Live Watching: ${liveViewers || 0}`,
+        `Highest Live Viewers: ${peakViewers}`,
+        `Generated: ${new Date().toLocaleString()}`
+    ]);
+    ws.addRow([]);
+
+    const headerRow = ws.addRow(['#', 'Device Type', 'OS', 'Browser / App', 'City', 'State', 'Country', 'Location', 'Opens Count', 'First Opened', 'Last Opened']);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    headerRow.eachCell(cell => {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    });
+
+    devices.forEach((d, i) => {
+        ws.addRow([
+            i + 1,
+            d.deviceType || 'Desktop',
+            d.os || '-',
+            d.browser || '-',
+            d.city || '-',
+            d.region || '-',
+            d.country || '-',
+            d.locationLabel || 'Unknown Location',
+            Number(d.openCount) || 1,
+            formatAnalyticsDate(d.firstOpenedAt),
+            formatAnalyticsDate(d.lastOpenedAt)
+        ]);
+    });
+
+    ws.columns.forEach(col => {
+        col.width = 18;
+    });
+
+    const buffer = await wb.xlsx.writeBuffer();
+    return Buffer.from(buffer);
+};
+
+const generateAnalyticsPDFBuffer = async (tournamentId, liveViewers = 0) => {
+    const analytics = await db.getTournamentViewAnalytics(tournamentId);
+    const devices = Array.isArray(analytics?.devices) ? analytics.devices : [];
+    const doc = new jsPDF({ orientation: 'landscape' });
+
+    const peakViewers = Math.max(Number(analytics?.peakLiveViewers) || 0, Number(liveViewers) || 0);
+    doc.setFontSize(14);
+    doc.text(`${analytics?.tournamentName || 'Tournament'} - Spectator Analytics`, 14, 15);
+    doc.setFontSize(9);
+    doc.setTextColor(100);
+    doc.text(
+        `Total Opens: ${analytics?.totalViews || 0}   |   Unique Devices: ${analytics?.uniqueDevices || 0}   |   Live Now: ${liveViewers || 0}   |   Highest Live: ${peakViewers}   |   Exported: ${new Date().toLocaleString()}`,
+        14,
+        22
+    );
+
+    autoTable(doc, {
+        startY: 27,
+        head: [['#', 'Device', 'OS', 'Browser', 'City', 'State', 'Country', 'Opens', 'First Opened', 'Last Opened']],
+        body: devices.map((d, i) => [
+            i + 1,
+            d.deviceType || 'Desktop',
+            d.os || '-',
+            d.browser || '-',
+            d.city || '-',
+            d.region || '-',
+            d.country || '-',
+            `${Number(d.openCount) || 1}x`,
+            formatAnalyticsDate(d.firstOpenedAt),
+            formatAnalyticsDate(d.lastOpenedAt)
+        ]),
+        styles: { fontSize: 8 },
+        headStyles: { fillColor: [30, 41, 59] }
+    });
+
+    return Buffer.from(doc.output('arraybuffer'));
+};
+
+const exportAnalyticsCSV = async (tournamentId) => {
+    const analytics = await db.getTournamentViewAnalytics(tournamentId);
+    const devices = Array.isArray(analytics?.devices) ? analytics.devices : [];
+    const summaryLine = `Summary,Total Opens: ${analytics?.totalViews || 0},Unique Devices: ${analytics?.uniqueDevices || 0},Highest Live Viewers: ${analytics?.peakLiveViewers || 0}`;
+    const headers = ['#', 'Device Type', 'OS', 'Browser / App', 'City', 'State', 'Country', 'Location', 'Opens Count', 'First Opened', 'Last Opened'];
+    const rows = devices.map((d, i) => [
+        i + 1,
+        csvCell(d.deviceType || 'Desktop'),
+        csvCell(d.os || '-'),
+        csvCell(d.browser || '-'),
+        csvCell(d.city || '-'),
+        csvCell(d.region || '-'),
+        csvCell(d.country || '-'),
+        csvCell(d.locationLabel || 'Unknown Location'),
+        Number(d.openCount) || 1,
+        csvCell(formatAnalyticsDate(d.firstOpenedAt)),
+        csvCell(formatAnalyticsDate(d.lastOpenedAt))
+    ]);
+    return [summaryLine, headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+};
+
 module.exports = {
     generateSummaryExcelBuffer,
     generatePlayersExcelBuffer,
     generateTeamsExcelBuffer,
     generateSlotsExcelBuffer,
+    generateAnalyticsExcelBuffer,
     generateSummaryPDFBuffer,
     generatePlayersPDFBuffer,
     generateTeamsPDFBuffer,
     generateSlotsPDFBuffer,
+    generateAnalyticsPDFBuffer,
     exportTeamsCSV,
-    exportSlotsCSV
+    exportSlotsCSV,
+    exportAnalyticsCSV
 };

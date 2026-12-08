@@ -114,7 +114,7 @@ export default function AboutPage() {
                                 </div>
                                 <h3 className="text-sm font-black text-slate-900 mb-1">Gavel & Undo Rollback</h3>
                                 <p className="text-xs text-slate-800 leading-relaxed font-medium">
-                                    Master Auctioneer console with zero-loss undo bid, sale rollback, manual hammer price override, and pause/resume controls.
+                                    Master Auctioneer console with zero-loss undo bid, recent-bid sale rollback, Next Min Increment slab display, manual hammer price override, and pause/resume controls.
                                 </p>
                             </div>
 
@@ -147,7 +147,7 @@ export default function AboutPage() {
                                 </div>
                                 <h3 className="text-sm font-black text-slate-900 mb-1">Public Live Broadcast</h3>
                                 <p className="text-xs text-slate-800 leading-relaxed font-medium">
-                                    Shareable live stream URL for audience, spectators, and fans to monitor live bids, Slots/Sets, sold &amp; unsold pools, tap-to-zoom photo previews, and mobile bottom-sheet team squads on any TV or phone.
+                                    Shareable live stream URL for audience, spectators, and fans to monitor live bids, Next Min Increment, live Owner Pass &amp; City Limit Locked logs, live watching &amp; views counters, Slots/Sets, sold &amp; unsold pools, tap-to-zoom photo previews, and mobile bottom-sheet team squads on any TV or phone.
                                 </p>
                             </div>
 

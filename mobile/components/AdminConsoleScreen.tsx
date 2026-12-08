@@ -55,6 +55,7 @@ import { handleExportCSVAction } from '../lib/csvExport';
 import { sortSoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
 import { useAppTheme, useThemedStyles } from '../lib/theme';
 import SpectatorAnalyticsModal from './SpectatorAnalyticsModal';
+import { checkTeamCityLock } from '../lib/cityLimit';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from './voice/VoiceChatPanel';
 
@@ -99,6 +100,8 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
     const [lastSoldPlayer, setLastSoldPlayer] = useState<any>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [bidLogs, setBidLogs] = useState<any[]>([]);
+    const [passedTeams, setPassedTeams] = useState<any[]>([]);
+    const [totalTeamsCount, setTotalTeamsCount] = useState<number>(0);
     const [announcementModal, setAnnouncementModal] = useState<{ type: 'sold' | 'unsold'; player: any; team?: any; price?: number } | null>(null);
     const [consoleTab, setConsoleTab] = useState<'stage' | 'teams' | 'players' | 'slots' | 'unsold' | 'bids' | 'logins' | 'voice'>('stage');
     const [currentUser, setCurrentUser] = useState<any>(user || null);
@@ -215,6 +218,15 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
             showNotice(`Bidding ${state.toUpperCase()}`);
         });
 
+        socket.on('owner_passes_updated', (data: any) => {
+            if (Array.isArray(data?.passedTeams)) {
+                setPassedTeams(data.passedTeams);
+            }
+            if (data?.totalTeams !== undefined) {
+                setTotalTeamsCount(Number(data.totalTeams) || 0);
+            }
+        });
+
         socket.on('tournament_views_updated', (data: any) => {
             if (data?.tournamentId === String(tournamentId) && data.viewsCount !== undefined) {
                 setTournament((prev: any) => prev ? { ...prev, viewsCount: data.viewsCount } : prev);
@@ -285,6 +297,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                 });
             }
             setCountdownTimer(null);
+            setPassedTeams([]);
             showNotice(`Sold ${data.player?.name} to ${data.team?.name || 'Winner'}!`);
             handleNextPlayer();
         });
@@ -295,7 +308,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
             }
         });
 
-        socket.on('player_unsold', (data: { player: any }) => {
+        socket.on('player_unsold', (data: { player: any; autoUnsoldByAllPass?: boolean }) => {
             const unsoldP = data?.player || currentPlayer;
             if (unsoldP) {
                 setPlayers(prev => prev.map(p => (p._id === unsoldP._id || (p as any).id === unsoldP._id) ? { ...p, status: 'unsold' } : p));
@@ -305,7 +318,10 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                 });
             }
             setCountdownTimer(null);
-            showNotice(`${unsoldP?.name || 'Player'} marked as Unsold.`);
+            setPassedTeams([]);
+            showNotice(data?.autoUnsoldByAllPass
+                ? `All owners passed! ${unsoldP?.name || 'Player'} automatically Unsold.`
+                : `${unsoldP?.name || 'Player'} marked as Unsold.`);
             handleNextPlayer();
         });
 
@@ -327,16 +343,18 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
             showNotice(data.message || 'Last bid was erased.');
         });
 
-        socket.on('sale_rolled_back', (data: { player: any }) => {
+        socket.on('sale_rolled_back', (data: { player: any; leadTeam?: any }) => {
             fetchTournament();
             fetchAuctionData();
             if (data?.player) {
                 setCurrentPlayer(data.player);
                 setCurrentBid(data.player.currentBid || data.player.basePrice);
-                setLeadTeam(data.player.currentLeadTeamId);
+                setLeadTeam(data.leadTeam || data.player.currentLeadTeamId || null);
+                if (data.player._id) fetchBidsForPlayer(data.player._id);
             }
+            setPassedTeams([]);
             setLastSoldPlayer(null);
-            showNotice(`Sale rolled back! Reopened ${data.player?.name}.`);
+            showNotice(`Sale rolled back! Reopened ${data.player?.name} at current bid.`);
         });
 
         socket.on('unsold_reopened_to_slot', (data: any) => {
@@ -390,6 +408,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
         return () => {
             socket.off('bid_update');
             socket.off('bidding_state_changed');
+            socket.off('owner_passes_updated');
             socket.off('tournament_views_updated');
             socket.off('live_viewers_updated');
             socket.off('slot_changed');
@@ -882,8 +901,21 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
         socket.emit('undo_last_bid', { tournamentId, playerId: currentPlayer._id });
     };
 
+    const getMostRecentSoldPlayer = (list: any[] = []) => {
+        const soldNonCaptains = list.filter(
+            p => p.status === 'sold' && !p.isCaptain && !String(p._id || '').startsWith('pl_cap_') && !String(p._id || '').startsWith('owner_cap_')
+        );
+        const pool = soldNonCaptains.length > 0 ? soldNonCaptains : list.filter(p => p.status === 'sold');
+        if (pool.length === 0) return null;
+        return [...pool].sort((a, b) => {
+            const aTime = new Date(a?.soldAt || a?.stats?.soldAt || a?.updatedAt || 0).getTime();
+            const bTime = new Date(b?.soldAt || b?.stats?.soldAt || b?.updatedAt || 0).getTime();
+            return bTime - aTime;
+        })[0] || null;
+    };
+
     const handleRollbackSale = () => {
-        const target = lastSoldPlayer || players.find(p => p.status === 'sold');
+        const target = lastSoldPlayer || getMostRecentSoldPlayer(players);
         if (!target) {
             toast.info('Notice', 'No recently sold player to rollback.');
             return;
@@ -1521,7 +1553,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                             </TouchableOpacity>
                         </View>
                         {teams.map(t => {
-                            const tPlayers = players.filter(p => p.soldToTeamId === t._id || p.soldToTeamId === (t as any).id);
+                            const tPlayers = players.filter(p => (p.soldToTeamId === t._id || p.soldToTeamId === (t as any).id || (t.players && t.players.includes(p._id))) && p.status === 'sold');
                             const hasCap = t.isOwnerCaptain && !tPlayers.some(p => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
                             const squadCount = tPlayers.length + (hasCap ? 1 : 0);
                             return (
@@ -1958,6 +1990,11 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                             ) : (
                                 <Text style={styles.noBidText}>Awaiting bids from owners...</Text>
                             )}
+                            <View style={{ marginTop: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: isDark ? '#1e293b' : '#ffffff', borderWidth: 1, borderColor: colors.border }}>
+                                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textSecondary }}>
+                                    Next Min Increment: <Text style={{ color: '#2563eb', fontWeight: '900' }}>+₹{formatAmount(dynamicInc)}</Text> (Rule Configured)
+                                </Text>
+                            </View>
 
                             {(currentBid > (currentPlayer.basePrice || 0) || leadTeam || bidLogs.length > 0) && (
                                 <TouchableOpacity style={styles.undoButton} onPress={handleUndoBid}>
@@ -2043,6 +2080,72 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                         <TouchableOpacity style={styles.pickNextBtn} onPress={handleNextPlayer}>
                             <Text style={styles.pickNextBtnText}>Select Next In Queue</Text>
                         </TouchableOpacity>
+                    </View>
+                )}
+
+                {/* Active Player City Limit Locked Teams */}
+                {currentPlayer && (() => {
+                    const lockedTeams = (Array.isArray(teams) ? teams : [])
+                        .map((t: any) => ({ team: t, lock: checkTeamCityLock({ team: t, players, player: currentPlayer, tournament }) }))
+                        .filter((x: any) => x.lock.locked);
+                    if (lockedTeams.length === 0) return null;
+                    return (
+                        <View style={[styles.teamsCard, { marginBottom: 12, backgroundColor: isDark ? '#2a1215' : '#fff1f2', borderColor: isDark ? '#9f1239' : '#fecdd3' }]}>
+                            <View style={styles.teamsHeaderRow}>
+                                <Text style={[styles.teamsTitle, { color: isDark ? '#fda4af' : '#be123c' }]}>
+                                    🔒 City Limit Locked ({lockedTeams[0].lock.city})
+                                </Text>
+                                <Text style={{ fontSize: 11, fontWeight: '900', color: isDark ? '#fda4af' : '#be123c' }}>
+                                    Max {lockedTeams[0].lock.limit} / Team
+                                </Text>
+                            </View>
+                            <View style={{ gap: 6 }}>
+                                {lockedTeams.map(({ team: t, lock }: any, i: number) => (
+                                    <Text key={t._id || i} style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#fecdd3' : '#881337' }}>
+                                        • {t.name}{t.captainName ? ` (${t.captainName})` : ''}: {lock.count}/{lock.limit} players from {lock.city} (Cannot bid)
+                                    </Text>
+                                ))}
+                            </View>
+                        </View>
+                    );
+                })()}
+
+                {/* Active Player Owner Pass Log (Only while player is active) */}
+                {currentPlayer && (
+                    <View style={[styles.teamsCard, { marginBottom: 12, backgroundColor: isDark ? '#1c1917' : '#fffbeb', borderColor: isDark ? '#78350f' : '#fde68a' }]}>
+                        <View style={styles.teamsHeaderRow}>
+                            <Text style={[styles.teamsTitle, { color: isDark ? '#fbbf24' : '#92400e' }]}>
+                                ⏭️ Owner Pass Log
+                            </Text>
+                            <Text style={{ fontSize: 11, fontWeight: '900', color: isDark ? '#fbbf24' : '#b45309' }}>
+                                {passedTeams.length} / {totalTeamsCount || teams.length} Passed
+                            </Text>
+                        </View>
+                        {passedTeams.length === 0 ? (
+                            <Text style={{ fontSize: 11, color: isDark ? '#d6d3d1' : '#92400e', fontStyle: 'italic' }}>
+                                No owners passed on {currentPlayer.name} yet.
+                            </Text>
+                        ) : (
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                                {passedTeams.map((pt: any, i: number) => (
+                                    <View
+                                        key={pt.teamId || i}
+                                        style={{
+                                            paddingHorizontal: 10,
+                                            paddingVertical: 5,
+                                            borderRadius: 10,
+                                            backgroundColor: colors.card,
+                                            borderWidth: 1,
+                                            borderColor: isDark ? '#78350f' : '#fcd34d'
+                                        }}
+                                    >
+                                        <Text style={{ fontSize: 11, fontWeight: '800', color: colors.text }}>
+                                            #{i + 1} {pt.ownerName ? `${pt.teamName} (${pt.ownerName})` : pt.teamName}
+                                        </Text>
+                                    </View>
+                                ))}
+                            </View>
+                        )}
                     </View>
                 )}
 
@@ -2137,7 +2240,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                     </View>
 
                     {teams.map(t => {
-                        const tPlayers = players.filter(p => p.soldToTeamId === t._id || p.soldToTeamId === (t as any).id);
+                        const tPlayers = players.filter(p => (p.soldToTeamId === t._id || p.soldToTeamId === (t as any).id || (t.players && t.players.includes(p._id))) && p.status === 'sold');
                         const hasCap = t.isOwnerCaptain && !tPlayers.some(p => p.isCaptain || String(p._id || '').startsWith('pl_cap_') || String(p._id || '').startsWith('owner_cap_'));
                         const squadCount = tPlayers.length + (hasCap ? 1 : 0);
                         return (
@@ -2618,7 +2721,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                         <View style={{ flex: 1, marginLeft: 10 }}>
                                             <Text style={styles.squadModalTitle}>{viewingTeam.name}</Text>
                                             <Text style={styles.squadModalSub}>
-                                                Purse: ₹{viewingTeam.budget - (viewingTeam.spent || 0)} {largeUnit} • Spent: ₹{viewingTeam.spent || 0} {largeUnit}
+                                                Purse: ₹{Number(((Number(viewingTeam.budget) || 0) - (Number(viewingTeam.spent) || 0)).toFixed(2))} {largeUnit} • Spent: ₹{Number((Number(viewingTeam.spent) || 0).toFixed(2))} {largeUnit}
                                             </Text>
                                         </View>
                                     </View>
@@ -2991,127 +3094,130 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                 paddingTop: 6,
                 paddingBottom: Platform.OS === 'ios' ? 14 : 8,
             }}>
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ paddingHorizontal: 6, gap: 4, flexGrow: 1, justifyContent: 'space-between' }}
-                >
+                <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, width: '100%' }}>
                     <TouchableOpacity
                         style={{
-                            minWidth: 52,
+                            flex: 1,
+                            minWidth: 0,
                             alignItems: 'center',
                             justifyContent: 'center',
                             paddingVertical: 6,
-                            paddingHorizontal: 6,
-                            borderRadius: 12,
+                            paddingHorizontal: 2,
+                            borderRadius: 10,
                             backgroundColor: consoleTab === 'stage' ? colors.tabActiveBg : 'transparent',
                         }}
                         onPress={() => setConsoleTab('stage')}
                     >
                         <Gavel size={16} color={consoleTab === 'stage' ? '#2563eb' : colors.textMuted} />
-                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'stage' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                        <Text style={{ fontSize: 8.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'stage' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
                             Stage
                         </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                         style={{
-                            minWidth: 52,
+                            flex: 1,
+                            minWidth: 0,
                             alignItems: 'center',
                             justifyContent: 'center',
                             paddingVertical: 6,
-                            paddingHorizontal: 6,
-                            borderRadius: 12,
+                            paddingHorizontal: 2,
+                            borderRadius: 10,
                             backgroundColor: consoleTab === 'teams' ? colors.tabActiveBg : 'transparent',
                         }}
                         onPress={() => setConsoleTab('teams')}
                     >
                         <Shield size={16} color={consoleTab === 'teams' ? '#2563eb' : colors.textMuted} />
-                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'teams' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                        <Text style={{ fontSize: 8.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'teams' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
                             Teams
                         </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                         style={{
-                            minWidth: 52,
+                            flex: 1,
+                            minWidth: 0,
                             alignItems: 'center',
                             justifyContent: 'center',
                             paddingVertical: 6,
-                            paddingHorizontal: 6,
-                            borderRadius: 12,
+                            paddingHorizontal: 2,
+                            borderRadius: 10,
                             backgroundColor: consoleTab === 'players' ? colors.tabActiveBg : 'transparent',
                         }}
                         onPress={() => setConsoleTab('players')}
                     >
                         <Users size={16} color={consoleTab === 'players' ? '#2563eb' : colors.textMuted} />
-                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'players' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                        <Text style={{ fontSize: 8.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'players' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
                             Players
                         </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                         style={{
-                            minWidth: 52,
+                            flex: 1,
+                            minWidth: 0,
                             alignItems: 'center',
                             justifyContent: 'center',
                             paddingVertical: 6,
-                            paddingHorizontal: 6,
-                            borderRadius: 12,
+                            paddingHorizontal: 2,
+                            borderRadius: 10,
                             backgroundColor: consoleTab === 'slots' ? (isDark ? '#2e1065' : '#f3e8ff') : 'transparent',
                         }}
                         onPress={() => setConsoleTab('slots')}
                     >
                         <Layers size={16} color={consoleTab === 'slots' ? '#7c3aed' : colors.textMuted} />
-                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'slots' ? '#7c3aed' : colors.textMuted }} numberOfLines={1}>
+                        <Text style={{ fontSize: 8.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'slots' ? '#7c3aed' : colors.textMuted }} numberOfLines={1}>
                             Slots
                         </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                         style={{
-                            minWidth: 52,
+                            flex: 1,
+                            minWidth: 0,
                             alignItems: 'center',
                             justifyContent: 'center',
                             paddingVertical: 6,
-                            paddingHorizontal: 6,
-                            borderRadius: 12,
+                            paddingHorizontal: 2,
+                            borderRadius: 10,
                             backgroundColor: consoleTab === 'unsold' ? (isDark ? '#451a03' : '#fef3c7') : 'transparent',
                         }}
                         onPress={() => setConsoleTab('unsold')}
                     >
                         <RotateCcw size={16} color={consoleTab === 'unsold' ? '#d97706' : colors.textMuted} />
-                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'unsold' ? '#d97706' : colors.textMuted }} numberOfLines={1}>
+                        <Text style={{ fontSize: 8.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'unsold' ? '#d97706' : colors.textMuted }} numberOfLines={1}>
                             Unsold
                         </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                         style={{
-                            minWidth: 52,
+                            flex: 1,
+                            minWidth: 0,
                             alignItems: 'center',
                             justifyContent: 'center',
                             paddingVertical: 6,
-                            paddingHorizontal: 6,
-                            borderRadius: 12,
+                            paddingHorizontal: 2,
+                            borderRadius: 10,
                             backgroundColor: consoleTab === 'bids' ? colors.tabActiveBg : 'transparent',
                         }}
                         onPress={() => setConsoleTab('bids')}
                     >
                         <TrendingUp size={16} color={consoleTab === 'bids' ? '#2563eb' : colors.textMuted} />
-                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'bids' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
+                        <Text style={{ fontSize: 8.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'bids' ? '#2563eb' : colors.textMuted }} numberOfLines={1}>
                             Bids
                         </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                         style={{
-                            minWidth: 52,
+                            flex: 1,
+                            minWidth: 0,
                             alignItems: 'center',
                             justifyContent: 'center',
                             paddingVertical: 6,
-                            paddingHorizontal: 6,
-                            borderRadius: 12,
+                            paddingHorizontal: 2,
+                            borderRadius: 10,
                             backgroundColor: consoleTab === 'logins' ? (isDark ? '#1e1b4b' : '#eef2ff') : 'transparent',
                         }}
                         onPress={() => {
@@ -3120,19 +3226,20 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                         }}
                     >
                         <KeyRound size={16} color={consoleTab === 'logins' ? '#4f46e5' : colors.textMuted} />
-                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'logins' ? '#4f46e5' : colors.textMuted }} numberOfLines={1}>
+                        <Text style={{ fontSize: 8.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'logins' ? '#4f46e5' : colors.textMuted }} numberOfLines={1}>
                             Logins
                         </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                         style={{
-                            minWidth: 52,
+                            flex: 1,
+                            minWidth: 0,
                             alignItems: 'center',
                             justifyContent: 'center',
                             paddingVertical: 6,
-                            paddingHorizontal: 6,
-                            borderRadius: 12,
+                            paddingHorizontal: 2,
+                            borderRadius: 10,
                             backgroundColor: consoleTab === 'voice' ? (isDark ? '#064e3b' : '#ecfdf5') : 'transparent',
                             position: 'relative',
                         }}
@@ -3142,11 +3249,11 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                             <View style={{ position: 'absolute', top: 4, right: 10, width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981' }} />
                         )}
                         <Mic size={16} color={consoleTab === 'voice' ? '#059669' : voice.isJoined ? '#059669' : colors.textMuted} />
-                        <Text style={{ fontSize: 9.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'voice' ? '#059669' : voice.isJoined ? '#059669' : colors.textMuted }} numberOfLines={1}>
+                        <Text style={{ fontSize: 8.5, fontWeight: '800', marginTop: 3, color: consoleTab === 'voice' ? '#059669' : voice.isJoined ? '#059669' : colors.textMuted }} numberOfLines={1}>
                             Voice
                         </Text>
                     </TouchableOpacity>
-                </ScrollView>
+                </View>
             </View>
             <SpectatorAnalyticsModal
                 visible={showViewsAnalytics}
@@ -3565,6 +3672,8 @@ const rawStyles: any = {
     },
     badgeRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
         gap: 6,
     },
     categoryBadge: {

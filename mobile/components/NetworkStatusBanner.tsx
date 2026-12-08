@@ -91,7 +91,8 @@ const NetworkStatusBanner: React.FC = () => {
                 top: topOffset,
                 left: 16,
                 right: 16,
-                zIndex: 9999,
+                zIndex: 99999,
+                elevation: 999,
                 alignItems: 'center',
             }}
         >

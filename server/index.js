@@ -6,6 +6,7 @@ const dotenv = require('dotenv');
 const { createServer } = require('http');
 const { Server } = require("socket.io");
 const db = require('./services/dbService');
+const { checkTeamCityLock } = require('./utils/cityLimit');
 const supabase = require('./config/supabase');
 const registerVoiceHandlers = require('./voice/voiceSocket');
 
@@ -225,15 +226,36 @@ const getLiveViewerCount = (tournamentId) => {
     if (!tournamentId) return 0;
     return io.sockets.adapter.rooms.get(String(tournamentId))?.size || 0;
 };
-const broadcastLiveViewers = (tournamentId) => {
+const broadcastLiveViewers = async (tournamentId) => {
     if (!tournamentId) return;
+    const tId = String(tournamentId);
+    const liveViewers = getLiveViewerCount(tId);
+    let peakLiveViewers = liveViewers;
+    try {
+        const updatedPeak = await db.updatePeakLiveViewers(tId, liveViewers);
+        peakLiveViewers = Math.max(liveViewers, Number(updatedPeak) || 0);
+    } catch (_) {}
     io.emit('live_viewers_updated', {
-        tournamentId: String(tournamentId),
-        liveViewers: getLiveViewerCount(tournamentId)
+        tournamentId: tId,
+        liveViewers,
+        peakLiveViewers
     });
 };
 // Per-tournament async mutex to serialize bids, sales, and timer expirations
 const tournamentLocks = new Map();
+// Active-player owner pass tracking: Map<`${tournamentId}::${playerId}`, Map<teamId, passEntry>>
+const activePlayerPasses = new Map();
+const getPassKey = (tournamentId, playerId) => `${String(tournamentId)}::${String(playerId)}`;
+const getPassedTeamsForPlayer = (tournamentId, playerId) => {
+    if (!tournamentId || !playerId) return [];
+    const passMap = activePlayerPasses.get(getPassKey(tournamentId, playerId));
+    if (!passMap) return [];
+    return Array.from(passMap.values()).sort((a, b) => new Date(a.passedAt) - new Date(b.passedAt));
+};
+const clearPassedTeamsForPlayer = (tournamentId, playerId) => {
+    if (!tournamentId || !playerId) return;
+    activePlayerPasses.delete(getPassKey(tournamentId, playerId));
+};
 const withTournamentLock = async (tournamentId, fn) => {
     const key = String(tournamentId || 'global');
     const prev = tournamentLocks.get(key) || Promise.resolve();
@@ -386,6 +408,19 @@ io.on('connection', (socket) => {
             });
         }
         broadcastLiveViewers(tId);
+        // Sync any active-player owner pass list to newly joined socket
+        db.getTournamentById(tId).then(async (t) => {
+            if (t?.currentBiddingPlayerId) {
+                const passedTeams = getPassedTeamsForPlayer(tId, t.currentBiddingPlayerId);
+                const teams = await db.getTeamsByTournament(tId);
+                socket.emit('owner_passes_updated', {
+                    tournamentId: tId,
+                    playerId: String(t.currentBiddingPlayerId),
+                    passedTeams,
+                    totalTeams: Array.isArray(teams) ? teams.length : 0
+                });
+            }
+        }).catch(() => {});
     });
 
     socket.on('get_room_presence', ({ tournamentId } = {}, callback) => {
@@ -529,6 +564,15 @@ io.on('connection', (socket) => {
                     return;
                 }
 
+                // Prevent bidding if this owner already passed on the current active player
+                const passMap = activePlayerPasses.get(getPassKey(tournamentId, playerId));
+                if (passMap && passMap.has(String(teamId))) {
+                    socket.emit('bid_error', {
+                        message: 'You have already passed on this player.'
+                    });
+                    return;
+                }
+
                 const team = await db.getTeamById(teamId);
 
                 // Squad limit check: Enforce Admin-fixed squad size limit
@@ -541,6 +585,18 @@ io.on('connection', (socket) => {
                             message: `${team.name} has reached the maximum squad limit of ${maxSquadLimit} players fixed by admin!`
                         });
                         return;
+                    }
+
+                    // Per-City Player Limit check (Captain + Acquired Squad from same city)
+                    if (Number(tournament?.maxPlayersPerCity) > 0) {
+                        const allPlayers = await db.getPlayersByTournament(tournamentId);
+                        const cityLock = checkTeamCityLock({ team, players: allPlayers, player, tournament });
+                        if (cityLock.locked) {
+                            socket.emit('bid_error', {
+                                message: `${cityLock.city} ના ${cityLock.count} players તમારા squad માં already add થઈ ગયા છે (Limit: ${cityLock.limit}). આ player પર bid કરી શકાશે નહીં.`
+                            });
+                            return;
+                        }
                     }
                 }
 
@@ -583,6 +639,19 @@ io.on('connection', (socket) => {
                     timestamp: bidTimestamp,
                     bidId: bidLog._id
                 });
+
+                // If this team had previously passed on the active player, remove them from the pass log
+                const existingPassMap = activePlayerPasses.get(getPassKey(tournamentId, playerId));
+                if (existingPassMap && existingPassMap.has(String(teamId))) {
+                    existingPassMap.delete(String(teamId));
+                    const updatedPasses = getPassedTeamsForPlayer(tournamentId, playerId);
+                    const allTeams = await db.getTeamsByTournament(tournamentId);
+                    io.to(tournamentId).emit('owner_pass_update', {
+                        playerId,
+                        passedTeams: updatedPasses,
+                        totalTeams: allTeams.length
+                    });
+                }
             });
         } catch (e) {
             console.error('place_bid error:', e);
@@ -653,9 +722,87 @@ io.on('connection', (socket) => {
             player.current_bid = player.currentBid;
             await db.updatePlayer(playerId, player);
 
+            clearPassedTeamsForPlayer(tournamentId, playerId);
             io.to(tournamentId).emit('player_unsold', { player });
         } catch (e) {
             console.error('mark_unsold error:', e);
+        }
+    });
+
+    // Owner clicks "Pass" on the currently active player; if all owners pass with 0 bids, auto-unsold!
+    socket.on('owner_pass_player', async ({ tournamentId, playerId, teamId, ownerName } = {}) => {
+        try {
+            if (!tournamentId || !playerId || !teamId) return;
+            await withTournamentLock(tournamentId, async () => {
+                const player = await db.getPlayerById(playerId);
+                if (!player || player.status === 'sold' || player.status === 'unsold') return;
+
+                if (player.currentLeadTeamId && String(player.currentLeadTeamId) === String(teamId)) {
+                    socket.emit('bid_error', { message: 'Leading bidder cannot pass on this player.' });
+                    return;
+                }
+
+                const [team, allTeams, allUsers] = await Promise.all([
+                    db.getTeamById(teamId),
+                    db.getTeamsByTournament(tournamentId),
+                    db.getUsersByTournament(tournamentId)
+                ]);
+                if (!team) return;
+
+                const matchedOwner = (Array.isArray(allUsers) ? allUsers : []).find(
+                    u => String(u.teamId) === String(teamId) && (u.role || '').toLowerCase() === 'team_owner'
+                );
+                const resolvedOwnerName = String(
+                    ownerName || matchedOwner?.name || matchedOwner?.username || team.captainName || ''
+                ).trim();
+
+                const key = getPassKey(tournamentId, playerId);
+                if (!activePlayerPasses.has(key)) {
+                    activePlayerPasses.set(key, new Map());
+                }
+                const passMap = activePlayerPasses.get(key);
+                if (!passMap.has(String(teamId))) {
+                    passMap.set(String(teamId), {
+                        teamId: String(teamId),
+                        teamName: team.name || 'Team',
+                        ownerName: resolvedOwnerName,
+                        shortName: team.shortName || (team.name || 'TM').substring(0, 3).toUpperCase(),
+                        logo: team.logo || '',
+                        passedAt: new Date().toISOString()
+                    });
+                }
+
+                const passedTeams = getPassedTeamsForPlayer(tournamentId, playerId);
+                const totalTeams = Array.isArray(allTeams) ? allTeams.length : 0;
+
+                io.to(String(tournamentId)).emit('owner_passes_updated', {
+                    tournamentId: String(tournamentId),
+                    playerId: String(playerId),
+                    passedTeams,
+                    totalTeams
+                });
+
+                // If ALL owners passed and NO bid was placed, automatically mark player as Unsold
+                if (!player.currentLeadTeamId && totalTeams > 0 && passedTeams.length >= totalTeams) {
+                    if (finalBidTimers[tournamentId]) {
+                        clearInterval(finalBidTimers[tournamentId].interval);
+                        delete finalBidTimers[tournamentId];
+                    }
+                    player.status = 'unsold';
+                    player.currentLeadTeamId = null;
+                    player.currentBid = Number(player.basePrice) || 0;
+                    player.current_bid = player.currentBid;
+                    await db.updatePlayer(playerId, player);
+                    clearPassedTeamsForPlayer(tournamentId, playerId);
+
+                    io.to(String(tournamentId)).emit('player_unsold', {
+                        player,
+                        autoUnsoldByAllPass: true
+                    });
+                }
+            });
+        } catch (e) {
+            console.error('owner_pass_player error:', e);
         }
     });
 
@@ -722,27 +869,38 @@ io.on('connection', (socket) => {
             if (!player || player.status !== 'sold') return;
 
             const soldTeamId = player.soldToTeamId;
-            const soldPrice = Number(player.soldPrice || player.currentBid || player.basePrice) || 0;
+            const soldPrice = Number(player.soldPrice || player.sold_price || player.currentBid || player.basePrice) || 0;
+            let leadTeamObj = null;
 
             if (soldTeamId) {
                 const team = await db.getTeamById(soldTeamId);
                 if (team) {
-                    const refundInCrores = Number((soldPrice / 100).toFixed(2));
-                    team.spent = Number(Math.max(0, (team.spent || 0) - refundInCrores).toFixed(2));
+                    const refundInLargeUnit = Number((soldPrice / 100).toFixed(2));
+                    team.spent = Number(Math.max(0, (team.spent || 0) - refundInLargeUnit).toFixed(2));
                     team.players = (team.players || []).filter(p => p !== playerId);
                     await db.updateTeam(team._id, team);
+                    leadTeamObj = team;
                     io.to(tournamentId).emit('team_updated', { team });
                 }
             }
 
             player.status = 'bidding';
+            player.currentBid = soldPrice;
+            player.current_bid = soldPrice;
+            player.currentLeadTeamId = soldTeamId || null;
             player.soldToTeamId = null;
             player.soldToTeamName = null;
             player.soldPrice = 0;
             await db.updatePlayer(playerId, player);
 
+            if (tournamentId) {
+                await db.updateTournament(tournamentId, { currentBiddingPlayerId: playerId });
+                clearPassedTeamsForPlayer(tournamentId, playerId);
+            }
+
             io.to(tournamentId).emit('sale_rolled_back', {
                 player,
+                leadTeam: leadTeamObj,
                 refundedTeamId: soldTeamId,
                 refundedAmount: soldPrice
             });
@@ -881,9 +1039,18 @@ io.on('connection', (socket) => {
                         player.currentBid = Number(player.basePrice) || 0;
                         player.current_bid = player.currentBid;
                         player.currentLeadTeamId = null;
+                        clearPassedTeamsForPlayer(tournamentId, playerId);
                     }
                     await db.updatePlayer(playerId, player);
                 }
+                const passedTeams = getPassedTeamsForPlayer(tournamentId, playerId);
+                const allTeams = await db.getTeamsByTournament(tournamentId);
+                io.to(tournamentId).emit('owner_passes_updated', {
+                    tournamentId: String(tournamentId),
+                    playerId: String(playerId),
+                    passedTeams,
+                    totalTeams: Array.isArray(allTeams) ? allTeams.length : 0
+                });
                 if (statusChanged && updatedT) {
                     io.to(tournamentId).emit('auction_status_changed', {
                         status: updatedT.status,
@@ -909,7 +1076,7 @@ io.on('connection', (socket) => {
 
             let targetPlayerId = playerId;
             if (!targetPlayerId) {
-                const allPlayers = await db.getPlayers(tournamentId);
+                const allPlayers = await db.getPlayersByTournament(tournamentId);
                 const activeP = (allPlayers || []).find(p => p.status === 'pending');
                 if (activeP) targetPlayerId = activeP._id;
             }

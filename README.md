@@ -24,6 +24,8 @@
 - **Multi-Tenant Organizer Workspaces & Isolation**:
   - Each organizer account (e.g. `@jainish_dabgar`, `@dcb_auction_admin`) has a completely isolated workspace. Tournaments, teams, players, and live auctions belong strictly to their creator, preserved permanently across server hydration and cold boots with metadata tags `[CREATOR:<userId>]`.
   - Dedicated **Organizer Profile & Security Management** (`/profile`) allowing live updates to organization names, display profiles, contact numbers, and password resets.
+- **Per-City Player Acquiring Lock (Per Team)**:
+  - Configurable in Tournament Create / Edit & Action Hub (`Unlimited` by default, or any limit from `1` up to `Squad Size Limit`). Counts both retained captains and bought squad players from the same city, automatically locking bidding on the server and showing live **City Limit Locked** alerts across Auctioneer, Owner, Member, and Public Spectator consoles once teams hit the city cap.
 - **Dual Currency & Budget Scales**:
   - **Lakhs to Crores (`L_TO_CR`)**: Designed for mega IPL-scale tournaments with purse in Crores (`Cr`) and increments in Lakhs (`L`). Unit selectors strictly show `['L', 'Cr']`.
   - **Thousands to Lakhs (`K_TO_L`)**: Designed for local club, box cricket, and village/corporate tournaments with purse in Lakhs (`L`) and increments in Thousands (`K`). Unit selectors strictly show `['K', 'L']`.
@@ -45,7 +47,9 @@
 - **Step-by-Step Erase Last Bid (Undo Recent Bid)**: If a bid is misclicked or accidentally placed, the auctioneer can erase only the single most recent bid from the round's bidding history (e.g., 20k → 50k → 70k → 90k, clicking undo erases only 90k back to 70k) rather than wiping out the entire round.
 - **Zero-Loss Undo & Rollback Engine**:
   - Reverts misclicked or invalid bids to previous bidder and amount.
-  - Rollback completed sales: refunds team purse in Postgres, removes player from winning roster, restores player to active bidding, and alerts all rooms.
+  - Rollback completed sales: refunds team purse in Postgres, removes player from winning roster, restores player to active bidding **at the recent sold bid & leading team** so bidding can seamlessly continue, and alerts all rooms.
+- **Owner "Pass Player" & Auto-Unsold + Live Logs**:
+  - Team Owners can click **Pass** on any active player and can still place a bid anytime (bidding automatically removes their team/owner from the pass log); if all owners pass with zero bids placed, the player is automatically marked Unsold. Live **Owner Pass Log** (`Team + Owner Name`) and **`Next Min Increment: +₹... (Rule Configured)`** badge are displayed across Auctioneer, Owner, Member, and Public Spectator consoles on both Web and Mobile.
 - **Direct Owner & Captain Priority Integration**: Team captains and direct owner-captains are always pinned at the top (#1) of acquired squad lists with crown emblems, with their retention fees correctly computed in team spent and remaining purse calculations.
 
 ### 🔄 Squad & Pool Lifecycle Management

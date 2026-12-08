@@ -17,7 +17,8 @@ import {
     Layers,
     Trash2,
     Trophy,
-    Flag
+    Flag,
+    MapPin
 } from 'lucide-react';
 import toast from '../lib/toast';
 
@@ -94,7 +95,7 @@ const TournamentHubModal = ({
                         </span>
                         <h2 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">{tournament.name}</h2>
                         <p className="text-[11px] text-slate-500 font-semibold mt-0.5">
-                            Mode: <span className="text-slate-800 capitalize font-bold">{tournament.auctionType?.replace('_', ' ') || 'Classic'}</span> • Max Squad: {tournament.squadSizeLimit || 25}
+                            Mode: <span className="text-slate-800 capitalize font-bold">{tournament.auctionType?.replace('_', ' ') || 'Classic'}</span> • Max Squad: {tournament.squadSizeLimit || 25} • Per City: <span className="text-indigo-700 font-bold">{tournament.maxPlayersPerCity ? `${tournament.maxPlayersPerCity}` : 'Unlimited'}</span>
                         </p>
                     </div>
 
@@ -269,6 +270,73 @@ const TournamentHubModal = ({
                                 <p className="text-[10px] text-slate-400">Define player pools</p>
                             </div>
                         </button>
+                    </div>
+
+                    {/* 5b. Per-City Player Limit Quick Config */}
+                    <div className="p-3.5 bg-indigo-50/60 border border-indigo-200 rounded-2xl space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                <MapPin className="w-4 h-4 text-indigo-600 shrink-0" />
+                                <div>
+                                    <h4 className="font-extrabold text-xs text-slate-900">Per-City Player Limit (Per Team)</h4>
+                                    <p className="text-[10px] text-slate-500">Max players from same city (1 - {tournament.squadSizeLimit || 25}) or Unlimited</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={async () => {
+                                    try {
+                                        await axios.put(`/api/tournaments/${tournament._id}`, { maxPlayersPerCity: null });
+                                        tournament.maxPlayersPerCity = null;
+                                        toast.success('Per-City limit set to Unlimited');
+                                    } catch {
+                                        toast.error('Failed to update city limit');
+                                    }
+                                }}
+                                className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition-all ${
+                                    !tournament.maxPlayersPerCity
+                                        ? 'bg-indigo-600 text-white border-indigo-600'
+                                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                                }`}
+                            >
+                                Unlimited
+                            </button>
+                            <input
+                                type="number"
+                                min="1"
+                                max={tournament.squadSizeLimit || 25}
+                                defaultValue={tournament.maxPlayersPerCity || ''}
+                                key={`hub-city-${tournament._id}-${tournament.maxPlayersPerCity || 'unlim'}`}
+                                id={`hub-city-input-${tournament._id}`}
+                                placeholder={`1 - ${tournament.squadSizeLimit || 25}`}
+                                className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-black text-slate-900 focus:outline-none focus:border-indigo-600"
+                            />
+                            <button
+                                type="button"
+                                onClick={async () => {
+                                    const el = document.getElementById(`hub-city-input-${tournament._id}`);
+                                    const raw = el?.value?.trim();
+                                    const squadCap = Number(tournament.squadSizeLimit) || 25;
+                                    const val = raw ? Number(raw) : null;
+                                    if (val !== null && (isNaN(val) || val < 1 || val > squadCap)) {
+                                        toast.warning(`Enter a value between 1 and ${squadCap}`);
+                                        return;
+                                    }
+                                    try {
+                                        await axios.put(`/api/tournaments/${tournament._id}`, { maxPlayersPerCity: val });
+                                        tournament.maxPlayersPerCity = val;
+                                        toast.success(val ? `Per-City limit set to ${val} players` : 'Per-City limit set to Unlimited');
+                                    } catch {
+                                        toast.error('Failed to save city limit');
+                                    }
+                                }}
+                                className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black cursor-pointer"
+                            >
+                                Save
+                            </button>
+                        </div>
                     </div>
 
                     {/* 6. Auction Final Completion Toggle */}

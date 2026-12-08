@@ -1,13 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Lock, ArrowLeft, Shield, User, LogIn, Trophy, Eye, EyeOff, AlertCircle, Sparkles, Key } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, getDashboardPath } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
 import { supabase } from '../lib/supabase';
 
 const LoginPage = () => {
     const navigate = useNavigate();
-    const { login } = useAuth();
+    const { user, login } = useAuth();
+
+    useEffect(() => {
+        if (user) {
+            navigate(getDashboardPath(user), { replace: true });
+        }
+    }, [user, navigate]);
 
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
