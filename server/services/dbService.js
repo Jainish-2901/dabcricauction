@@ -1615,7 +1615,38 @@ const db = {
         if (!Array.isArray(state.viewLogs)) state.viewLogs = [];
         const now = new Date().toISOString();
         const visitorKey = String(logInfo.visitorKey || `${id}::unknown`);
-        const existingIdx = state.viewLogs.findIndex(v => v.visitorKey === visitorKey);
+        let existingIdx = state.viewLogs.findIndex(v => v.visitorKey === visitorKey);
+
+        // If not in local_db (e.g. after Render restart), check Supabase first so we never overwrite history
+        if (existingIdx === -1 && supabase) {
+            try {
+                const { data: existingSupa } = await supabase
+                    .from('tournament_view_logs')
+                    .select('*')
+                    .eq('_id', visitorKey)
+                    .maybeSingle();
+                if (existingSupa) {
+                    state.viewLogs.push({
+                        _id: existingSupa._id,
+                        visitorKey: existingSupa.visitor_key || existingSupa._id,
+                        tournamentId: existingSupa.tournament_id,
+                        deviceType: existingSupa.device_type || 'Desktop',
+                        os: existingSupa.os || 'Unknown OS',
+                        browser: existingSupa.browser || 'Unknown Browser',
+                        deviceLabel: existingSupa.device_label || 'Unknown Device',
+                        city: existingSupa.city || '',
+                        region: existingSupa.region || '',
+                        country: existingSupa.country || '',
+                        locationLabel: existingSupa.location_label || 'Unknown Location',
+                        ip: existingSupa.ip_address || '',
+                        openCount: Number(existingSupa.open_count) || 1,
+                        firstOpenedAt: existingSupa.first_opened_at || now,
+                        lastOpenedAt: existingSupa.last_opened_at || now
+                    });
+                    existingIdx = state.viewLogs.length - 1;
+                }
+            } catch (_) {}
+        }
 
         let entry;
         if (existingIdx !== -1) {
@@ -1696,7 +1727,8 @@ const db = {
                     .from('tournament_view_logs')
                     .select('*')
                     .eq('tournament_id', String(id))
-                    .order('last_opened_at', { ascending: false });
+                    .order('last_opened_at', { ascending: false })
+                    .limit(5000);
                 if (!error && Array.isArray(data) && data.length > 0) {
                     const merged = new Map();
                     logs.forEach(l => merged.set(l._id || l.visitorKey, l));
