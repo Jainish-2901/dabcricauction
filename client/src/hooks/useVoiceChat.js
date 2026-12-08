@@ -45,6 +45,7 @@ export function useVoiceChat({ tournamentId, user }) {
     const broadcastProcessorRef = useRef(null);
     const broadcastSilentGainRef = useRef(null);
     const broadcastSeqRef = useRef(0);
+    const broadcastLastVoiceAtRef = useRef(0);
     const isPublicBroadcastingRef = useRef(false);
     const audioContextRef = useRef(null);
     const analyserIntervalRef = useRef(null);
@@ -196,6 +197,20 @@ export function useVoiceChat({ tournamentId, user }) {
             processor.onaudioprocess = (event) => {
                 if (!isPublicBroadcastingRef.current) return;
                 const input = event.inputBuffer.getChannelData(0);
+                let peak = 0;
+                for (let i = 0; i < input.length; i += 4) {
+                    const a = input[i] < 0 ? -input[i] : input[i];
+                    if (a > peak) peak = a;
+                    if (peak > 0.005) break;
+                }
+                const nowMs = Date.now();
+                if (peak > 0.005) {
+                    broadcastLastVoiceAtRef.current = nowMs;
+                }
+                // Silence Gate (VAD): skip sending packets after 500ms of silence to save 60-80% server bandwidth
+                if (nowMs - broadcastLastVoiceAtRef.current > 500) {
+                    return;
+                }
                 const ratio = ctx.sampleRate / targetRate;
                 const outLen = Math.floor(input.length / ratio);
                 if (outLen <= 0) return;
