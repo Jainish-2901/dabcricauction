@@ -143,7 +143,7 @@ export default function DownloadPage() {
                                     </div>
                                 </div>
                                 <p className="text-[11px] text-slate-100 leading-relaxed font-medium">
-                                    SuperAdmin tournament &amp; Per-City limit configuration, persistent session &amp; mobile logout, drag-and-drop Slot reordering, Multi-Tab Excel &amp; PDF Export Center, Live Voice Room moderation, Auctioneer master gavel, transparent Owner Pass &amp; City Lock logs across Owner, Member &amp; Public views, and Next Min Increment display.
+                                    SuperAdmin tournament &amp; Per-City limit configuration, persistent session &amp; mobile logout, drag-and-drop Slot reordering, Multi-Tab Excel &amp; PDF Export Center, Live Voice Room moderation with Real-Time Public Audio Broadcast, Auctioneer master gavel, transparent Owner Pass &amp; City Lock logs across Owner, Member &amp; Public views, and Next Min Increment display.
                                 </p>
                             </div>
 

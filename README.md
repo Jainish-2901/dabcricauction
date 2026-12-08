@@ -60,8 +60,9 @@
 - **Injury Replacement & Recovery Window**: Dedicated injury replacement system with automatic purse adjustment (refund injured player's price, debit replacement player's fee) and 1-click recovery back to the unsold pool.
 - **Live Bid & Transfer Audit Ledger**: Real-time bid logs (`bids` table) and complete trade/injury audit history (`transfers` table) with instant Supabase persistence.
 
-### 🎙️ Live Audio-Only WebRTC Voice Room (v1.4.0)
+### 🎙️ Live Audio-Only WebRTC Voice Room & Public Broadcast (v1.4.0)
 - **Cross-Platform Real-Time Voice Chat**: Admins on the React Web Console, Team Owners, and Tournament Members/Viewers (`viewer`) on Web or the Android Mobile App can join the same tournament voice room and talk live while bidding runs uninterrupted.
+- **Public Live Voice Broadcast (Web Listen-Only)**: Admins/Auctioneers on Web can toggle **`Broadcast to Public`** inside the Voice Room to stream mixed real-time `16kHz` audio to Web Public Spectators (zero mic permission, zero room join, lightweight relay). Spectators get an instant **Listen Live** join pop-up and a persistent header audio toggle.
 - **Audio-Only P2P Mesh with Dynamic TURN Relay**: Privacy-first WebRTC audio mesh (`echoCancellation`, `noiseSuppression`, `autoGainControl`) using existing Socket.IO rooms for signaling and server-injected Metered India TURN relay fallback for seamless Web ↔ Mobile connectivity across different networks.
 - **Admin & Auctioneer Moderation**: Per-participant Mute/Unmute, 1-click **Mute All / Unmute All**, and strict separation of personal mute vs. admin-enforced mute (**"Muted by Admin"**).
 - **Raise Hand Queue & Speaking Indicators**: Real-time synchronized Raise/Lower Hand queue, light-theme participant square cards with live speaking waveforms, smart device badges (`Android`, `iOS`, `Tablet`, `Laptop`, `App`), and native Android **Speakerphone / Earpiece** routing (`AudioRouter`).

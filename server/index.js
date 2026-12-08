@@ -256,6 +256,8 @@ const clearPassedTeamsForPlayer = (tournamentId, playerId) => {
     if (!tournamentId || !playerId) return;
     activePlayerPasses.delete(getPassKey(tournamentId, playerId));
 };
+// Active public audio broadcast per tournament (relays 1 mixed Opus stream to Web spectators)
+const activeVoiceBroadcasts = new Map();
 const withTournamentLock = async (tournamentId, fn) => {
     const key = String(tournamentId || 'global');
     const prev = tournamentLocks.get(key) || Promise.resolve();
@@ -408,6 +410,15 @@ io.on('connection', (socket) => {
             });
         }
         broadcastLiveViewers(tId);
+        // Sync active public voice broadcast status to newly joined socket
+        const activeBroadcast = activeVoiceBroadcasts.get(tId);
+        if (activeBroadcast?.active) {
+            socket.emit('voice_broadcast_status', {
+                active: true,
+                broadcasterName: activeBroadcast.broadcasterName,
+                mimeType: activeBroadcast.mimeType
+            });
+        }
         // Sync any active-player owner pass list to newly joined socket
         db.getTournamentById(tId).then(async (t) => {
             if (t?.currentBiddingPlayerId) {
@@ -1194,7 +1205,72 @@ io.on('connection', (socket) => {
         }
     });
 
+    socket.on('voice_broadcast_start', ({ tournamentId, mimeType, broadcasterName } = {}) => {
+        if (!tournamentId) return;
+        const tId = String(tournamentId);
+        const info = {
+            active: true,
+            broadcasterSocketId: socket.id,
+            broadcasterName: broadcasterName || 'Auctioneer',
+            mimeType: mimeType || 'audio/webm;codecs=opus',
+            initChunk: null
+        };
+        activeVoiceBroadcasts.set(tId, info);
+        io.to(tId).emit('voice_broadcast_status', {
+            active: true,
+            broadcasterName: info.broadcasterName,
+            mimeType: info.mimeType
+        });
+    });
+
+    socket.on('voice_broadcast_stop', ({ tournamentId } = {}) => {
+        if (!tournamentId) return;
+        const tId = String(tournamentId);
+        const existing = activeVoiceBroadcasts.get(tId);
+        if (existing && existing.broadcasterSocketId === socket.id) {
+            activeVoiceBroadcasts.delete(tId);
+            io.to(tId).emit('voice_broadcast_status', { active: false });
+        }
+    });
+
+    socket.on('voice_broadcast_chunk', ({ tournamentId, chunk, sampleRate, seq } = {}) => {
+        if (!tournamentId || !chunk) return;
+        const tId = String(tournamentId);
+        const existing = activeVoiceBroadcasts.get(tId);
+        if (!existing || existing.broadcasterSocketId !== socket.id) return;
+        io.to(`voice_broadcast_${tId}`).emit('voice_broadcast_chunk', {
+            chunk,
+            sampleRate: sampleRate || 16000,
+            seq
+        });
+    });
+
+    socket.on('voice_broadcast_join', ({ tournamentId } = {}) => {
+        if (!tournamentId) return;
+        const tId = String(tournamentId);
+        socket.join(`voice_broadcast_${tId}`);
+        const existing = activeVoiceBroadcasts.get(tId);
+        if (existing?.active) {
+            socket.emit('voice_broadcast_status', {
+                active: true,
+                broadcasterName: existing.broadcasterName,
+                mimeType: existing.mimeType
+            });
+        }
+    });
+
+    socket.on('voice_broadcast_leave', ({ tournamentId } = {}) => {
+        if (!tournamentId) return;
+        socket.leave(`voice_broadcast_${String(tournamentId)}`);
+    });
+
     socket.on('disconnect', () => {
+        for (const [bTid, bInfo] of activeVoiceBroadcasts.entries()) {
+            if (bInfo.broadcasterSocketId === socket.id) {
+                activeVoiceBroadcasts.delete(bTid);
+                io.to(bTid).emit('voice_broadcast_status', { active: false });
+            }
+        }
         socketBidCooldown.delete(socket.id);
         const tId = socket.data?.auctionRoom;
         if (tId) {
@@ -1203,6 +1279,15 @@ io.on('connection', (socket) => {
                 broadcastRoomPresence(tId);
             }
             broadcastLiveViewers(tId);
+        // Sync active public voice broadcast status to newly joined socket
+        const activeBroadcast = activeVoiceBroadcasts.get(tId);
+        if (activeBroadcast?.active) {
+            socket.emit('voice_broadcast_status', {
+                active: true,
+                broadcasterName: activeBroadcast.broadcasterName,
+                mimeType: activeBroadcast.mimeType
+            });
+        }
         } else {
             for (const [roomId, roomMap] of auctionRoomPresence.entries()) {
                 if (roomMap.delete(socket.id)) {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { PhoneCall, PhoneOff, Hand, VolumeX, Volume2, ShieldAlert } from 'lucide-react';
+import { PhoneCall, PhoneOff, Hand, VolumeX, Volume2, ShieldAlert, Radio } from 'lucide-react';
 import VoiceConnectionStatus from './VoiceConnectionStatus';
 import MicrophoneButton from './MicrophoneButton';
 import VoiceParticipantsList from './VoiceParticipantsList';
@@ -27,7 +27,9 @@ const VoiceChatPanel = ({
         unmuteParticipant,
         muteAll,
         unmuteAll,
-        lowerParticipantHand
+        lowerParticipantHand,
+        isPublicBroadcasting,
+        togglePublicBroadcast
     } = voice;
 
     // Raised hand queue ordered by handRaisedAt
@@ -108,6 +110,21 @@ const VoiceChatPanel = ({
                             <Volume2 className="w-3.5 h-3.5" />
                             Unmute All
                         </button>
+                        {togglePublicBroadcast && (
+                            <button
+                                type="button"
+                                onClick={togglePublicBroadcast}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-black cursor-pointer transition-all ${
+                                    isPublicBroadcasting
+                                        ? 'bg-blue-600 border-blue-600 text-white shadow-xs animate-pulse'
+                                        : 'bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700'
+                                }`}
+                                title="Stream Voice Room audio to Public Spectator Portal"
+                            >
+                                <Radio className="w-3.5 h-3.5" />
+                                {isPublicBroadcasting ? 'Live to Public (ON)' : 'Broadcast to Public'}
+                            </button>
+                        )}
                     </div>
                 </div>
             )}

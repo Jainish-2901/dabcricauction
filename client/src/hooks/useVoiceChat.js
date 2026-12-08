@@ -32,11 +32,20 @@ export function useVoiceChat({ tournamentId, user }) {
     const [isSpeaking, setIsSpeaking] = useState(false);
     const [micPermissionDenied, setMicPermissionDenied] = useState(false);
     const [moderatorNotice, setModeratorNotice] = useState(null);
+    const [isPublicBroadcasting, setIsPublicBroadcasting] = useState(false);
 
     const localStreamRef = useRef(null);
     const peerConnectionsRef = useRef(new Map()); // Map<remoteSocketId, RTCPeerConnection>
     const pendingCandidatesRef = useRef(new Map()); // Map<remoteSocketId, RTCIceCandidateInit[]>
     const remoteAudioRefs = useRef(new Map()); // Map<remoteSocketId, HTMLAudioElement>
+    const remoteStreamsRef = useRef(new Map()); // Map<remoteSocketId, MediaStream>
+    const broadcastCtxRef = useRef(null);
+    const broadcastDestRef = useRef(null);
+    const broadcastSourcesRef = useRef(new Map());
+    const broadcastProcessorRef = useRef(null);
+    const broadcastSilentGainRef = useRef(null);
+    const broadcastSeqRef = useRef(0);
+    const isPublicBroadcastingRef = useRef(false);
     const audioContextRef = useRef(null);
     const analyserIntervalRef = useRef(null);
     const isJoinedRef = useRef(false);
@@ -89,7 +98,135 @@ export function useVoiceChat({ tournamentId, user }) {
             }
             remoteAudioRefs.current.delete(remoteSocketId);
         }
+        remoteStreamsRef.current.delete(remoteSocketId);
+        const bSrc = broadcastSourcesRef.current.get(remoteSocketId);
+        if (bSrc) {
+            try { bSrc.disconnect(); } catch {}
+            broadcastSourcesRef.current.delete(remoteSocketId);
+        }
     }, []);
+
+    const attachStreamToBroadcast = useCallback((key, stream) => {
+        if (!isPublicBroadcastingRef.current || !broadcastCtxRef.current || !broadcastDestRef.current || !stream) return;
+        if (broadcastSourcesRef.current.has(key)) return;
+        try {
+            if (stream.getAudioTracks().length === 0) return;
+            const src = broadcastCtxRef.current.createMediaStreamSource(stream);
+            src.connect(broadcastDestRef.current);
+            broadcastSourcesRef.current.set(key, src);
+        } catch {
+            // ignore audio routing errors
+        }
+    }, []);
+
+    const stopPublicBroadcast = useCallback(() => {
+        if (broadcastProcessorRef.current) {
+            try {
+                broadcastProcessorRef.current.onaudioprocess = null;
+                broadcastProcessorRef.current.disconnect();
+            } catch {}
+            broadcastProcessorRef.current = null;
+        }
+        if (broadcastSilentGainRef.current) {
+            try { broadcastSilentGainRef.current.disconnect(); } catch {}
+            broadcastSilentGainRef.current = null;
+        }
+        for (const src of broadcastSourcesRef.current.values()) {
+            try { src.disconnect(); } catch {}
+        }
+        broadcastSourcesRef.current.clear();
+        if (broadcastCtxRef.current) {
+            try { broadcastCtxRef.current.close(); } catch {}
+            broadcastCtxRef.current = null;
+        }
+        broadcastDestRef.current = null;
+        if (isPublicBroadcastingRef.current && tournamentId) {
+            socket.emit('voice_broadcast_stop', { tournamentId });
+        }
+        isPublicBroadcastingRef.current = false;
+        setIsPublicBroadcasting(false);
+    }, [tournamentId]);
+
+    const startPublicBroadcast = useCallback(async () => {
+        if (!isJoinedRef.current || !tournamentId) return;
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            let ctx;
+            try {
+                ctx = new AudioCtx({ sampleRate: 16000 });
+            } catch {
+                ctx = new AudioCtx();
+            }
+            if (ctx.state === 'suspended') await ctx.resume();
+
+            const mixGain = ctx.createGain();
+            mixGain.gain.value = 1.0;
+
+            const targetRate = 16000;
+            const bufferSize = ctx.sampleRate <= 24000 ? 2048 : 4096;
+            const processor = ctx.createScriptProcessor(bufferSize, 1, 1);
+            const silentGain = ctx.createGain();
+            silentGain.gain.value = 0;
+
+            mixGain.connect(processor);
+            processor.connect(silentGain);
+            silentGain.connect(ctx.destination);
+
+            broadcastCtxRef.current = ctx;
+            broadcastDestRef.current = mixGain;
+            broadcastProcessorRef.current = processor;
+            broadcastSilentGainRef.current = silentGain;
+            isPublicBroadcastingRef.current = true;
+
+            if (localStreamRef.current) {
+                attachStreamToBroadcast('local', localStreamRef.current);
+            }
+            for (const [sid, rStream] of remoteStreamsRef.current.entries()) {
+                attachStreamToBroadcast(sid, rStream);
+            }
+
+            broadcastSeqRef.current = 0;
+            socket.emit('voice_broadcast_start', {
+                tournamentId,
+                mimeType: 'audio/pcm;rate=16000',
+                broadcasterName: user?.name || user?.username || 'Auctioneer'
+            });
+
+            processor.onaudioprocess = (event) => {
+                if (!isPublicBroadcastingRef.current) return;
+                const input = event.inputBuffer.getChannelData(0);
+                const ratio = ctx.sampleRate / targetRate;
+                const outLen = Math.floor(input.length / ratio);
+                if (outLen <= 0) return;
+                const pcm16 = new Int16Array(outLen);
+                for (let i = 0; i < outLen; i++) {
+                    const idx = Math.min(input.length - 1, Math.floor(i * ratio));
+                    const s = Math.max(-1, Math.min(1, input[idx]));
+                    pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+                }
+                socket.emit('voice_broadcast_chunk', {
+                    tournamentId,
+                    chunk: pcm16.buffer,
+                    sampleRate: targetRate,
+                    seq: broadcastSeqRef.current++
+                });
+            };
+
+            setIsPublicBroadcasting(true);
+        } catch (err) {
+            console.warn('Public voice broadcast start error:', err);
+            stopPublicBroadcast();
+        }
+    }, [tournamentId, user, attachStreamToBroadcast, stopPublicBroadcast]);
+
+    const togglePublicBroadcast = useCallback(() => {
+        if (isPublicBroadcastingRef.current) {
+            stopPublicBroadcast();
+        } else {
+            startPublicBroadcast();
+        }
+    }, [startPublicBroadcast, stopPublicBroadcast]);
 
     const stopLocalAudioAnalysis = useCallback(() => {
         if (analyserIntervalRef.current) {
@@ -209,6 +346,8 @@ export function useVoiceChat({ tournamentId, user }) {
         pc.ontrack = (event) => {
             const [remoteStream] = event.streams;
             if (!remoteStream) return;
+            remoteStreamsRef.current.set(remoteSocketId, remoteStream);
+            attachStreamToBroadcast(remoteSocketId, remoteStream);
             let audioEl = remoteAudioRefs.current.get(remoteSocketId);
             if (!audioEl) {
                 audioEl = document.createElement('audio');
@@ -365,6 +504,7 @@ export function useVoiceChat({ tournamentId, user }) {
     }, [tournamentId, user, syncLocalTrackEnabled, startLocalAudioAnalysis, cleanupAllMediaAndPeers, createPeerConnection]);
 
     const leaveVoiceRoom = useCallback(() => {
+        stopPublicBroadcast();
         if (isJoinedRef.current) {
             socket.emit('voice:leave');
         }
@@ -697,6 +837,7 @@ export function useVoiceChat({ tournamentId, user }) {
         isSpeaking,
         micPermissionDenied,
         moderatorNotice,
+        isPublicBroadcasting,
         joinVoiceRoom,
         leaveVoiceRoom,
         toggleMic,
@@ -705,6 +846,7 @@ export function useVoiceChat({ tournamentId, user }) {
         unmuteParticipant,
         muteAll,
         unmuteAll,
-        lowerParticipantHand
+        lowerParticipantHand,
+        togglePublicBroadcast
     };
 }

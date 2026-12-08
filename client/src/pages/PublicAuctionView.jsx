@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { 
     User, ArrowLeft, ArrowUp, ArrowDown, Trophy, Clock, Timer, Coffee, Radio, Shield, 
-    AlertCircle, Sparkles, Layers, Users, Wallet, ChevronRight, X, ExternalLink, Crown, Search, RotateCcw, Gavel, CheckCircle2, Eye
+    AlertCircle, Sparkles, Layers, Users, Wallet, ChevronRight, X, ExternalLink, Crown, Search, RotateCcw, Gavel, CheckCircle2, Eye, Volume2, VolumeX
 } from 'lucide-react';
 import socket from '../socket';
 import { getBudgetUnits, getBidIncrement } from '../utils/currency';
@@ -55,6 +55,96 @@ const PublicAuctionView = () => {
     const [passedTeams, setPassedTeams] = useState([]);
     const [totalTeamsCount, setTotalTeamsCount] = useState(0);
 
+    // Public Live Voice Broadcast (Listen-Only Web Audio)
+    const [voiceBroadcastActive, setVoiceBroadcastActive] = useState(false);
+    const [voiceBroadcasterName, setVoiceBroadcasterName] = useState('Auctioneer');
+    const [isListeningVoice, setIsListeningVoice] = useState(false);
+    const [showVoicePromptModal, setShowVoicePromptModal] = useState(false);
+    const voicePromptShownRef = useRef(false);
+    const listenerCtxRef = useRef(null);
+    const nextPlayTimeRef = useRef(0);
+    const isListeningRef = useRef(false);
+
+    const cleanupBroadcastPlayer = () => {
+        nextPlayTimeRef.current = 0;
+        if (listenerCtxRef.current) {
+            try {
+                listenerCtxRef.current.close();
+            } catch {}
+            listenerCtxRef.current = null;
+        }
+    };
+
+    const schedulePcmPacket = (rawChunk, sampleRate = 16000) => {
+        const ctx = listenerCtxRef.current;
+        if (!ctx || !isListeningRef.current || !rawChunk) return;
+        if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+        }
+        let ab;
+        if (rawChunk instanceof ArrayBuffer) {
+            ab = rawChunk;
+        } else if (ArrayBuffer.isView(rawChunk)) {
+            ab = rawChunk.buffer.slice(rawChunk.byteOffset, rawChunk.byteOffset + rawChunk.byteLength);
+        } else if (rawChunk.data) {
+            const u8 = new Uint8Array(rawChunk.data);
+            ab = u8.buffer;
+        } else {
+            return;
+        }
+        const int16 = new Int16Array(ab);
+        if (int16.length === 0) return;
+
+        const float32 = new Float32Array(int16.length);
+        for (let i = 0; i < int16.length; i++) {
+            float32[i] = int16[i] / 32768;
+        }
+
+        const audioBuf = ctx.createBuffer(1, float32.length, sampleRate);
+        audioBuf.copyToChannel(float32, 0);
+
+        const src = ctx.createBufferSource();
+        src.buffer = audioBuf;
+        src.connect(ctx.destination);
+
+        const now = ctx.currentTime;
+        if (nextPlayTimeRef.current < now || nextPlayTimeRef.current - now > 0.5) {
+            // Keep tight ~80ms real-time buffer without drift
+            nextPlayTimeRef.current = now + 0.08;
+        }
+        src.start(nextPlayTimeRef.current);
+        nextPlayTimeRef.current += audioBuf.duration;
+    };
+
+    const startListeningVoice = async () => {
+        cleanupBroadcastPlayer();
+        const AudioCtx = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
+        if (AudioCtx) {
+            try {
+                const ctx = new AudioCtx({ sampleRate: 16000 });
+                if (ctx.state === 'suspended') await ctx.resume();
+                listenerCtxRef.current = ctx;
+            } catch {
+                try {
+                    const ctx = new AudioCtx();
+                    if (ctx.state === 'suspended') await ctx.resume();
+                    listenerCtxRef.current = ctx;
+                } catch {}
+            }
+        }
+        isListeningRef.current = true;
+        setIsListeningVoice(true);
+        setShowVoicePromptModal(false);
+        socket.emit('voice_broadcast_join', { tournamentId });
+    };
+
+    const stopListeningVoice = () => {
+        isListeningRef.current = false;
+        setIsListeningVoice(false);
+        socket.emit('voice_broadcast_leave', { tournamentId });
+        cleanupBroadcastPlayer();
+    };
+
     // Navigation and modals
     const [activeTab, setActiveTab] = useState('live'); // 'live' | 'teams' | 'slots' | 'sold' | 'unsold'
     const [selectedSlotFilter, setSelectedSlotFilter] = useState('all');
@@ -100,10 +190,7 @@ const PublicAuctionView = () => {
                 })
                 .catch(() => {});
         }
-        socket.on('connect', handleConnect);
-        if (socket.connected) {
-            handleConnect();
-        }
+        // Listeners are attached below before invoking handleConnect()
 
         socket.on('auction_state', (data) => {
             if (Array.isArray(data?.passedTeams)) {
@@ -311,7 +398,42 @@ const PublicAuctionView = () => {
             }
         });
 
+        socket.on('voice_broadcast_status', (data) => {
+            const active = Boolean(data?.active);
+            setVoiceBroadcastActive(active);
+            if (data?.broadcasterName) setVoiceBroadcasterName(data.broadcasterName);
+            if (active && !voicePromptShownRef.current && !isListeningRef.current) {
+                voicePromptShownRef.current = true;
+                setShowVoicePromptModal(true);
+            }
+            if (!active) {
+                setShowVoicePromptModal(false);
+                if (isListeningRef.current) {
+                    isListeningRef.current = false;
+                    setIsListeningVoice(false);
+                    cleanupBroadcastPlayer();
+                }
+            }
+        });
+
+        const handleAudioPacket = (data) => {
+            if (!isListeningRef.current || !data?.chunk) return;
+            schedulePcmPacket(data.chunk, data.sampleRate || 16000);
+        };
+
+        socket.on('voice_broadcast_chunk', handleAudioPacket);
+
+        socket.on('connect', handleConnect);
+        if (socket.connected) {
+            handleConnect();
+        }
+
         return () => {
+            socket.off('connect', handleConnect);
+            stopListeningVoice();
+            socket.off('voice_broadcast_status');
+            socket.off('voice_broadcast_init');
+            socket.off('voice_broadcast_chunk');
             socket.off('auction_state');
             socket.off('owner_pass_update');
             socket.off('player_passed');
@@ -438,13 +560,13 @@ const PublicAuctionView = () => {
                 {/* Mobile Header Layout (Full-width texts without truncation) */}
                 <div className="flex flex-col gap-2.5 md:hidden w-full">
                     <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex items-center gap-2 shrink-0">
                             <Link to="/" className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-600 transition-colors shrink-0">
                                 <ArrowLeft className="w-4 h-4" />
                             </Link>
-                            <SafeImage src="/logo.png" alt="Dab Cric Auction" previewable={true} previewTitle="Dab Cric Auction" className="w-11 h-11 rounded-xl object-contain bg-white border border-slate-200 p-1 shadow-sm shrink-0" />
+                            <SafeImage src="/logo.png" alt="Dab Cric Auction" previewable={true} previewTitle="Dab Cric Auction" className="w-10 h-10 rounded-xl object-contain bg-white border border-slate-200 p-1 shadow-sm shrink-0" />
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center justify-end gap-1.5 flex-wrap">
                             <button
                                 onClick={async () => {
                                     setIsRefreshing(true);
@@ -460,24 +582,49 @@ const PublicAuctionView = () => {
                             >
                                 <RotateCcw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
                             </button>
-                            <div className="flex items-center gap-1 px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-full whitespace-nowrap" title="Total Spectator Views">
-                                <Eye className="w-3 h-3 text-slate-600" />
-                                <span className="text-slate-700 font-mono text-[10px] font-bold tabular-nums">
-                                    {Number(tournament.viewsCount || 0).toLocaleString()} Views
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-1 px-2 py-1 bg-emerald-50 border border-emerald-200 rounded-full whitespace-nowrap" title="Currently Watching Live">
-                                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-                                <span className="text-emerald-700 font-mono text-[10px] font-bold tabular-nums">
-                                    {Number(tournament.liveViewers || 0)} Watching
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-1 px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-full">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (isListeningVoice) {
+                                        stopListeningVoice();
+                                    } else if (voiceBroadcastActive) {
+                                        startListeningVoice();
+                                    } else {
+                                        setShowVoicePromptModal(true);
+                                    }
+                                }}
+                                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-[10px] font-black transition-all cursor-pointer whitespace-nowrap ${
+                                    isListeningVoice
+                                        ? 'bg-blue-600 border-blue-600 text-white shadow-xs animate-pulse'
+                                        : voiceBroadcastActive
+                                        ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100 animate-pulse'
+                                        : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200'
+                                }`}
+                                title={isListeningVoice ? 'Mute Live Voice Audio' : voiceBroadcastActive ? 'Listen to Live Voice Room' : 'Live Voice Broadcast Status'}
+                            >
+                                {isListeningVoice ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3" />}
+                                <span>{isListeningVoice ? 'Audio ON' : voiceBroadcastActive ? 'Listen' : 'Audio Off'}</span>
+                            </button>
+                            <div className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 border border-emerald-200 rounded-full shrink-0">
                                 <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
                                 <span className="text-emerald-700 font-mono text-[10px] font-bold uppercase">
                                     {isConnected ? 'LIVE' : '...'}
                                 </span>
                             </div>
+                        </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
+                        <div className="flex items-center gap-1 px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-full whitespace-nowrap" title="Total Spectator Views">
+                            <Eye className="w-3 h-3 text-slate-600" />
+                            <span className="text-slate-700 font-mono text-[10px] font-bold tabular-nums">
+                                {Number(tournament.viewsCount || 0).toLocaleString()} Views
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-1 px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-full whitespace-nowrap" title="Currently Watching Live">
+                            <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+                            <span className="text-emerald-700 font-mono text-[10px] font-bold tabular-nums">
+                                {Number(tournament.liveViewers || 0)} Watching
+                            </span>
                         </div>
                     </div>
                     <div className="pt-2 border-t border-slate-100 text-center flex flex-col items-center gap-1">
@@ -589,6 +736,29 @@ const PublicAuctionView = () => {
                             {Number(tournament.liveViewers || 0)} Watching
                         </span>
                     </div>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            if (isListeningVoice) {
+                                stopListeningVoice();
+                            } else if (voiceBroadcastActive) {
+                                startListeningVoice();
+                            } else {
+                                setShowVoicePromptModal(true);
+                            }
+                        }}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                            isListeningVoice
+                                ? 'bg-blue-600 border-blue-600 text-white shadow-xs animate-pulse'
+                                : voiceBroadcastActive
+                                ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100 animate-pulse'
+                                : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200'
+                        }`}
+                        title={isListeningVoice ? 'Mute Live Voice Room Audio' : voiceBroadcastActive ? 'Listen to Live Voice Room Audio' : 'Live Voice Broadcast Status'}
+                    >
+                        {isListeningVoice ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                        <span>{isListeningVoice ? 'Live Audio ON' : voiceBroadcastActive ? 'Listen Live Audio' : 'Voice Audio Off'}</span>
+                    </button>
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200 rounded-full whitespace-nowrap">
                         <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
                         <span className="text-emerald-700 font-mono text-xs font-bold tracking-wider uppercase">
@@ -2036,6 +2206,59 @@ const PublicAuctionView = () => {
             >
                 {isScrolledDown ? <ArrowUp className="w-4 h-4" /> : <ArrowDown className="w-4 h-4" />}
             </button>
+
+            {/* Live Voice Broadcast Join Prompt Modal */}
+            {showVoicePromptModal && (
+                <div className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-white border border-slate-200 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center space-y-4">
+                        <div className={`w-14 h-14 mx-auto rounded-2xl border flex items-center justify-center ${
+                            voiceBroadcastActive
+                                ? 'bg-blue-50 border-blue-200 text-blue-600'
+                                : 'bg-slate-100 border-slate-200 text-slate-500'
+                        }`}>
+                            {voiceBroadcastActive ? <Volume2 className="w-7 h-7 animate-pulse" /> : <VolumeX className="w-7 h-7" />}
+                        </div>
+                        <div>
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-black uppercase tracking-wider mb-2 ${
+                                voiceBroadcastActive
+                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                    : 'bg-slate-100 border-slate-200 text-slate-600'
+                            }`}>
+                                <span className={`w-1.5 h-1.5 rounded-full ${voiceBroadcastActive ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+                                {voiceBroadcastActive ? 'Live Voice Room Active' : 'Broadcast Not Started Yet'}
+                            </span>
+                            <h3 className="text-lg font-black text-slate-900">
+                                {voiceBroadcastActive ? 'Live Auction વાતો સાંભળવી છે?' : 'Live Voice Broadcast હજુ બંધ છે'}
+                            </h3>
+                            <p className="text-xs text-slate-600 font-medium mt-1.5 leading-relaxed">
+                                {voiceBroadcastActive
+                                    ? `${voiceBroadcasterName} અને ટીમ owners વચ્ચેની live auction વાતો તમારા device પર સાંભળવા નીચેના બટન પર click કરો.`
+                                    : 'Admin / Auctioneer Voice Room માં જઈને "Broadcast to Public" ON કરશે એટલે તરત જ તમને અહીં Live અવાજ સંભળાશે.'}
+                            </p>
+                        </div>
+                        <div className="flex flex-col gap-2 pt-1">
+                            {voiceBroadcastActive && (
+                                <button
+                                    type="button"
+                                    onClick={startListeningVoice}
+                                    className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 cursor-pointer transition-all active:scale-98"
+                                >
+                                    <Volume2 className="w-4 h-4" />
+                                    <span>હા, Live સાંભળવું છે (Listen Live)</span>
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => setShowVoicePromptModal(false)}
+                                className="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-all"
+                            >
+                                <VolumeX className="w-4 h-4" />
+                                <span>{voiceBroadcastActive ? 'ના, Silent રાખો' : 'OK, સમજી ગયો'}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

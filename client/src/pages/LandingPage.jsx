@@ -207,7 +207,7 @@ const LandingPage = () => {
                             color: 'bg-violet-50 text-violet-600 border-violet-100',
                             title: 'Public Live Spectator Stream',
                             subtitle: 'Zero Login Required',
-                            desc: 'Public viewing portal for fans, audience, and community members. Features live bid ticker, Next Min Increment badge, live Owner Pass & City Limit Locked logs, Slots/Sets explorer, sold & unsold boards, tap-to-zoom photo previews, mobile bottom-sheet team squads, and live view & watching counters.'
+                            desc: 'Public viewing portal for fans, audience, and community members. Features live bid ticker, Real-Time Live Voice Room Broadcast (Join Pop-up & Header Audio Toggle), Next Min Increment badge, live Owner Pass & City Limit Locked logs, Slots/Sets explorer, sold & unsold boards, tap-to-zoom photo previews, mobile bottom-sheet team squads, and live view & watching counters.'
                         },
                         {
                             icon: UserCheck,
