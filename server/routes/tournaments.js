@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { requireSuperAdmin } = require('../middleware/authMiddleware');
 const {
     createTournament,
     getTournaments,
@@ -17,6 +18,7 @@ const {
     getTournamentSlots,
     createTournamentSlot,
     updateTournamentSlot,
+    reorderTournamentSlots,
     deleteTournamentSlot,
     assignPlayersToTournamentSlot,
     reorderTournamentSlotPlayers,
@@ -49,22 +51,23 @@ router.get('/:id', getTournamentById);
 router.post('/:id/view', recordTournamentView);
 router.get('/:id/views-analytics', getTournamentViewsAnalytics);
 router.put('/:id', updateTournament);
-router.delete('/:id', deleteTournament);
+router.delete('/:id', requireSuperAdmin, deleteTournament);
 
 // Tournament Credentials Management (Admin assigns Auctioneer & Team Owners with full CRUD)
 router.get('/:id/credentials', getTournamentCredentials);
 router.post('/:id/credentials', setTournamentCredentials);
 router.post('/:id/credentials/add', addTournamentCredential);
 router.put('/:id/credentials/:userId', updateTournamentCredential);
-router.delete('/:id/credentials/:userId', deleteTournamentCredential);
+router.delete('/:id/credentials/:userId', requireSuperAdmin, deleteTournamentCredential);
 
 // Slots / Sets Management
 router.post('/:id/reopen-unsold', reopenUnsoldPlayersToSlot);
 router.post('/:id/slots/reopen-unsold', reopenUnsoldPlayersToSlot);
 router.get('/:id/slots', getTournamentSlots);
 router.post('/:id/slots', createTournamentSlot);
+router.put('/:id/slots/reorder', reorderTournamentSlots);
 router.put('/:id/slots/:slotId', updateTournamentSlot);
-router.delete('/:id/slots/:slotId', deleteTournamentSlot);
+router.delete('/:id/slots/:slotId', requireSuperAdmin, deleteTournamentSlot);
 router.post('/:id/slots/:slotId/assign-players', assignPlayersToTournamentSlot);
 router.put('/:id/slots/:slotId/reorder', reorderTournamentSlotPlayers);
 

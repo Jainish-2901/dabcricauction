@@ -37,9 +37,11 @@
   - **Players & Captains City Field**: Full `City / Town` tracking across self-registration, player/owner modals, live auction consoles, public spectator portal, and CSV/Excel/PDF exports.
   - **Career Stats with Economy**: Clean `Matches`, `Runs`, `Wickets`, and `Economy` (supporting decimal values like `0.001`) across all forms, cards, and exports.
   - **Decimal Bid Increments**: Supports float/decimal bid increments (e.g. `7.5 K`) alongside `K`, `L`, and `Cr` unit slabs.
-  - **2-in-1 Slot Excel & CSV Manager + Drag-and-Drop Reordering**: Download a `.xlsx` Slot Assignment template with live Excel dropdowns (`SlotName` with manual creation + `PlayerName` with `VLOOKUP` auto-fetch for City, Role & Stats), enter unit-aware BasePrice (`5 L`, `20 K`, `1.5 Cr`), re-import in one shot, and reorder players inside any slot via **Drag-and-Drop** across both Web and Mobile (with Sold players also visible inside Slots).
-- **Interactive Export Center (Multi-Tab Excel `.xlsx`, Formatted PDF `.pdf` & CSV)**:
+  - **2-in-1 Slot Excel & CSV Manager + Drag-and-Drop & Slot Reordering**: Download a `.xlsx` Slot Assignment template with live Excel dropdowns (`SlotName` with manual creation + `PlayerName` with `VLOOKUP` auto-fetch for City, Role & Stats), enter unit-aware BasePrice (`5 L`, `20 K`, `1.5 Cr`), re-import in one shot (preserving exact CSV row-by-row order), reorder slots up/down, view multi-price slot headings, and reorder players inside any slot via **Drag-and-Drop** across both Web and Mobile (with Sold players also visible inside Slots).
+  - **5-Way Players Pool Sorting & Mobile Numbers**: Sort the Players Pool by `Default Added`, `Name A→Z / Z→A`, or `City A→Z / Z→A`, with full Player & Owner **Mobile Number** support across registration, edit modals, and CSV/Excel/PDF exports.
+- **Interactive Export Center (Multi-Tab Excel `.xlsx`, Stylish PDF `.pdf` & CSV) + Graphical Analytics**:
   - **Tournament Summary, Teams, Players & Slots Reports**: Styled multi-tab `.xlsx` workbooks (separate sheet per team with Base Price, Sold Price, Squad Total, Main Purse deduction, Remaining Balance, plus Slots with Base Price, Unsold & Pending pools) and matching print-ready `.pdf` reports across both Web and Mobile.
+  - **Graphical Spectator Analytics & PDF Export**: Interactive charts for tournament viewer traffic, device breakdown, and city distribution with stylish PDF report export.
 
 ### ⚡ Live Auction Engine & Gavel Controls
 - **Real-Time Live Bidding Engine**: Sub-100ms WebSocket auctions with instant leader updates, timer sync, and dynamic bid increments.
@@ -58,7 +60,7 @@
 - **Dedicated Pending Players Pool & Live Status Filter Pills**: Prominent dedicated pool view in SuperAdmin (Web & Mobile) for all players awaiting auction, complete with quick status filter pills showing live player counts (`ALL`, `Pending`, `Sold`, `Unsold`, `Injured`).
 - **Franchise Player Trades & Swaps**: Post-auction player trading with dynamic price differential calculation and automated team purse re-balancing across Web and Mobile.
 - **Injury Replacement & Recovery Window**: Dedicated injury replacement system with automatic purse adjustment (refund injured player's price, debit replacement player's fee) and 1-click recovery back to the unsold pool.
-- **Live Bid & Transfer Audit Ledger**: Real-time bid logs (`bids` table) and complete trade/injury audit history (`transfers` table) with instant Supabase persistence.
+- **Live Bid & Transfer Audit Ledger + Sold Player Bid History & Compaction**: Click any Sold player across Web or Mobile to view the **Top Competing Teams (Team-wise Highest Bid)** leaderboard with each team's exact bid number (`#X of Y`), while intermediate bid rows are automatically compacted after Sold/Unsold to keep PostgreSQL storage ultra-lightweight (with seamless rollback continuity). Complete trade/injury audit history (`transfers` table) with instant Supabase persistence.
 
 ### 🎙️ Live Audio-Only WebRTC Voice Room & Public Broadcast (v1.4.0)
 - **Cross-Platform Real-Time Voice Chat**: Admins on the React Web Console, Team Owners, and Tournament Members/Viewers (`viewer`) on Web or the Android Mobile App can join the same tournament voice room and talk live while bidding runs uninterrupted.

@@ -26,7 +26,7 @@ import SafeImage from '../components/SafeImage';
 import { supabase } from '../lib/supabase';
 import socket from '../socket';
 import { exportTournamentSummaryCSVClient, exportTournamentPlayersCSVClient } from '../utils/csvExport';
-import { sortSoldPlayersChronologically } from '../utils/playerOrder';
+import { sortSoldPlayersChronologically, sortPlayersPool } from '../utils/playerOrder';
 import { buildPublicAuctionShareMessage, buildPlayerRegShareMessage } from '../utils/shareLinks';
 import {
     exportTournamentSummaryExcel,
@@ -136,6 +136,7 @@ const SuperAdminDashboard = () => {
     const [playerSearchQuery, setPlayerSearchQuery] = useState('');
     const [playerRoleFilter, setPlayerRoleFilter] = useState('ALL');
     const [playerStatusFilter, setPlayerStatusFilter] = useState('ALL');
+    const [playerSortBy, setPlayerSortBy] = useState('default');
     const navigate = useNavigate();
 
     const { largeUnit, smallUnit, formatAmount, formatPrice } = getBudgetUnits(selectedTournament);
@@ -177,7 +178,7 @@ const SuperAdminDashboard = () => {
     const unsoldPlayersCount = (players || []).filter(p => p.status === 'unsold').length;
     const injuredPlayersCount = (players || []).filter(p => p.status === 'injured').length;
 
-    const filteredDisplayPlayers = allDisplayPlayers.filter(p => {
+    const filteredDisplayPlayers = sortPlayersPool(allDisplayPlayers.filter(p => {
         const isCap = p.isCaptain || p.isDirectOwnerCaptain;
         if (playerSearchQuery.trim()) {
             const q = playerSearchQuery.toLowerCase().trim();
@@ -220,7 +221,7 @@ const SuperAdminDashboard = () => {
             if ((playerStatusFilter === 'Pending' || playerStatusFilter === 'Available') && (p.status === 'sold' || p.status === 'unsold' || p.status === 'injured' || isCap)) return false;
         }
         return true;
-    });
+    }), playerSortBy);
 
     useEffect(() => {
         fetchTournaments();
@@ -1661,6 +1662,19 @@ const SuperAdminDashboard = () => {
                                         <option value="Unsold">Unsold ({unsoldPlayersCount})</option>
                                         <option value="Injured">Injured ({injuredPlayersCount})</option>
                                     </select>
+
+                                    <select
+                                        value={playerSortBy}
+                                        onChange={(e) => setPlayerSortBy(e.target.value)}
+                                        className="col-span-2 sm:col-span-1 w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-xl px-2.5 sm:px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500"
+                                        title="Sort Players Pool"
+                                    >
+                                        <option value="default">Sort: Default Added</option>
+                                        <option value="name_asc">Name: A → Z</option>
+                                        <option value="name_desc">Name: Z → A</option>
+                                        <option value="city_asc">City Wise: A → Z</option>
+                                        <option value="city_desc">City Wise: Z → A</option>
+                                    </select>
                                 </div>
 
                                 {/* Quick Pool Filter Pills */}
@@ -1767,7 +1781,7 @@ const SuperAdminDashboard = () => {
                                                             ) : `Base: ${formatPrice(p.basePrice)}`}
                                                         </div>
                                                         <div className="text-[11px] text-slate-400 font-medium mt-0.5">
-                                                            {p.battingStyle || 'Right-Hand Bat'}{(p.city || p.stats?.city) ? ` • 📍 ${p.city || p.stats?.city}` : ''}
+                                                            {p.battingStyle || 'Right-Hand Bat'}{(p.city || p.stats?.city) ? ` • 📍 ${p.city || p.stats?.city}` : ''}{p.mobile ? ` • 📞 ${p.mobile}` : ''}
                                                         </div>
                                                         {p.stats && (
                                                             <div className="text-[10px] text-slate-500 font-bold mt-1 flex flex-wrap items-center gap-1.5">

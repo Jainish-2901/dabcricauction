@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as db from './supabaseService';
+import { safeStorage } from './storage';
 
 const LAN_IP = '10.46.73.61'; // Current Wi-Fi IP for local debugging
 
@@ -157,6 +158,13 @@ export const handleDirectSupabaseApi = async (endpoint: string, options?: Reques
         if (assignMatch && method === 'POST') {
             const slotId = assignMatch[2];
             const result = await db.directAssignPlayersToSlot(slotId, body.playerIds);
+            return createMockResponse(result, 200, true);
+        }
+
+        const slotsReorderMatch = path.match(/^\/api\/tournaments\/([^/?#]+)\/slots\/reorder$/);
+        if (slotsReorderMatch && method === 'PUT') {
+            const tId = slotsReorderMatch[1];
+            const result = await db.directReorderSlots(tId, body.slotIds);
             return createMockResponse(result, 200, true);
         }
 
@@ -329,6 +337,32 @@ export const handleDirectSupabaseApi = async (endpoint: string, options?: Reques
  */
 export const apiFetch = async (endpoint: string, options?: RequestInit): Promise<Response> => {
     const candidates = getCandidateUrls();
+    const mergedHeaders: Record<string, string> = {
+        ...((options?.headers as Record<string, string>) || {})
+    };
+
+    try {
+        const [token, savedUser] = await Promise.all([
+            safeStorage.getItem('auth_token'),
+            safeStorage.getItem('auth_user')
+        ]);
+        if (token && !mergedHeaders['Authorization'] && !mergedHeaders['authorization']) {
+            mergedHeaders['Authorization'] = `Bearer ${token}`;
+        }
+        if (savedUser) {
+            const u = JSON.parse(savedUser);
+            const uid = u?._id || u?.id;
+            if (uid && !mergedHeaders['x-user-id']) mergedHeaders['x-user-id'] = String(uid);
+            if (u?.username && !mergedHeaders['x-username']) mergedHeaders['x-username'] = String(u.username);
+        }
+    } catch {
+        // ignore storage read errors
+    }
+
+    const requestOptions: RequestInit = {
+        ...options,
+        headers: mergedHeaders
+    };
 
     // If an external HTTPS server is configured, try it first
     for (const base of candidates) {
@@ -338,7 +372,7 @@ export const apiFetch = async (endpoint: string, options?: RequestInit): Promise
             const timeoutId = setTimeout(() => controller.abort(), 4000);
 
             const res = await fetch(url, {
-                ...options,
+                ...requestOptions,
                 signal: controller.signal
             });
             clearTimeout(timeoutId);
@@ -353,7 +387,7 @@ export const apiFetch = async (endpoint: string, options?: RequestInit): Promise
     }
 
     // Direct Supabase DB Execution (Guaranteed to work without any Node server)
-    return handleDirectSupabaseApi(endpoint, options);
+    return handleDirectSupabaseApi(endpoint, requestOptions);
 };
 
 export default apiFetch;

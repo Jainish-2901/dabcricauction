@@ -109,6 +109,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
     const [captainPrice, setCaptainPrice] = useState('15');
     const [age, setAge] = useState('28');
     const [city, setCity] = useState('');
+    const [mobile, setMobile] = useState('');
     const [cricHeroesProfileUrl, setCricHeroesProfileUrl] = useState('');
 
     const [saving, setSaving] = useState(false);
@@ -179,6 +180,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
         setCaptainPrice('15');
         setAge('28');
         setCity('');
+        setMobile('');
         setCricHeroesProfileUrl('');
         setFormVisible(true);
     };
@@ -225,6 +227,7 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
         setCaptainPrice((cred.captainPrice ?? 0).toString());
         setAge((cred.age ?? 28).toString());
         setCity(cred.city || cred.stats?.city || '');
+        setMobile(cred.mobile || cred.phone || '');
         setCricHeroesProfileUrl(cred.cricHeroesProfileUrl || '');
         setFormVisible(true);
     };
@@ -274,6 +277,8 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
             username: formUsername.trim(),
             password: formPassword.trim(),
             name: formRole === 'viewer' ? (captainName || formUsername).trim() : undefined,
+            phone: mobile.trim(),
+            mobile: mobile.trim(),
             captainName: formRole === 'team_owner' ? (captainName || formUsername).trim() : undefined,
             captainPhoto: formRole === 'team_owner' ? captainPhoto.trim() : undefined,
             category: formRole === 'team_owner' ? category : undefined,
@@ -583,6 +588,18 @@ export const ManageCredentialsModal: React.FC<ManageCredentialsModalProps> = ({
                                                 />
                                             </View>
                                         )}
+
+                                            <View style={{ marginBottom: 10 }}>
+                                                <Text style={styles.inputLabel}>MOBILE NUMBER</Text>
+                                                <TextInput
+                                                    style={styles.input}
+                                                    value={mobile}
+                                                    onChangeText={setMobile}
+                                                    placeholder="e.g. 9876543210"
+                                                    placeholderTextColor="#94a3b8"
+                                                    keyboardType="phone-pad"
+                                                />
+                                            </View>
 
                                         {/* Team Selection for Owner */}
                                         {formRole === 'team_owner' && (

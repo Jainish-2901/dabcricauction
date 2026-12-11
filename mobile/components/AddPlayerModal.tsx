@@ -103,6 +103,7 @@ export default function AddPlayerModal({
     const [basePrice, setBasePrice] = useState(defaultBase);
     const [age, setAge] = useState('');
     const [city, setCity] = useState('');
+    const [mobile, setMobile] = useState('');
     const [cricHeroesUrl, setCricHeroesUrl] = useState('');
     const [image, setImage] = useState('');
     const [matches, setMatches] = useState('0');
@@ -124,6 +125,7 @@ export default function AddPlayerModal({
                 setBasePrice(String(initialData.basePrice ?? defaultBase));
                 setAge(initialData.age ? String(initialData.age) : '');
                 setCity(initialData.city || initialData.stats?.city || '');
+                setMobile(initialData.mobile || '');
                 setCricHeroesUrl(initialData.cricHeroesProfileUrl || '');
                 setImage(initialData.image || '');
                 setMatches(String(initialData.stats?.matches ?? 0));
@@ -140,6 +142,7 @@ export default function AddPlayerModal({
                 setBasePrice(defaultBase);
                 setAge('');
                 setCity('');
+                setMobile('');
                 setCricHeroesUrl('');
                 setImage('');
                 setMatches('0');
@@ -195,6 +198,7 @@ export default function AddPlayerModal({
                 basePrice: Number(basePrice) || 0,
                 age: age ? Number(age) : undefined,
                 city: city.trim(),
+                mobile: mobile.trim(),
                 cricHeroesProfileUrl: cricHeroesUrl.trim(),
                 stats: {
                     matches: Number(matches) || 0,
@@ -377,7 +381,8 @@ export default function AddPlayerModal({
                         runs: colIndex.runs !== -1 && cols[colIndex.runs] ? Number(cols[colIndex.runs]) || 0 : 0,
                         wickets: colIndex.wickets !== -1 && cols[colIndex.wickets] ? Number(cols[colIndex.wickets]) || 0 : 0,
                         economy: colIndex.economy !== -1 ? (cols[colIndex.economy] || '') : '',
-                        city: colIndex.city !== -1 ? (cols[colIndex.city] || '').trim() : ''
+                        city: colIndex.city !== -1 ? (cols[colIndex.city] || '').trim() : '',
+                        slotOrder: newPlayers.length
                     },
                     tournamentId
                 });
@@ -597,6 +602,16 @@ export default function AddPlayerModal({
                                             placeholderTextColor="#94a3b8"
                                             value={city}
                                             onChangeText={setCity}
+                                        />
+
+                                        <Text style={styles.label}>MOBILE NUMBER</Text>
+                                        <TextInput
+                                            style={[styles.input, { backgroundColor: '#ffffff' }]}
+                                            placeholder="e.g. 9876543210"
+                                            placeholderTextColor="#94a3b8"
+                                            keyboardType="phone-pad"
+                                            value={mobile}
+                                            onChangeText={setMobile}
                                         />
 
                                         <Text style={styles.label}>CRICHEROES PROFILE URL</Text>

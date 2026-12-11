@@ -26,15 +26,21 @@ if (API_BASE_URL) {
     axios.defaults.baseURL = API_BASE_URL;
 }
 
-// Request interceptor to attach active user identity for multi-tenant workspace isolation
+// Request interceptor to attach active user identity & JWT for multi-tenant isolation and protected routes
 axios.interceptors.request.use(config => {
     try {
-        const saved = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
-        if (saved) {
-            const u = JSON.parse(saved);
-            const uid = u._id || u.id;
-            if (uid) config.headers['x-user-id'] = uid;
-            if (u.username) config.headers['x-username'] = u.username;
+        if (typeof window !== 'undefined') {
+            const token = localStorage.getItem('token');
+            if (token && !config.headers['Authorization']) {
+                config.headers['Authorization'] = `Bearer ${token}`;
+            }
+            const saved = localStorage.getItem('user');
+            if (saved) {
+                const u = JSON.parse(saved);
+                const uid = u._id || u.id;
+                if (uid) config.headers['x-user-id'] = uid;
+                if (u.username) config.headers['x-username'] = u.username;
+            }
         }
     } catch {
         // ignore
@@ -50,15 +56,21 @@ export const apiFetch = (endpoint, options = {}) => {
     const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
     const fullUrl = API_BASE_URL ? `${API_BASE_URL}${path}` : path;
     
-    // Attach user identity headers if not explicitly provided
+    // Attach user identity & JWT headers if not explicitly provided
     const headers = { ...(options.headers || {}) };
     try {
-        const saved = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
-        if (saved) {
-            const u = JSON.parse(saved);
-            const uid = u._id || u.id;
-            if (uid && !headers['x-user-id']) headers['x-user-id'] = uid;
-            if (u.username && !headers['x-username']) headers['x-username'] = u.username;
+        if (typeof window !== 'undefined') {
+            const token = localStorage.getItem('token');
+            if (token && !headers['Authorization']) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+            const saved = localStorage.getItem('user');
+            if (saved) {
+                const u = JSON.parse(saved);
+                const uid = u._id || u.id;
+                if (uid && !headers['x-user-id']) headers['x-user-id'] = uid;
+                if (u.username && !headers['x-username']) headers['x-username'] = u.username;
+            }
         }
     } catch {
         // ignore

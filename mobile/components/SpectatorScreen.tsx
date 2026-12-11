@@ -36,7 +36,7 @@ import {
     Eye
 } from 'lucide-react-native';
 import socket from '../lib/socket';
-import { sortSoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
+import { sortSoldPlayersChronologically, sortUnsoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
 import { useAppTheme, useThemedStyles } from '../lib/theme';
 import { apiFetch } from '../lib/api';
 import SafeImage from './SafeImage';
@@ -44,6 +44,7 @@ import { getBudgetUnits, getBidIncrement } from '../lib/currency';
 import { checkTeamCityLock } from '../lib/cityLimit';
 import { toast } from '../lib/toast';
 import { safeStorage } from '../lib/storage';
+import PlayerBidHistoryModal from './PlayerBidHistoryModal';
 
 export interface SpectatorScreenProps {
     tournamentId: string;
@@ -63,7 +64,7 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
     const [leadTeam, setLeadTeam] = useState<any>(null);
     const [biddingState, setBiddingState] = useState<'active' | 'paused' | 'break' | 'stopped'>('active');
     const [tournament, setTournament] = useState<any>(null);
-    const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid, isKtoL } = getBudgetUnits(tournament);
+    const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid, isKtoL, formatSlotBasePrices } = getBudgetUnits(tournament);
     const [teams, setTeams] = useState<any[]>([]);
     const [allPlayers, setAllPlayers] = useState<any[]>([]);
     const [slots, setSlots] = useState<any[]>([]);
@@ -77,6 +78,7 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
     const [selectedSlotMobile, setSelectedSlotMobile] = useState<string>('all');
     const [slotMobileSearch, setSlotMobileSearch] = useState<string>('');
     const [viewingTeam, setViewingTeam] = useState<any | null>(null);
+    const [bidHistoryPlayer, setBidHistoryPlayer] = useState<any | null>(null);
     const [announcementModal, setAnnouncementModal] = useState<{ type: 'sold' | 'unsold'; player: any; team?: any; price?: number } | null>(null);
 
     useEffect(() => {
@@ -156,12 +158,14 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
             }
         });
 
-        socket.on('owner_pass_update', (data: any) => {
+        const handleOwnerPassUpdate = (data: any) => {
             if (data) {
                 setPassedTeams(Array.isArray(data.passedTeams) ? data.passedTeams : []);
-                if (data.totalTeams) setTotalTeamsCount(data.totalTeams);
+                if (data.totalTeams !== undefined) setTotalTeamsCount(Number(data.totalTeams) || 0);
             }
-        });
+        };
+        socket.on('owner_pass_update', handleOwnerPassUpdate);
+        socket.on('owner_passes_updated', handleOwnerPassUpdate);
 
         socket.on('player_passed', (data: any) => {
             setCountdownTimer(null);
@@ -326,6 +330,7 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
         return () => {
             socket.off('auction_state');
             socket.off('owner_pass_update');
+            socket.off('owner_passes_updated');
             socket.off('player_passed');
             socket.off('new_player');
             socket.off('bid_update');
@@ -392,7 +397,7 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
 
     const isCaptainRecord = (p: any) => Boolean(p?.isCaptain || p?.isDirectOwnerCaptain || String(p?._id || '').startsWith('pl_cap_') || String(p?._id || '').startsWith('owner_cap_'));
     const soldPlayers = sortSoldPlayersChronologically(allPlayers.filter(p => p.status === 'sold' && !isCaptainRecord(p)));
-    const unsoldPlayers = allPlayers.filter(p => p.status === 'unsold' && !isCaptainRecord(p));
+    const unsoldPlayers = sortUnsoldPlayersChronologically(allPlayers.filter(p => p.status === 'unsold' && !isCaptainRecord(p)));
 
     return (
         <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
@@ -866,7 +871,7 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                                                         )}
                                                     </View>
                                                     <Text style={{ fontSize: 10, color: colors.textSecondary, marginTop: 1 }}>
-                                                        Base: ₹{slot.basePrice || 'Player Base'} • {sPlayers.length} total • {sPending.length} upcoming
+                                                        Base: {formatSlotBasePrices(slot, sPlayers)} • {sPlayers.length} total • {sPending.length} upcoming
                                                     </Text>
                                                 </View>
                                             </View>
@@ -939,7 +944,12 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                             soldPlayers.map((p, idx) => {
                                 const buyer = teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
                                 return (
-                                    <View key={p._id || idx} style={styles.playerRow}>
+                                    <TouchableOpacity
+                                        key={p._id || idx}
+                                        style={styles.playerRow}
+                                        activeOpacity={0.7}
+                                        onPress={() => setBidHistoryPlayer(p)}
+                                    >
                                         <View style={styles.playerIdxBox}>
                                             <Text style={styles.playerIdxTxt}>{idx + 1}</Text>
                                         </View>
@@ -955,7 +965,7 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                                             </Text>
                                             <Text style={styles.rowBasePrice}>Base: {formatPrice(p.basePrice)}</Text>
                                         </View>
-                                    </View>
+                                    </TouchableOpacity>
                                 );
                             })
                         )}
@@ -1329,6 +1339,14 @@ export const SpectatorScreen: React.FC<SpectatorScreenProps> = ({
                     </Text>
                 </TouchableOpacity>
             </View>
+            <PlayerBidHistoryModal
+                visible={!!bidHistoryPlayer}
+                player={bidHistoryPlayer}
+                tournamentId={tournamentId}
+                tournament={tournament}
+                teams={teams}
+                onClose={() => setBidHistoryPlayer(null)}
+            />
         </SafeAreaView>
     );
 };

@@ -156,7 +156,7 @@ const manualAssignPlayer = async (req, res) => {
 
         const result = await db.manualAssignPlayer(tournamentId, id, teamId, soldPrice);
 
-        const io = req.app.get('io');
+        const io = req.app.get('socketio') || req.app.get('io');
         if (io && tournamentId) {
             io.to(tournamentId).emit('player_sold', {
                 player: result.player,

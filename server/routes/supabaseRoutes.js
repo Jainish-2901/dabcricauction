@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const supabase = require('../config/supabase');
+const { requireSuperAdmin } = require('../middleware/authMiddleware');
 
 // Middleware to check if Supabase is connected
 const checkSupabase = (req, res, next) => {
@@ -28,7 +29,7 @@ router.get('/tournaments', checkSupabase, async (req, res) => {
 });
 
 // 2. Atomic Place Bid via Supabase RPC
-router.post('/bids', checkSupabase, async (req, res) => {
+router.post('/bids', checkSupabase, requireSuperAdmin, async (req, res) => {
     const { tournamentId, playerId, teamId, bidAmount } = req.body;
     try {
         const { data, error } = await supabase.rpc('place_auction_bid', {
@@ -57,7 +58,7 @@ router.post('/bids', checkSupabase, async (req, res) => {
 });
 
 // 3. Atomic Finalize Sale via Supabase RPC
-router.post('/sell', checkSupabase, async (req, res) => {
+router.post('/sell', checkSupabase, requireSuperAdmin, async (req, res) => {
     const { tournamentId, playerId, teamId, soldPrice } = req.body;
     try {
         const { data, error } = await supabase.rpc('sell_player', {
@@ -84,7 +85,7 @@ router.post('/sell', checkSupabase, async (req, res) => {
 });
 
 // 4. Atomic Rollback Player Sale via Supabase RPC
-router.post('/rollback-sale', checkSupabase, async (req, res) => {
+router.post('/rollback-sale', checkSupabase, requireSuperAdmin, async (req, res) => {
     const { tournamentId, playerId } = req.body;
     try {
         const { data, error } = await supabase.rpc('rollback_player_sale', {
@@ -110,7 +111,7 @@ router.post('/rollback-sale', checkSupabase, async (req, res) => {
 });
 
 // 5. Atomic Undo Last Bid via Supabase RPC
-router.post('/undo-bid', checkSupabase, async (req, res) => {
+router.post('/undo-bid', checkSupabase, requireSuperAdmin, async (req, res) => {
     const { tournamentId, playerId } = req.body;
     try {
         const { data, error } = await supabase.rpc('undo_last_bid', {

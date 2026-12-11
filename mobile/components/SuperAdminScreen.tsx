@@ -84,7 +84,7 @@ import { getBudgetUnits, parseSmartBasePrice } from '../lib/currency';
 import { checkForAppUpdates } from '../lib/updateManager';
 import { toast, ToastOverlay } from '../lib/toast';
 import { handleExportCSVAction, SLOTS_TEMPLATE_CSV, buildSlotsAssignmentTemplateCSV, parseSlotImportCSV } from '../lib/csvExport';
-import { sortSoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
+import { sortSoldPlayersChronologically, sortSlotPlayers, sortPlayersPool } from '../lib/playerOrder';
 import { useAppTheme, useThemedStyles } from '../lib/theme';
 import { buildPublicAuctionShareMessage, buildPlayerRegShareMessage } from '../lib/shareLinks';
 
@@ -157,7 +157,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
             onSelectTournamentId(selectedTournament?._id || selectedTournament?.id || '');
         }
     }, [selectedTournament?._id, selectedTournament?.id]);
-    const { largeUnit, smallUnit, largeName, smallName, isKtoL, formatAmount, formatPrice } = getBudgetUnits(selectedTournament);
+    const { largeUnit, smallUnit, largeName, smallName, isKtoL, formatAmount, formatPrice, formatSlotBasePrices } = getBudgetUnits(selectedTournament);
     const [hubModalVisible, setHubModalVisible] = useState(false);
     const [analyticsTournament, setAnalyticsTournament] = useState<any>(null);
     const [isDraggingReorder, setIsDraggingReorder] = useState(false);
@@ -231,6 +231,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     const [playerSearchQuery, setPlayerSearchQuery] = useState('');
     const [playerRoleFilter, setPlayerRoleFilter] = useState('ALL');
     const [playerStatusFilter, setPlayerStatusFilter] = useState('ALL');
+    const [playerSortBy, setPlayerSortBy] = useState<'default' | 'name_asc' | 'name_desc' | 'city_asc' | 'city_desc'>('default');
     const [newPlayerName, setNewPlayerName] = useState('');
     const [newPlayerCategory, setNewPlayerCategory] = useState('Batsman');
     const [newPlayerBase, setNewPlayerBase] = useState('20');
@@ -1418,7 +1419,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
     const unsoldPlayersCount = players.filter(p => p.status === 'unsold').length;
     const injuredPlayersCount = players.filter(p => p.status === 'injured').length;
 
-    const filteredPlayers = allDisplayPlayers.filter(p => {
+    const filteredPlayers = sortPlayersPool(allDisplayPlayers.filter(p => {
         if (playerSearchQuery.trim()) {
             const q = playerSearchQuery.toLowerCase().trim();
             const matchedTeam = p.soldToTeamId ? teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId) : null;
@@ -1458,7 +1459,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
             if ((playerStatusFilter === 'Pending' || playerStatusFilter === 'Available') && (p.status === 'sold' || p.status === 'unsold' || p.status === 'injured' || p.isCaptain)) return false;
         }
         return true;
-    });
+    }), playerSortBy);
 
     // For Slots Tab
     const assignedPlayersInSelectedSlot = selectedSlot ? sortSlotPlayers(players.filter(p => p.slotId === selectedSlot._id)) : [];
@@ -1469,6 +1470,36 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
         if (slotSearchQuery.trim() && !p.name.toLowerCase().includes(slotSearchQuery.toLowerCase().trim())) return false;
         return true;
     });
+
+    const handleReorderSlotsMobile = async (fromIdx: number, toIdx: number) => {
+        if (!selectedTournament?._id) return;
+        const customSlotsList = slots.filter(s => !s.isDefaultUnsold && s.slotType !== 'unsold');
+        if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || toIdx >= customSlotsList.length) return;
+        const reordered = [...customSlotsList];
+        const [moved] = reordered.splice(fromIdx, 1);
+        reordered.splice(toIdx, 0, moved);
+        const orderedIds = reordered.map(s => s._id);
+        const unsoldSlotsList = slots.filter(s => s.isDefaultUnsold || s.slotType === 'unsold');
+        setSlots([
+            ...reordered.map((s, idx) => ({ ...s, order: idx + 1 })),
+            ...unsoldSlotsList.map(s => ({ ...s, order: 999 }))
+        ]);
+        try {
+            const res = await apiFetch(`/api/tournaments/${selectedTournament._id}/slots/reorder`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ slotIds: orderedIds })
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.message || 'Could not save slots order');
+            }
+            toast.success('Order Saved', 'Slots order updated.');
+        } catch (err: any) {
+            toast.error('Reorder Failed', err.message || 'Could not save slots order');
+            fetchTournamentDetails(selectedTournament._id);
+        }
+    };
 
     const handleReorderSlotPlayersMobile = async (fromIdx: number, toIdx: number) => {
         if (!selectedSlot || !selectedTournament?._id) return;
@@ -2254,6 +2285,29 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                 })}
                             </ScrollView>
 
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterChipScroll}>
+                                {[
+                                    { key: 'default', label: 'Default Added' },
+                                    { key: 'name_asc', label: 'Name (A → Z)' },
+                                    { key: 'name_desc', label: 'Name (Z → A)' },
+                                    { key: 'city_asc', label: 'City (A → Z)' },
+                                    { key: 'city_desc', label: 'City (Z → A)' }
+                                ].map(opt => {
+                                    const isSel = playerSortBy === opt.key;
+                                    return (
+                                        <TouchableOpacity
+                                            key={opt.key}
+                                            style={[styles.filterChip, isSel && styles.filterChipActive]}
+                                            onPress={() => setPlayerSortBy(opt.key as any)}
+                                        >
+                                            <Text style={[styles.filterChipText, isSel && styles.filterChipTextActive]}>
+                                                {opt.label}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </ScrollView>
+
                             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 6, flexWrap: 'wrap' }}>
                                 <Text style={[styles.listTitle, { marginBottom: 0, flex: 1 }]}>Auction Players ({filteredPlayers.length})</Text>
                                 <TouchableOpacity
@@ -2525,6 +2579,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                 let createdSlotsCount = 0;
                                                 let movedPlayersCount = 0;
                                                 let createdPlayersCount = 0;
+                                                const slotOrderCounters = new Map<string, number>();
                                                 const fallbackSlot = selectedSlot && !selectedSlot.isDefaultUnsold && selectedSlot.slotType !== 'unsold'
                                                     ? selectedSlot
                                                     : null;
@@ -2556,6 +2611,8 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                     }
 
                                                     if (!targetSlot) continue;
+                                                    const rowSlotOrder = slotOrderCounters.get(targetSlot._id) ?? 0;
+                                                    slotOrderCounters.set(targetSlot._id, rowSlotOrder + 1);
 
                                                     const existingPlayer = playerMap.get(String(row.name || '').trim().toLowerCase());
                                                     const finalBasePrice = row.basePrice !== null
@@ -2583,7 +2640,8 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                                     runs: row.stats?.runs !== undefined ? row.stats.runs : (existingStats.runs || 0),
                                                                     wickets: row.stats?.wickets !== undefined ? row.stats.wickets : (existingStats.wickets || 0),
                                                                     economy: row.stats?.economy !== undefined ? row.stats.economy : (existingStats.economy || ''),
-                                                                    city: nextCity
+                                                                    city: nextCity,
+                                                                    slotOrder: rowSlotOrder
                                                                 }
                                                             })
                                                         });
@@ -2602,7 +2660,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                                 city: row.city,
                                                                 mobile: row.mobile,
                                                                 cricHeroesProfileUrl: row.cricHeroesProfileUrl,
-                                                                stats: row.stats,
+                                                                stats: { ...(row.stats || {}), slotOrder: rowSlotOrder },
                                                                 slotId: targetSlot._id,
                                                                 tournamentId: selectedTournament._id
                                                             })
@@ -2670,7 +2728,7 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                 <View style={styles.slotMetaRow}>
                                                     <View style={[styles.slotPriceBadge, (slot.isDefaultUnsold || slot.slotType === 'unsold' || slot.basePrice == null) && { backgroundColor: '#fef3c7' }]}>
                                                         <Text style={[styles.slotPriceText, (slot.isDefaultUnsold || slot.slotType === 'unsold' || slot.basePrice == null) && { color: '#b45309' }]}>
-                                                            {(slot.isDefaultUnsold || slot.slotType === 'unsold' || slot.basePrice == null) ? 'Per Player Base' : `${formatPrice(slot.basePrice)} Base`}
+                                                            {formatSlotBasePrices(slot, players.filter(p => p.slotId === slot._id || ((slot.isDefaultUnsold || slot.slotType === 'unsold') && p.status === 'unsold')))} Base
                                                         </Text>
                                                     </View>
                                                     <Text style={styles.slotSub}>{slot.role} • {count} Players</Text>
@@ -2683,6 +2741,30 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                     </View>
                                                 ) : (
                                                     <>
+                                                        {(() => {
+                                                            const customSlotsList = slots.filter(s => !s.isDefaultUnsold && s.slotType !== 'unsold');
+                                                            const cIdx = customSlotsList.findIndex(cs => cs._id === slot._id);
+                                                            return (
+                                                                <>
+                                                                    <TouchableOpacity
+                                                                        disabled={cIdx <= 0}
+                                                                        onPress={() => handleReorderSlotsMobile(cIdx, cIdx - 1)}
+                                                                        style={[styles.deleteIcon, { backgroundColor: isDark ? '#1e1b4b' : '#f5f3ff', borderColor: isDark ? '#4c1d95' : '#ddd6fe', borderWidth: 1, borderRadius: 8, opacity: cIdx <= 0 ? 0.35 : 1 }]}
+                                                                        accessibilityLabel="Move Slot Up"
+                                                                    >
+                                                                        <ArrowUp size={13} color={isDark ? '#c4b5fd' : '#6d28d9'} />
+                                                                    </TouchableOpacity>
+                                                                    <TouchableOpacity
+                                                                        disabled={cIdx === -1 || cIdx >= customSlotsList.length - 1}
+                                                                        onPress={() => handleReorderSlotsMobile(cIdx, cIdx + 1)}
+                                                                        style={[styles.deleteIcon, { backgroundColor: isDark ? '#1e1b4b' : '#f5f3ff', borderColor: isDark ? '#4c1d95' : '#ddd6fe', borderWidth: 1, borderRadius: 8, opacity: (cIdx === -1 || cIdx >= customSlotsList.length - 1) ? 0.35 : 1 }]}
+                                                                        accessibilityLabel="Move Slot Down"
+                                                                    >
+                                                                        <ArrowDown size={13} color={isDark ? '#c4b5fd' : '#6d28d9'} />
+                                                                    </TouchableOpacity>
+                                                                </>
+                                                            );
+                                                        })()}
                                                         <TouchableOpacity
                                                             onPress={() => handleStartEditSlot(slot)}
                                                             style={[styles.deleteIcon, { backgroundColor: isDark ? '#1a1429' : '#eef2ff', borderColor: isDark ? '#4c1d95' : '#c7d2fe', borderWidth: 1, borderRadius: 8 }]}
@@ -2728,14 +2810,19 @@ export const SuperAdminScreen: React.FC<SuperAdminScreenProps> = ({
                                                 </TouchableOpacity>
                                             )}
                                             <View style={styles.slotTargetPriceBox}>
-                                                {(selectedSlot.isDefaultUnsold || selectedSlot.slotType === 'unsold' || selectedSlot.basePrice == null) ? (
-                                                    <>
-                                                        <Text style={[styles.slotTargetPriceVal, { fontSize: 12, color: '#b45309' }]}>Per</Text>
-                                                        <Text style={[styles.slotTargetPriceUnit, { color: '#b45309' }]}>Player</Text>
-                                                    </>
-                                                ) : (
-                                                    <Text style={styles.slotTargetPriceVal}>{formatPrice(selectedSlot.basePrice)}</Text>
-                                                )}
+                                                {(() => {
+                                                    const selBase = formatSlotBasePrices(selectedSlot, assignedPlayersInSelectedSlot);
+                                                    const isUnsold = selectedSlot.isDefaultUnsold || selectedSlot.slotType === 'unsold' || selectedSlot.basePrice == null;
+                                                    if (isUnsold && !selBase.includes('₹')) {
+                                                        return (
+                                                            <>
+                                                                <Text style={[styles.slotTargetPriceVal, { fontSize: 12, color: '#b45309' }]}>Per</Text>
+                                                                <Text style={[styles.slotTargetPriceUnit, { color: '#b45309' }]}>Player</Text>
+                                                            </>
+                                                        );
+                                                    }
+                                                    return <Text style={[styles.slotTargetPriceVal, selBase.includes('/') && { fontSize: 11, textAlign: 'right' }]}>{selBase}</Text>;
+                                                })()}
                                             </View>
                                         </View>
                                     </View>

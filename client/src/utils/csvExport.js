@@ -52,7 +52,7 @@ export const generateTournamentSummaryCSV = (tournament, teams = [], players = [
 
     // SECTION 2: ACQUIRED SQUAD BY TEAM
     csv += `ACQUIRED SQUAD PLAYERS & SOLD PRICES\n`;
-    csv += `Team,Player Name,Category,City,Batting Style,Bowling Style,Matches,Runs,Wickets,Economy,Base Price (${smallUnit}),Sold Price (${smallUnit}),Status\n`;
+    csv += `Team,Player Name,Category,Mobile,City,Batting Style,Bowling Style,Matches,Runs,Wickets,Economy,Base Price (${smallUnit}),Sold Price (${smallUnit}),Status\n`;
 
     (teams || []).forEach(t => {
         const ownerUser = (users || []).find(u => (u.teamId === t._id || u.teamId === t.id) && u.role === 'team_owner');
@@ -61,8 +61,9 @@ export const generateTournamentSummaryCSV = (tournament, teams = [], players = [
         // Retained Owner-Captain row
         if (t.isOwnerCaptain) {
             const capCity = (ownerUser?.city || ownerUser?.stats?.city || '').replace(/"/g, '""');
+            const capMobile = (ownerUser?.mobile || ownerUser?.phone || '').replace(/"/g, '""');
             const capStats = ownerUser?.stats || {};
-            csv += `"${(t.name || '').replace(/"/g, '""')}","${capName.replace(/"/g, '""')} (👑 OWNER & CAPTAIN)","${ownerUser?.category || 'Captain (All-Rounder)'}","${capCity}","${ownerUser?.battingStyle || 'Right-Hand Bat'}","${ownerUser?.bowlingStyle || 'Right-Arm Medium'}",${capStats.matches || 0},${capStats.runs || 0},${capStats.wickets || 0},"${capStats.economy || ''}",${t.captainPrice || 0},${t.captainPrice || 0},"DIRECT RETAINED SQUAD"\n`;
+            csv += `"${(t.name || '').replace(/"/g, '""')}","${capName.replace(/"/g, '""')} (👑 OWNER & CAPTAIN)","${ownerUser?.category || 'Captain (All-Rounder)'}","${capMobile}","${capCity}","${ownerUser?.battingStyle || 'Right-Hand Bat'}","${ownerUser?.bowlingStyle || 'Right-Arm Medium'}",${capStats.matches || 0},${capStats.runs || 0},${capStats.wickets || 0},"${capStats.economy || ''}",${t.captainPrice || 0},${t.captainPrice || 0},"DIRECT RETAINED SQUAD"\n`;
         }
 
         const tPlayers = sortSoldPlayersChronologically(
@@ -72,7 +73,8 @@ export const generateTournamentSummaryCSV = (tournament, teams = [], players = [
         tPlayers.forEach(p => {
             const soldVal = p.soldPrice || p.sold_price || (p.status === 'sold' ? (p.currentBid || p.basePrice || 0) : 0);
             const pCity = (p.city || p.stats?.city || '').replace(/"/g, '""');
-            csv += `"${(t.name || '').replace(/"/g, '""')}","${(p.name || '').replace(/"/g, '""')}","${(p.category || '').replace(/"/g, '""')}","${pCity}","${(p.battingStyle || '').replace(/"/g, '""')}","${(p.bowlingStyle || '').replace(/"/g, '""')}",${p.stats?.matches || 0},${p.stats?.runs || 0},${p.stats?.wickets || 0},"${p.stats?.economy || ''}",${p.basePrice || 0},${soldVal},"${p.status || 'sold'}"\n`;
+            const pMobile = (p.mobile || '').replace(/"/g, '""');
+            csv += `"${(t.name || '').replace(/"/g, '""')}","${(p.name || '').replace(/"/g, '""')}","${(p.category || '').replace(/"/g, '""')}","${pMobile}","${pCity}","${(p.battingStyle || '').replace(/"/g, '""')}","${(p.bowlingStyle || '').replace(/"/g, '""')}",${p.stats?.matches || 0},${p.stats?.runs || 0},${p.stats?.wickets || 0},"${p.stats?.economy || ''}",${p.basePrice || 0},${soldVal},"${p.status || 'sold'}"\n`;
         });
     });
     csv += `\n`;
@@ -80,10 +82,11 @@ export const generateTournamentSummaryCSV = (tournament, teams = [], players = [
     // SECTION 3: UNSOLD PLAYERS
     const unsold = (players || []).filter(p => p.status === 'unsold');
     csv += `UNSOLD PLAYERS LIST (${unsold.length})\n`;
-    csv += `Player Name,Category,City,Batting Style,Bowling Style,Matches,Runs,Wickets,Economy,Base Price (${smallUnit}),Age,Status\n`;
+    csv += `Player Name,Category,Mobile,City,Batting Style,Bowling Style,Matches,Runs,Wickets,Economy,Base Price (${smallUnit}),Age,Status\n`;
     unsold.forEach(p => {
         const pCity = (p.city || p.stats?.city || '').replace(/"/g, '""');
-        csv += `"${(p.name || '').replace(/"/g, '""')}","${(p.category || '').replace(/"/g, '""')}","${pCity}","${(p.battingStyle || '').replace(/"/g, '""')}","${(p.bowlingStyle || '').replace(/"/g, '""')}",${p.stats?.matches || 0},${p.stats?.runs || 0},${p.stats?.wickets || 0},"${p.stats?.economy || ''}",${p.basePrice || 0},"${p.age || ''}","UNSOLD"\n`;
+        const pMobile = (p.mobile || '').replace(/"/g, '""');
+        csv += `"${(p.name || '').replace(/"/g, '""')}","${(p.category || '').replace(/"/g, '""')}","${pMobile}","${pCity}","${(p.battingStyle || '').replace(/"/g, '""')}","${(p.bowlingStyle || '').replace(/"/g, '""')}",${p.stats?.matches || 0},${p.stats?.runs || 0},${p.stats?.wickets || 0},"${p.stats?.economy || ''}",${p.basePrice || 0},"${p.age || ''}","UNSOLD"\n`;
     });
 
     return csv;
@@ -106,6 +109,7 @@ export const generateTournamentPlayersCSV = (tournament, players = [], teams = [
         `SoldPrice (${smallUnit})`,
         'Status',
         'IsCaptain',
+        'Mobile',
         'Age',
         'City',
         'CricHeroesURL',
@@ -155,6 +159,7 @@ export const generateTournamentPlayersCSV = (tournament, players = [], teams = [
             soldVal,
             p.status || 'pending',
             p.isCaptain ? 'Yes' : 'No',
+            `"${(p.mobile || '').replace(/"/g, '""')}"`,
             p.age || '',
             `"${(p.city || p.stats?.city || '').replace(/"/g, '""')}"`,
             `"${p.cricHeroesProfileUrl || ''}"`,

@@ -10,6 +10,8 @@ const MAX_VOICE_PARTICIPANTS = 15;
 const rooms = new Map();
 // Map<socketId, tournamentId> for fast disconnect cleanup
 const socketToRoom = new Map();
+// Map<tournamentId, boolean> tracking room-wide Mute All state
+const roomMuteState = new Map();
 
 function getRoom(tournamentId) {
     if (!rooms.has(tournamentId)) {
@@ -74,8 +76,8 @@ function joinRoom(tournamentId, socketId, userInfo, initialMicOn = false, platfo
         };
     }
 
-    // Preserve any existing admin mute if they just reconnected? Actually, fresh join starts clean unless reconnected,
-    // or we can default isAdminMuted to false on fresh join.
+    const isRoomMuted = Boolean(roomMuteState.get(tournamentId));
+    const adminMutedOnJoin = isRoomMuted && !Boolean(userInfo.isModerator);
     const resolvedPlatform = ['android', 'ios', 'web'].includes(platform) ? platform : 'web';
     const ALLOWED_DEVICE_LABELS = new Set(['Android', 'iOS', 'Tablet', 'Laptop', 'App', 'Web']);
     const resolvedDeviceLabel = ALLOWED_DEVICE_LABELS.has(deviceLabel)
@@ -93,8 +95,8 @@ function joinRoom(tournamentId, socketId, userInfo, initialMicOn = false, platfo
         platform: resolvedPlatform,          // 'android' | 'ios' | 'web'
         deviceLabel: resolvedDeviceLabel,    // 'App' | 'Android' | 'iOS' | 'Tablet' | 'Laptop' | 'Web'
         isMicOn: Boolean(initialMicOn),
-        isAdminMuted: false,
-        isEffectiveMicOn: Boolean(initialMicOn),
+        isAdminMuted: adminMutedOnJoin,
+        isEffectiveMicOn: Boolean(initialMicOn) && !adminMutedOnJoin,
         isHandRaised: false,
         handRaisedAt: null,
         isSpeaking: false,
@@ -125,6 +127,7 @@ function leaveRoom(socketId) {
 
     if (room.size === 0) {
         rooms.delete(tournamentId);
+        roomMuteState.delete(tournamentId);
     }
 
     return { tournamentId, participant };
@@ -212,6 +215,8 @@ function setAdminMuteAll(moderatorSocketId, shouldMute) {
 
     const room = rooms.get(tournamentId);
     if (!room) return { ok: false, error: 'Voice room not found.' };
+
+    roomMuteState.set(tournamentId, Boolean(shouldMute));
 
     const updatedParticipants = [];
     for (const [sid, p] of room.entries()) {

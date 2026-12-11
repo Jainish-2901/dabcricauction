@@ -52,12 +52,13 @@ import { apiFetch } from '../lib/api';
 import { getBudgetUnits, getBidIncrement } from '../lib/currency';
 import { toast } from '../lib/toast';
 import { handleExportCSVAction } from '../lib/csvExport';
-import { sortSoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
+import { sortSoldPlayersChronologically, sortUnsoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
 import { useAppTheme, useThemedStyles } from '../lib/theme';
 import SpectatorAnalyticsModal from './SpectatorAnalyticsModal';
 import { checkTeamCityLock } from '../lib/cityLimit';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from './voice/VoiceChatPanel';
+import PlayerBidHistoryModal from './PlayerBidHistoryModal';
 
 export interface AdminConsoleScreenProps {
     user?: any;
@@ -88,6 +89,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
     const [showSlotModal, setShowSlotModal] = useState<boolean>(false);
     const [slotModalContext, setSlotModalContext] = useState<'start' | 'resume' | 'manual' | 'completed'>('start');
     const [viewingTeam, setViewingTeam] = useState<any | null>(null);
+    const [bidHistoryPlayer, setBidHistoryPlayer] = useState<any | null>(null);
 
     const [currentPlayer, setCurrentPlayer] = useState<any>(null);
     const [currentBid, setCurrentBid] = useState<number>(0);
@@ -95,7 +97,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
     const [biddingState, setBiddingState] = useState<'active' | 'paused' | 'break' | 'stopped'>('active');
     const [showViewsAnalytics, setShowViewsAnalytics] = useState(false);
     const [tournament, setTournament] = useState<any>(null);
-    const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid, isKtoL } = getBudgetUnits(tournament);
+    const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid, isKtoL, formatSlotBasePrices } = getBudgetUnits(tournament);
     const [countdownTimer, setCountdownTimer] = useState<{ timeLeft: number } | null>(null);
     const [lastSoldPlayer, setLastSoldPlayer] = useState<any>(null);
     const [notice, setNotice] = useState<string | null>(null);
@@ -218,14 +220,17 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
             showNotice(`Bidding ${state.toUpperCase()}`);
         });
 
-        socket.on('owner_passes_updated', (data: any) => {
+        const handleOwnerPassUpdate = (data: any) => {
             if (Array.isArray(data?.passedTeams)) {
                 setPassedTeams(data.passedTeams);
             }
             if (data?.totalTeams !== undefined) {
                 setTotalTeamsCount(Number(data.totalTeams) || 0);
             }
-        });
+        };
+        socket.on('owner_passes_updated', handleOwnerPassUpdate);
+        socket.on('owner_pass_update', handleOwnerPassUpdate);
+        socket.on('auction_state', handleOwnerPassUpdate);
 
         socket.on('tournament_views_updated', (data: any) => {
             if (data?.tournamentId === String(tournamentId) && data.viewsCount !== undefined) {
@@ -409,6 +414,8 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
             socket.off('bid_update');
             socket.off('bidding_state_changed');
             socket.off('owner_passes_updated');
+            socket.off('owner_pass_update');
+            socket.off('auction_state');
             socket.off('tournament_views_updated');
             socket.off('live_viewers_updated');
             socket.off('slot_changed');
@@ -880,20 +887,48 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
             return;
         }
 
-        socket.emit('manual_sell_player', {
-            tournamentId,
-            playerId: directSellTargetPlayer._id,
-            teamId: directSellTeamId,
-            soldPrice: priceNum
-        }, (res: any) => {
-            if (res?.success) {
-                toast.success('Player Sold', `Directly sold ${directSellTargetPlayer.name} to ${team?.name} for ${formatPrice(priceNum)}!`);
-                setShowDirectSellModal(false);
-                setDirectSellTargetPlayer(null);
-            } else if (res?.error) {
-                Alert.alert('Sale Error', res.error);
+        const onSuccess = (resData: any) => {
+            if (resData?.team) {
+                setTeams(prev => prev.map(t => (t._id === resData.team._id ? { ...t, ...resData.team } : t)));
             }
-        });
+            if (resData?.player) {
+                setPlayers(prev => prev.map(p => (p._id === resData.player._id ? { ...p, ...resData.player } : p)));
+            }
+            toast.success('Player Sold', `Directly sold ${directSellTargetPlayer.name} to ${team?.name} for ${formatPrice(priceNum)}!`);
+            setShowDirectSellModal(false);
+            setDirectSellTargetPlayer(null);
+        };
+
+        if (socket.connected) {
+            socket.emit('manual_sell_player', {
+                tournamentId,
+                playerId: directSellTargetPlayer._id,
+                teamId: directSellTeamId,
+                soldPrice: priceNum
+            }, (res: any) => {
+                if (res?.success) {
+                    onSuccess(res);
+                } else if (res?.error) {
+                    Alert.alert('Sale Error', res.error);
+                }
+            });
+        } else {
+            apiFetch(`/api/players/${directSellTargetPlayer._id}/manual-assign`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    tournamentId,
+                    teamId: directSellTeamId,
+                    soldPrice: priceNum
+                })
+            }).then(async (resp) => {
+                const json = await resp.json();
+                if (!resp.ok) throw new Error(json.message || 'Direct sell failed');
+                onSuccess(json);
+            }).catch((err: any) => {
+                Alert.alert('Sale Error', err?.message || 'Direct sell failed');
+            });
+        }
     };
 
     const handleUndoBid = () => {
@@ -1042,7 +1077,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
         ? (currentPlayer?.basePrice || 20)
         : currentBid + dynamicInc;
 
-    const unsoldPlayers = players.filter(p => p.status === 'unsold');
+    const unsoldPlayers = sortUnsoldPlayersChronologically(players.filter(p => p.status === 'unsold'));
     const soldPlayers = sortSoldPlayersChronologically(players.filter(p => p.status === 'sold'));
     const pendingPlayers = players.filter(p => p.status === 'pending');
     const passedPlayers = players.filter(p => p.status === 'passed' || (p.status === 'bidding' && p._id !== currentPlayer?._id));
@@ -1061,7 +1096,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
     });
     const filteredPlayersList = playerFilter === 'sold'
         ? sortSoldPlayersChronologically(rawFilteredPlayersList)
-        : rawFilteredPlayersList;
+        : (playerFilter === 'unsold' ? sortUnsoldPlayersChronologically(rawFilteredPlayersList) : rawFilteredPlayersList);
 
     const handleAdminTeamBid = (team: any) => {
         if (!currentPlayer || biddingState !== 'active') return;
@@ -1296,8 +1331,10 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                 const soldTeam = p.status === 'sold' ? teams.find(t => t._id === p.soldToTeamId || (t as any).id === p.soldToTeamId) : null;
 
                                 return (
-                                    <View
+                                    <TouchableOpacity
                                         key={p._id || idx}
+                                        activeOpacity={p.status === 'sold' && !p.isCaptain ? 0.7 : 1}
+                                        onPress={() => p.status === 'sold' && !p.isCaptain && setBidHistoryPlayer(p)}
                                         style={[
                                             styles.poolPlayerCard,
                                             isCurrent && styles.poolPlayerCardLive,
@@ -1376,7 +1413,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                                 </View>
                                             )}
                                         </View>
-                                    </View>
+                                    </TouchableOpacity>
                                 );
                             })}
                         </View>
@@ -1458,7 +1495,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                                         )}
                                                     </View>
                                                     <Text style={{ fontSize: 10, color: colors.textSecondary, marginTop: 1 }}>
-                                                        Base: ₹{slot.basePrice || 'Player Base'} • {sPlayers.length} total • {sPending.length} upcoming
+                                                        Base: {formatSlotBasePrices(slot, sPlayers)} • {sPlayers.length} total • {sPending.length} upcoming
                                                     </Text>
                                                 </View>
                                             </View>
@@ -2654,7 +2691,7 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                                                         {isFinished && <Text style={styles.doneSlotChip}>{isUnsoldSlot ? 'No Unsold' : 'Done'}</Text>}
                                                     </View>
                                                     <Text style={styles.slotCardSub}>
-                                                        {isUnsoldSlot || s.basePrice == null ? 'Base: Per Player' : `Base: ₹${s.basePrice}${smallUnit}`} • {s.role} • {sPending.length} {isUnsoldSlot ? 'Unsold Waiting' : 'Pending'}
+                                                        Base: {formatSlotBasePrices(s, sPlayers)} • {s.role} • {sPending.length} {isUnsoldSlot ? 'Unsold Waiting' : 'Pending'}
                                                     </Text>
                                                 </View>
                                                 <View style={[styles.slotPickBtn, isUnsoldSlot && { backgroundColor: '#d97706' }]}>
@@ -3260,6 +3297,14 @@ export const AdminConsoleScreen: React.FC<AdminConsoleScreenProps> = ({
                 tournamentId={tournamentId}
                 tournamentName={tournamentName}
                 onClose={() => setShowViewsAnalytics(false)}
+            />
+            <PlayerBidHistoryModal
+                visible={!!bidHistoryPlayer}
+                player={bidHistoryPlayer}
+                tournamentId={tournamentId}
+                tournament={tournament}
+                teams={teams}
+                onClose={() => setBidHistoryPlayer(null)}
             />
         </SafeAreaView>
     );

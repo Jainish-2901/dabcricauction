@@ -220,6 +220,7 @@ const mapTournament = (r: any) => {
         currentBiddingPlayerId: r.current_bidding_player_id || null,
         bidIncrementRules: r.bid_increment_rules || [],
         registrationOpen: r.registration_open !== false,
+        maxPlayersPerCity: r.max_players_per_city ? Number(r.max_players_per_city) : null,
         createdAt: r.created_at,
         updatedAt: r.updated_at
     };
@@ -284,6 +285,9 @@ export const directCreateTournament = async (payload: any) => {
     if (payload.budgetScale) record.budget_scale = scale;
     if (payload.slotDrawMode) record.slot_draw_mode = payload.slotDrawMode;
     if (payload.bidIncrementRules) record.bid_increment_rules = payload.bidIncrementRules;
+    if (payload.maxPlayersPerCity !== undefined) {
+        record.max_players_per_city = payload.maxPlayersPerCity ? Number(payload.maxPlayersPerCity) : null;
+    }
     if (creator) record.created_by = creator;
 
     let { data, error } = await supabase
@@ -292,10 +296,11 @@ export const directCreateTournament = async (payload: any) => {
         .select()
         .single();
 
-    if (error && (error.message?.includes('schema cache') || error.message?.includes('created_by') || error.message?.includes('column "created_by"'))) {
+    if (error && (error.message?.includes('schema cache') || error.message?.includes('created_by') || error.message?.includes('column "created_by"') || error.message?.includes('max_players_per_city'))) {
         delete record.created_by;
         delete record.budget_scale;
         delete record.slot_draw_mode;
+        delete record.max_players_per_city;
         const retry = await supabase.from('tournaments').insert(record).select().single();
         data = retry.data;
         error = retry.error;
@@ -344,6 +349,9 @@ export const directUpdateTournament = async (id: string, payload: any) => {
     if (payload.bidIncrementRules !== undefined) {
         updateRecord.bid_increment_rules = payload.bidIncrementRules;
     }
+    if (payload.maxPlayersPerCity !== undefined) {
+        updateRecord.max_players_per_city = payload.maxPlayersPerCity ? Number(payload.maxPlayersPerCity) : null;
+    }
 
     let { data, error } = await supabase
         .from('tournaments')
@@ -352,10 +360,11 @@ export const directUpdateTournament = async (id: string, payload: any) => {
         .select()
         .single();
 
-    if (error && (error.message?.includes('schema cache') || error.message?.includes('created_by') || error.message?.includes('column "created_by"'))) {
+    if (error && (error.message?.includes('schema cache') || error.message?.includes('created_by') || error.message?.includes('column "created_by"') || error.message?.includes('max_players_per_city'))) {
         delete updateRecord.created_by;
         delete updateRecord.budget_scale;
         delete updateRecord.slot_draw_mode;
+        delete updateRecord.max_players_per_city;
         const retry = await supabase.from('tournaments').update(updateRecord).eq('_id', id).select().single();
         data = retry.data;
         error = retry.error;
@@ -599,6 +608,7 @@ const mapPlayer = (r: any) => ({
     stats: r.stats || { matches: 0, runs: 0, wickets: 0, economy: '' },
     updatedAt: r.updated_at || null,
     soldAt: r.stats?.soldAt || (r.status === 'sold' ? r.updated_at : null) || null,
+    unsoldAt: r.stats?.unsoldAt || (r.status === 'unsold' ? r.updated_at : null) || null,
     isReAuction: r.is_re_auction || false,
     isCaptain: Boolean(r.is_captain) || String(r._id || '').startsWith('pl_cap_')
 });
@@ -721,6 +731,18 @@ export const directDeletePlayer = async (id: string) => {
     const { error } = await supabase.from('players').delete().eq('_id', id);
     if (error) throw new Error(error.message);
     return { success: true };
+};
+
+export const directReorderSlots = async (tournamentId: string, slotIds: string[] = []) => {
+    const cleanIds = (Array.isArray(slotIds) ? slotIds : []).filter(Boolean);
+    for (let i = 0; i < cleanIds.length; i++) {
+        await supabase
+            .from('slots')
+            .update({ order: i + 1, updated_at: new Date().toISOString() })
+            .eq('_id', cleanIds[i])
+            .eq('tournament_id', tournamentId);
+    }
+    return { tournamentId, updatedCount: cleanIds.length };
 };
 
 export const directReorderSlotPlayers = async (slotId: string, playerIds: string[] = []) => {
@@ -878,7 +900,7 @@ export const directGetBids = async (tournamentId: string, playerId?: string) => 
         .select('*')
         .eq('tournament_id', tournamentId)
         .order('created_at', { ascending: false })
-        .limit(50);
+        .limit(200);
 
     if (playerId) {
         query = query.eq('player_id', playerId);
@@ -894,6 +916,8 @@ export const directGetBids = async (tournamentId: string, playerId?: string) => 
         teamId: r.team_id,
         teamName: r.team_name,
         bidAmount: Number(r.bid_amount),
+        bidNumber: r.bid_number != null ? Number(r.bid_number) : null,
+        totalBids: r.total_bids != null ? Number(r.total_bids) : null,
         createdAt: r.created_at
     }));
 };
@@ -1127,6 +1151,7 @@ export const directMoveInjuredToUnsold = async (tournamentId: string, playerId: 
     const { data: player } = await supabase.from('players').select('*').eq('_id', playerId).single();
     if (!player) throw new Error('Player not found');
 
+    const nowIso = new Date().toISOString();
     const { error } = await supabase.from('players').update({
         status: 'unsold',
         is_injured: false,
@@ -1135,7 +1160,8 @@ export const directMoveInjuredToUnsold = async (tournamentId: string, playerId: 
         sold_price: 0,
         current_bid: Number(player.base_price || 0),
         current_lead_team_id: null,
-        updated_at: new Date().toISOString()
+        stats: { ...(player.stats || {}), unsoldAt: nowIso },
+        updated_at: nowIso
     }).eq('_id', playerId);
 
     if (error) throw new Error(error.message);

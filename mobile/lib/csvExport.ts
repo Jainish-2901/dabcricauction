@@ -18,6 +18,7 @@ export const buildPlayersCSV = (teams: any[], players: any[]): string => {
         'SoldPrice',
         'Status',
         'IsCaptain',
+        'Mobile',
         'Age',
         'City',
         'CricHeroesURL',
@@ -65,6 +66,7 @@ export const buildPlayersCSV = (teams: any[], players: any[]): string => {
             p.soldPrice || (p.status === 'sold' ? p.currentBid : 0) || 0,
             p.status || 'pending',
             p.isCaptain ? 'Yes' : 'No',
+            csvCell(p.mobile || ''),
             p.age || '',
             csvCell(p.city || p.stats?.city || ''),
             csvCell(p.cricHeroesProfileUrl || ''),
@@ -100,17 +102,17 @@ export const buildSummaryCSV = (tournament: any, teams: any[], players: any[]): 
     csv += `\n`;
 
     csv += `SOLD PLAYERS BREAKDOWN\n`;
-    csv += `Player Name,Role,City,Matches,Runs,Wickets,Economy,Team Purchased By,Sold Price (${smallUnit}),Base Price (${smallUnit})\n`;
+    csv += `Player Name,Role,Mobile,City,Matches,Runs,Wickets,Economy,Team Purchased By,Sold Price (${smallUnit}),Base Price (${smallUnit})\n`;
     sortSoldPlayersChronologically((players || []).filter(p => p.status === 'sold')).forEach(p => {
         const team = (teams || []).find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
-        csv += `${csvCell(p.name)},${csvCell(p.category)},${csvCell(p.city || p.stats?.city || '')},${p.stats?.matches || 0},${p.stats?.runs || 0},${p.stats?.wickets || 0},${csvCell(p.stats?.economy || '')},${csvCell(team?.name || p.soldToTeamName || 'Sold')},${p.soldPrice || p.currentBid || 0},${p.basePrice || 0}\n`;
+        csv += `${csvCell(p.name)},${csvCell(p.category)},${csvCell(p.mobile || '')},${csvCell(p.city || p.stats?.city || '')},${p.stats?.matches || 0},${p.stats?.runs || 0},${p.stats?.wickets || 0},${csvCell(p.stats?.economy || '')},${csvCell(team?.name || p.soldToTeamName || 'Sold')},${p.soldPrice || p.currentBid || 0},${p.basePrice || 0}\n`;
     });
     csv += `\n`;
 
     csv += `UNSOLD PLAYERS POOL\n`;
-    csv += `Player Name,Role,City,Matches,Runs,Wickets,Economy,Base Price (${smallUnit})\n`;
+    csv += `Player Name,Role,Mobile,City,Matches,Runs,Wickets,Economy,Base Price (${smallUnit})\n`;
     (players || []).filter(p => p.status === 'unsold').forEach(p => {
-        csv += `${csvCell(p.name)},${csvCell(p.category)},${csvCell(p.city || p.stats?.city || '')},${p.stats?.matches || 0},${p.stats?.runs || 0},${p.stats?.wickets || 0},${csvCell(p.stats?.economy || '')},${p.basePrice || 0}\n`;
+        csv += `${csvCell(p.name)},${csvCell(p.category)},${csvCell(p.mobile || '')},${csvCell(p.city || p.stats?.city || '')},${p.stats?.matches || 0},${p.stats?.runs || 0},${p.stats?.wickets || 0},${csvCell(p.stats?.economy || '')},${p.basePrice || 0}\n`;
     });
 
     return csv;

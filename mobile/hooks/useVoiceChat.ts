@@ -94,6 +94,19 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
                 // ignore
             }
         }
+        for (const pc of peerConnectionsRef.current.values()) {
+            try {
+                if (typeof pc.getSenders === 'function') {
+                    pc.getSenders().forEach((sender: any) => {
+                        if (sender.track && sender.track.kind === 'audio') {
+                            sender.track.enabled = effective;
+                        }
+                    });
+                }
+            } catch {
+                // ignore
+            }
+        }
         if (!effective && isSpeakingRef.current) {
             isSpeakingRef.current = false;
             setIsSpeaking(false);
@@ -663,7 +676,10 @@ export function useVoiceChat({ tournamentId, user }: { tournamentId: string; use
                 if (Array.isArray(data.participants)) {
                     setParticipants(data.participants);
                 }
-                const me = (data.participants || []).find((p: any) => p.socketId === socket.id);
+                const myUserId = user?._id || user?.id;
+                const me = (data.participants || []).find(
+                    (p: any) => p.socketId === socket.id || (myUserId && String(p.userId) === String(myUserId))
+                );
                 if (me) {
                     isAdminMutedRef.current = Boolean(me.isAdminMuted);
                     setIsAdminMuted(Boolean(me.isAdminMuted));

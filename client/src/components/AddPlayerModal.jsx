@@ -42,6 +42,7 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
                     battingStyle: initialData.battingStyle || 'Right Handed',
                     bowlingStyle: initialData.bowlingStyle || 'Right-arm Fast',
                     basePrice: initialData.basePrice ?? defaultBase,
+                    mobile: initialData.mobile || '',
                     age: initialData.age || '',
                     city: initialData.city || initialData.stats?.city || '',
                     cricHeroesProfileUrl: initialData.cricHeroesProfileUrl || '',
@@ -116,6 +117,7 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
                 battingStyle: formData.battingStyle,
                 bowlingStyle: formData.bowlingStyle,
                 basePrice: Number(formData.basePrice) || 0,
+                mobile: formData.mobile?.trim() || '',
                 age: Number(formData.age) || undefined,
                 city: formData.city?.trim() || '',
                 cricHeroesProfileUrl: formData.cricHeroesProfileUrl,
@@ -255,7 +257,8 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
                         runs: colIndex.runs !== -1 && cols[colIndex.runs] ? Number(cols[colIndex.runs]) || 0 : 0,
                         wickets: colIndex.wickets !== -1 && cols[colIndex.wickets] ? Number(cols[colIndex.wickets]) || 0 : 0,
                         economy: colIndex.economy !== -1 ? (cols[colIndex.economy] || '') : '',
-                        city: colIndex.city !== -1 ? (cols[colIndex.city] || '').trim() : ''
+                        city: colIndex.city !== -1 ? (cols[colIndex.city] || '').trim() : '',
+                        slotOrder: newPlayers.length
                     },
                     tournamentId
                 };
@@ -483,6 +486,17 @@ const AddPlayerModal = ({ isOpen, onClose, tournamentId, tournament, onAdded, in
                                                 onChange={e => setFormData({ ...formData, city: e.target.value })}
                                             />
                                         </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Mobile Number</label>
+                                        <input
+                                            type="tel"
+                                            placeholder="e.g. 9876543210"
+                                            className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 text-xs"
+                                            value={formData.mobile}
+                                            onChange={e => setFormData({ ...formData, mobile: e.target.value })}
+                                        />
                                     </div>
 
                                     <div>

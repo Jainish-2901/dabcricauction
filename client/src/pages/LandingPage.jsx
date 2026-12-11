@@ -207,7 +207,7 @@ const LandingPage = () => {
                             color: 'bg-violet-50 text-violet-600 border-violet-100',
                             title: 'Public Live Spectator Stream',
                             subtitle: 'Zero Login Required',
-                            desc: 'Public viewing portal for fans, audience, and community members. Features live bid ticker, Real-Time Live Voice Room Broadcast (Join Pop-up & Header Audio Toggle), Next Min Increment badge, live Owner Pass & City Limit Locked logs, Slots/Sets explorer, sold & unsold boards, tap-to-zoom photo previews, mobile bottom-sheet team squads, and live view & watching counters.'
+                            desc: 'Public viewing portal for fans, audience, and community members. Features live bid ticker, Real-Time Live Voice Room Broadcast (Join Pop-up & Header Audio Toggle), clickable Sold Player Bid History (Top Competing Teams & Bid #), Next Min Increment badge, live Owner Pass & City Limit Locked logs, Slots/Sets explorer, sold & unsold boards, tap-to-zoom photo previews, mobile bottom-sheet team squads, and live view & watching counters.'
                         },
                         {
                             icon: UserCheck,
@@ -221,7 +221,7 @@ const LandingPage = () => {
                             color: 'bg-indigo-50 text-indigo-600 border-indigo-100',
                             title: 'Smart Slots, Excel Sync & Reports',
                             subtitle: 'Budget, Squads & Multi-Tab Exports',
-                            desc: 'Dual currency scales (L→Cr & K→L), Drag-and-Drop slot player reordering, Excel dropdown Slot Assignment (auto-fetch City & stats + unit-aware 5 L / 20 K pricing), and 1-click Multi-Tab Excel (.xlsx), Formatted PDF (with Base Price) & CSV exports.'
+                            desc: 'Dual currency scales (L→Cr & K→L), 5-way Players Pool sorting (A→Z / City wise), Slot up/down & Drag-and-Drop player reordering, row-by-row CSV import, mobile number tracking, Graphical Spectator Analytics with stylish PDF export, and 1-click Multi-Tab Excel (.xlsx), Formatted PDF & CSV exports.'
                         },
                         {
                             icon: RotateCcw,

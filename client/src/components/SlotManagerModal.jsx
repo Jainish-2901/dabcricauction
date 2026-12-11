@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { X, Plus, Trash2, Edit2, Layers, Check, ArrowRight, UserCheck, Shield, Sparkles, Search, Filter, Download, Upload, FileText, GripVertical, ArrowUp, ArrowDown } from 'lucide-react';
-import { getBudgetUnits, parseSmartBasePrice, formatCurrencyPrice, formatCurrencyPriceParts } from '../utils/currency';
+import { getBudgetUnits, parseSmartBasePrice, formatCurrencyPrice, formatCurrencyPriceParts, formatSlotBasePrices } from '../utils/currency';
 import { sortSlotPlayers } from '../utils/playerOrder';
 import toast from '../lib/toast';
 import ExportReportModal from './ExportReportModal';
@@ -104,6 +104,7 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                 let createdSlotsCount = 0;
                 let movedPlayersCount = 0;
                 let createdPlayersCount = 0;
+                const slotOrderCounters = new Map();
                 const fallbackSlot = selectedSlot && !selectedSlot.isDefaultUnsold && selectedSlot.slotType !== 'unsold'
                     ? selectedSlot
                     : null;
@@ -129,6 +130,8 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                     }
 
                     if (!targetSlot) continue;
+                    const rowSlotOrder = slotOrderCounters.get(targetSlot._id) ?? 0;
+                    slotOrderCounters.set(targetSlot._id, rowSlotOrder + 1);
 
                     const existingPlayer = playerMap.get(String(row.name || '').trim().toLowerCase());
                     const finalBasePrice = row.basePrice !== null
@@ -153,7 +156,8 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                                 runs: row.stats?.runs !== undefined ? row.stats.runs : (existingStats.runs || 0),
                                 wickets: row.stats?.wickets !== undefined ? row.stats.wickets : (existingStats.wickets || 0),
                                 economy: row.stats?.economy !== undefined ? row.stats.economy : (existingStats.economy || ''),
-                                city: nextCity
+                                city: nextCity,
+                                slotOrder: rowSlotOrder
                             }
                         };
                         await axios.put(`/api/players/${existingPlayer._id}`, updatePayload);
@@ -174,7 +178,8 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                                 runs: row.stats?.runs || 0,
                                 wickets: row.stats?.wickets || 0,
                                 economy: row.stats?.economy || '',
-                                city: row.city || ''
+                                city: row.city || '',
+                                slotOrder: rowSlotOrder
                             },
                             slotId: targetSlot._id,
                             tournamentId
@@ -341,6 +346,33 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
         if (searchQuery.trim() && !p.name.toLowerCase().includes(searchQuery.toLowerCase().trim())) return false;
         return true;
     });
+
+    const customSlots = slots.filter(s => !s.isDefaultUnsold && s.slotType !== 'unsold');
+
+    const handleReorderSlots = async (fromIdx, toIdx) => {
+        if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || toIdx >= customSlots.length) return;
+        const reordered = [...customSlots];
+        const [moved] = reordered.splice(fromIdx, 1);
+        reordered.splice(toIdx, 0, moved);
+        const orderedIds = reordered.map(s => s._id);
+        const unsoldSlots = slots.filter(s => s.isDefaultUnsold || s.slotType === 'unsold');
+        const nextSlots = [
+            ...reordered.map((s, idx) => ({ ...s, order: idx + 1 })),
+            ...unsoldSlots.map(s => ({ ...s, order: 999 }))
+        ];
+        setSlots(nextSlots);
+
+        try {
+            await axios.put(`/api/tournaments/${tournamentId}/slots/reorder`, {
+                slotIds: orderedIds
+            });
+            toast.success('Slots order saved!');
+            if (onUpdated) onUpdated();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to save slots order');
+            fetchData();
+        }
+    };
 
     const handleReorderSlotPlayers = async (fromIdx, toIdx) => {
         if (!selectedSlot || fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || toIdx >= assignedPlayers.length) return;
@@ -529,7 +561,11 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                             ) : (
                                 slots.map(slot => {
                                     const isSelected = selectedSlot?._id === slot._id;
-                                    const count = players.filter(p => p.slotId === slot._id).length;
+                                    const slotPlayersList = (slot.isDefaultUnsold || slot.slotType === 'unsold')
+                                        ? players.filter(p => p.slotId === slot._id || p.status === 'unsold')
+                                        : players.filter(p => p.slotId === slot._id);
+                                    const count = slotPlayersList.length;
+                                    const basePricesLabel = formatSlotBasePrices(slot, slotPlayersList, tournament?.budgetScale);
                                     return (
                                         <div
                                             key={slot._id}
@@ -544,7 +580,7 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                                                 <h4 className="font-black text-xs text-slate-900">{slot.name}</h4>
                                                 <div className="flex items-center gap-2 mt-0.5">
                                                     <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${(slot.isDefaultUnsold || slot.slotType === 'unsold' || slot.basePrice == null) ? 'text-amber-700 bg-amber-100/80' : 'text-purple-700 bg-purple-100/70'}`}>
-                                                        {(slot.isDefaultUnsold || slot.slotType === 'unsold' || slot.basePrice == null) ? 'Per Player Base' : `${formatCurrencyPrice(slot.basePrice, tournament?.budgetScale)} Base`}
+                                                        {basePricesLabel} Base
                                                     </span>
                                                     <span className="text-[10px] text-slate-500 font-semibold">
                                                         {slot.role} • {count} Players
@@ -559,6 +595,31 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                                                     </span>
                                                 ) : (
                                                     <>
+                                                        {(() => {
+                                                            const cIdx = customSlots.findIndex(cs => cs._id === slot._id);
+                                                            return (
+                                                                <>
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={cIdx <= 0}
+                                                                        onClick={() => handleReorderSlots(cIdx, cIdx - 1)}
+                                                                        className="p-1 text-slate-400 hover:text-purple-700 hover:bg-purple-50 rounded-lg disabled:opacity-25 disabled:cursor-not-allowed"
+                                                                        title="Move Slot Up"
+                                                                    >
+                                                                        <ArrowUp className="w-3.5 h-3.5" />
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={cIdx === -1 || cIdx >= customSlots.length - 1}
+                                                                        onClick={() => handleReorderSlots(cIdx, cIdx + 1)}
+                                                                        className="p-1 text-slate-400 hover:text-purple-700 hover:bg-purple-50 rounded-lg disabled:opacity-25 disabled:cursor-not-allowed"
+                                                                        title="Move Slot Down"
+                                                                    >
+                                                                        <ArrowDown className="w-3.5 h-3.5" />
+                                                                    </button>
+                                                                </>
+                                                            );
+                                                        })()}
                                                         <button
                                                             type="button"
                                                             onClick={() => handleStartEditSlot(slot)}
@@ -602,9 +663,16 @@ const SlotManagerModal = ({ isOpen, onClose, tournament, tournamentId, tournamen
                                         </p>
                                     </div>
                                     <div className="text-right shrink-0">
-                                        {(selectedSlot.isDefaultUnsold || selectedSlot.slotType === 'unsold' || selectedSlot.basePrice == null) ? (
-                                            <span className="inline-flex items-center whitespace-nowrap text-xs font-black text-amber-800 bg-amber-100 border border-amber-300 px-3 py-1 rounded-lg">Per Player</span>
-                                        ) : (() => {
+                                        {(() => {
+                                            const selLabel = formatSlotBasePrices(selectedSlot, assignedPlayers, tournament?.budgetScale);
+                                            const isMultiOrUnsold = selLabel.includes('/') || selectedSlot.isDefaultUnsold || selectedSlot.slotType === 'unsold' || selectedSlot.basePrice == null;
+                                            if (isMultiOrUnsold) {
+                                                return (
+                                                    <span className="inline-flex items-center whitespace-nowrap text-xs font-black text-purple-900 bg-purple-100 border border-purple-200 px-3 py-1 rounded-lg">
+                                                        {selLabel}
+                                                    </span>
+                                                );
+                                            }
                                             const parts = formatCurrencyPriceParts(selectedSlot.basePrice, tournament?.budgetScale);
                                             return (
                                                 <div className="whitespace-nowrap">

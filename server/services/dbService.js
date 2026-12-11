@@ -517,19 +517,27 @@ const fetchAllSupabaseRows = async (table, orderCol = null) => {
 const hydrateFromSupabase = async () => {
     if (!supabase) return;
     try {
-        const [tournRes, slotsRes, teamsRes, playersRes, usersRes] = await Promise.all([
-            supabase.from('tournaments').select('*'),
-            supabase.from('slots').select('*'),
-            supabase.from('teams').select('*').order('_id', { ascending: true }),
-            fetchAllSupabaseRows('players'),
-            supabase.from('users').select('*')
+        const [tournRes, slotsRes, teamsRes, playersRes, usersRes, transfersRes, bidsRes] = await Promise.all([
+            fetchAllSupabaseRows('tournaments'),
+            fetchAllSupabaseRows('slots'),
+            fetchAllSupabaseRows('teams', '_id'),
+            fetchAllSupabaseRows('players', 'created_at'),
+            fetchAllSupabaseRows('users'),
+            fetchAllSupabaseRows('transfers'),
+            fetchAllSupabaseRows('bids')
         ]);
 
-        if (tournRes.error || teamsRes.error || playersRes.error) {
+        if (tournRes.error || slotsRes.error || teamsRes.error || playersRes.error || usersRes.error) {
+            console.warn('⚠️ Notice: Partial Supabase error during hydration, keeping local cache.');
             return;
         }
 
-        const hasSupabaseData = (tournRes.data?.length > 0 || teamsRes.data?.length > 0 || usersRes.data?.length > 0);
+        const hasSupabaseData = (
+            (tournRes.data?.length || 0) > 0 ||
+            (teamsRes.data?.length || 0) > 0 ||
+            (playersRes.data?.length || 0) > 0 ||
+            (usersRes.data?.length || 0) > 0
+        );
         if (!hasSupabaseData) return;
 
         const currentLocal = readData();
@@ -623,19 +631,16 @@ const hydrateFromSupabase = async () => {
                 stats: r.stats || {},
                 updatedAt: r.updated_at || null,
                 soldAt: r.stats?.soldAt || (r.status === 'sold' ? r.updated_at : null) || null,
+                unsoldAt: r.stats?.unsoldAt || (r.status === 'unsold' ? r.updated_at : null) || null,
                 isReAuction: r.is_re_auction,
                 isCaptain: Boolean(r.is_captain) || String(r._id || '').startsWith('pl_cap_')
             };
         });
 
-        // Preserve any local captain players not yet in Supabase
-        const localCaptains = (currentLocal.players || []).filter(lp => (lp.isCaptain || String(lp._id || '').startsWith('pl_cap_')) && !players.some(p => p._id === lp._id));
-        const allPlayers = [...players, ...localCaptains];
-
         const users = (usersRes.data || []).map(r => {
             const local = (currentLocal.users || []).find(lu => lu._id === r._id);
             const tm = r.team_id ? teams.find(t => t._id === r.team_id) : null;
-            const capPlayer = r.team_id ? allPlayers.find(
+            const capPlayer = r.team_id ? players.find(
                 p => (p.isCaptain || String(p._id || '').startsWith('pl_cap_')) &&
                     (p.soldToTeamId === r.team_id || p.teamId === r.team_id || p._id === r.captain_player_id)
             ) : null;
@@ -666,27 +671,122 @@ const hydrateFromSupabase = async () => {
             };
         });
 
-        const mergedData = {
-            tournaments: tournaments.length > 0 ? tournaments : currentLocal.tournaments,
-            slots: slots.length > 0 ? slots : currentLocal.slots,
-            teams: teams.length > 0 ? teams : currentLocal.teams,
-            players: allPlayers.length > 0 ? allPlayers : currentLocal.players,
-            users: users.length > 0 ? users : currentLocal.users
-        };
+        const transfers = (transfersRes.data || []).map(tx => ({
+            _id: tx._id,
+            tournamentId: tx.tournament_id,
+            type: tx.type,
+            teamAId: tx.team_a_id || null,
+            teamAName: tx.team_a_name || null,
+            teamALogo: tx.team_a_logo || null,
+            playerAId: tx.player_a_id || null,
+            playerAName: tx.player_a_name || null,
+            playerAPrice: Number(tx.player_a_price ?? 0),
+            teamBId: tx.team_b_id || null,
+            teamBName: tx.team_b_name || null,
+            teamBLogo: tx.team_b_logo || null,
+            playerBId: tx.player_b_id || null,
+            playerBName: tx.player_b_name || null,
+            playerBPrice: Number(tx.player_b_price ?? 0),
+            teamId: tx.team_id || null,
+            teamName: tx.team_name || null,
+            teamLogo: tx.team_logo || null,
+            injuredPlayerId: tx.injured_player_id || null,
+            injuredPlayerName: tx.injured_player_name || null,
+            injuredPlayerPrice: Number(tx.injured_player_price ?? 0),
+            replacementPlayerId: tx.replacement_player_id || null,
+            replacementPlayerName: tx.replacement_player_name || null,
+            replacementPlayerPrice: Number(tx.replacement_player_price ?? 0),
+            refundAmount: Number(tx.refund_amount ?? 0),
+            replacementFee: Number(tx.replacement_fee ?? 0),
+            playerId: tx.player_id || null,
+            playerName: tx.player_name || null,
+            playerCategory: tx.player_category || null,
+            playerBasePrice: Number(tx.player_base_price ?? 0),
+            playerImage: tx.player_image || null,
+            note: tx.note || tx.notes || null,
+            priceDifference: Number(tx.price_difference ?? 0),
+            createdAt: tx.created_at || null
+        }));
 
-        fs.writeFileSync(DB_FILE, JSON.stringify(mergedData, null, 2), 'utf8');
+        const bids = (bidsRes.data || []).map(b => ({
+            _id: b._id,
+            tournamentId: b.tournament_id,
+            playerId: b.player_id,
+            teamId: b.team_id,
+            teamName: b.team_name,
+            teamLogo: b.team_logo || '',
+            teamShortName: b.team_short_name || '',
+            bidAmount: Number(b.bid_amount) || 0,
+            bidNumber: b.bid_number != null ? Number(b.bid_number) : null,
+            totalBids: b.total_bids != null ? Number(b.total_bids) : null,
+            createdAt: b.created_at || null
+        }));
+
+        const syncedData = formatLocalDbForSave({
+            tournaments,
+            slots,
+            teams,
+            players,
+            users,
+            transfers,
+            bids
+        });
+
+        fs.writeFileSync(DB_FILE, JSON.stringify(syncedData, null, 2), 'utf8');
         console.log('⚡ Local database successfully synchronized with Supabase Cloud DB.');
     } catch (e) {
         console.warn('⚠️ Notice: Could not hydrate from Supabase at startup:', e.message);
     }
 };
 
-// Run hydration in background on startup
-setTimeout(hydrateFromSupabase, 500);
+const formatLocalDbForSave = (data = {}) => {
+    const cmpStr = (a, b) => String(a || '').localeCompare(String(b || ''));
+    const tournaments = [...(data.tournaments || [])].sort((a, b) => cmpStr(a._id, b._id));
+    const tourneyOrder = new Map(tournaments.map((t, i) => [t._id, i]));
+    const tRank = (tid) => (tid && tourneyOrder.has(tid) ? tourneyOrder.get(tid) : 9999);
+
+    const slots = [...(data.slots || [])].sort((a, b) => {
+        const td = tRank(a.tournamentId) - tRank(b.tournamentId);
+        if (td !== 0) return td;
+        return Number(a.order ?? 999) - Number(b.order ?? 999);
+    });
+    const slotOrderMap = new Map(slots.map((s, i) => [s._id, i]));
+
+    const teams = sortTeamsByCreationOrder(data.teams || []).sort((a, b) => tRank(a.tournamentId) - tRank(b.tournamentId));
+
+    const players = [...(data.players || [])].sort((a, b) => {
+        const td = tRank(a.tournamentId) - tRank(b.tournamentId);
+        if (td !== 0) return td;
+        const capDiff = (b.isCaptain ? 1 : 0) - (a.isCaptain ? 1 : 0);
+        if (capDiff !== 0) return capDiff;
+        const sA = a.slotId && slotOrderMap.has(a.slotId) ? slotOrderMap.get(a.slotId) : 9999;
+        const sB = b.slotId && slotOrderMap.has(b.slotId) ? slotOrderMap.get(b.slotId) : 9999;
+        if (sA !== sB) return sA - sB;
+        const ordA = typeof a?.stats?.slotOrder === 'number' ? a.stats.slotOrder : Number.MAX_SAFE_INTEGER;
+        const ordB = typeof b?.stats?.slotOrder === 'number' ? b.stats.slotOrder : Number.MAX_SAFE_INTEGER;
+        if (ordA !== ordB) return ordA - ordB;
+        return 0;
+    });
+
+    const roleRank = { superadmin: 0, auctioneer: 1, team_owner: 2, viewer: 3 };
+    const users = [...(data.users || [])].sort((a, b) => {
+        const td = (a.tournamentId ? tRank(a.tournamentId) + 1 : 0) - (b.tournamentId ? tRank(b.tournamentId) + 1 : 0);
+        if (td !== 0) return td;
+        const rd = (roleRank[a.role] ?? 9) - (roleRank[b.role] ?? 9);
+        if (rd !== 0) return rd;
+        return cmpStr(a.username, b.username);
+    });
+
+    const transfers = [...(data.transfers || [])].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    const bids = [...(data.bids || [])].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+    return { tournaments, slots, teams, players, users, transfers, bids };
+};
 
 const writeData = (data) => {
     try {
-        fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8');
+        const formatted = formatLocalDbForSave(data);
+        fs.writeFileSync(DB_FILE, JSON.stringify(formatted, null, 2), 'utf8');
         syncToSupabaseAsync();
     } catch (err) {
         console.error('Error writing local JSON db:', err);
@@ -1214,6 +1314,7 @@ const db = {
         if (battingStyle) user.battingStyle = battingStyle;
         if (bowlingStyle) user.bowlingStyle = bowlingStyle;
         if (mobile !== undefined) user.mobile = mobile;
+        if (data.phone !== undefined || mobile !== undefined) user.phone = (data.phone ?? mobile ?? '').trim();
         if (age !== undefined) user.age = age;
         if (city !== undefined) user.city = (city || '').trim();
         if (cricHeroesProfileUrl !== undefined) user.cricHeroesProfileUrl = cricHeroesProfileUrl;
@@ -1518,6 +1619,9 @@ const db = {
             const cleanUpdate = { ...update };
             if (cleanUpdate.squadSizeLimit !== undefined) {
                 cleanUpdate.squadSizeLimit = Number(cleanUpdate.squadSizeLimit) || 25;
+            }
+            if (cleanUpdate.maxPlayersPerCity !== undefined) {
+                cleanUpdate.maxPlayersPerCity = cleanUpdate.maxPlayersPerCity ? Number(cleanUpdate.maxPlayersPerCity) : null;
             }
             if (cleanUpdate.budgetScale !== undefined) {
                 cleanUpdate.budgetScale = cleanUpdate.budgetScale === 'K_TO_L' ? 'K_TO_L' : 'L_TO_CR';
@@ -2119,6 +2223,12 @@ const db = {
     async createPlayer(data) {
         const state = readData();
         const basePrice = Number(data.basePrice) || 0;
+        const incomingStats = data.stats || { matches: 0, runs: 0, wickets: 0, economy: '' };
+        let resolvedSlotOrder = typeof incomingStats.slotOrder === 'number' ? incomingStats.slotOrder : undefined;
+        if (resolvedSlotOrder === undefined && data.slotId) {
+            const existingInSlot = (state.players || []).filter(p => p.slotId === data.slotId);
+            resolvedSlotOrder = existingInSlot.length;
+        }
         const newPlayer = {
             _id: 'player_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
             name: data.name,
@@ -2137,7 +2247,11 @@ const db = {
             mobile: data.mobile || '',
             age: data.age || null,
             city: (data.city || data.stats?.city || '').trim(),
-            stats: { ...(data.stats || { matches: 0, runs: 0, wickets: 0, economy: '' }), city: (data.city || data.stats?.city || '').trim() },
+            stats: {
+                ...incomingStats,
+                city: (data.city || data.stats?.city || '').trim(),
+                ...(resolvedSlotOrder !== undefined ? { slotOrder: resolvedSlotOrder } : {})
+            },
             tournamentId: data.tournamentId
         };
         state.players.push(newPlayer);
@@ -2395,8 +2509,9 @@ const db = {
         if (!state.slots) state.slots = [];
         let tournamentSlots = state.slots.filter(s => s.tournamentId === tournamentId);
 
-        // Ensure default Unsold Re-Auction Slot exists for every tournament
-        if (tournamentId) {
+        // Ensure default Unsold Re-Auction Slot exists only for an existing tournament
+        const tournamentExists = tournamentId && (state.tournaments || []).some(t => t._id === tournamentId);
+        if (tournamentExists) {
             let unsoldSlot = tournamentSlots.find(s => s.isDefaultUnsold || s.slotType === 'unsold');
             if (!unsoldSlot) {
                 unsoldSlot = {
@@ -2415,7 +2530,7 @@ const db = {
             }
         }
 
-        return tournamentSlots;
+        return tournamentSlots.sort((a, b) => Number(a.order ?? 999) - Number(b.order ?? 999));
     },
 
     async bringUnsoldPlayersToAuction(tournamentId) {
@@ -2613,6 +2728,38 @@ const db = {
             }
         }
         return { slot, updatedCount: updatedPlayers.length, players: updatedPlayers };
+    },
+
+    async reorderTournamentSlots(tournamentId, slotIds = []) {
+        const state = readData();
+        const orderMap = new Map();
+        (Array.isArray(slotIds) ? slotIds : []).forEach((sid, idx) => {
+            if (sid && !orderMap.has(String(sid))) {
+                orderMap.set(String(sid), idx + 1);
+            }
+        });
+
+        const updatedSlots = [];
+        let fallbackIdx = orderMap.size + 1;
+        (state.slots || []).forEach(s => {
+            if (s.tournamentId === tournamentId) {
+                if (s.isDefaultUnsold || s.slotType === 'unsold') {
+                    s.order = 999;
+                } else {
+                    const sid = String(s._id || s.id);
+                    s.order = orderMap.has(sid) ? orderMap.get(sid) : fallbackIdx++;
+                    updatedSlots.push(s);
+                }
+            }
+        });
+
+        writeData(state);
+        if (supabase && updatedSlots.length > 0) {
+            for (const s of updatedSlots) {
+                await supaSync.updateSlot(s._id, { order: s.order });
+            }
+        }
+        return { tournamentId, updatedCount: updatedSlots.length };
     },
 
     async reorderSlotPlayers(tournamentId, slotId, playerIds = []) {
@@ -2829,73 +2976,207 @@ const db = {
     async recordBid(bid) {
         const state = readData();
         if (!state.bids) state.bids = [];
-        state.bids.unshift(bid);
+        const existingPlayerBids = state.bids.filter(
+            b => b.tournamentId === bid.tournamentId && b.playerId === bid.playerId
+        );
+        const prevMaxSeq = existingPlayerBids.reduce(
+            (max, b) => Math.max(max, Number(b.totalBids) || 0, Number(b.bidNumber) || 0),
+            0
+        );
+        const bidWithSeq = {
+            ...bid,
+            bidNumber: bid.bidNumber || Math.max(existingPlayerBids.length + 1, prevMaxSeq + 1)
+        };
+        state.bids.unshift(bidWithSeq);
         if (state.bids.length > 500) state.bids = state.bids.slice(0, 500);
         writeData(state);
 
         if (supabase) {
             try {
-                await supabase.from('bids').insert({
-                    _id: bid._id,
-                    tournament_id: bid.tournamentId,
-                    player_id: bid.playerId,
-                    team_id: bid.teamId,
-                    team_name: bid.teamName,
-                    bid_amount: bid.bidAmount,
-                    created_at: bid.createdAt || new Date().toISOString()
-                });
+                const row = {
+                    _id: bidWithSeq._id,
+                    tournament_id: bidWithSeq.tournamentId,
+                    player_id: bidWithSeq.playerId,
+                    team_id: bidWithSeq.teamId,
+                    team_name: bidWithSeq.teamName,
+                    bid_amount: bidWithSeq.bidAmount,
+                    bid_number: bidWithSeq.bidNumber,
+                    created_at: bidWithSeq.createdAt || new Date().toISOString()
+                };
+                let { error } = await supabase.from('bids').insert(row);
+                if (error && (error.message?.includes('bid_number') || error.message?.includes('schema cache'))) {
+                    delete row.bid_number;
+                    await supabase.from('bids').insert(row);
+                }
             } catch (err) {
                 console.warn('Supabase bid record notice:', err.message);
             }
         }
-        return bid;
+        return bidWithSeq;
+    },
+
+    /**
+     * Compacts a finished (SOLD / UNSOLD) player's 50-80+ bid rows down to
+     * ONLY 1 highest-bid summary row per competing team, preserving bidNumber & totalBids.
+     */
+    async compactPlayerBids(tournamentId, playerId) {
+        if (!tournamentId || !playerId) return;
+        const state = readData();
+        if (!Array.isArray(state.bids)) state.bids = [];
+
+        let playerBids = state.bids.filter(
+            b => b.tournamentId === tournamentId && b.playerId === playerId
+        );
+
+        if (supabase) {
+            try {
+                const { data, error } = await supabase
+                    .from('bids')
+                    .select('*')
+                    .eq('tournament_id', tournamentId)
+                    .eq('player_id', playerId)
+                    .order('created_at', { ascending: true });
+                if (!error && Array.isArray(data) && data.length > playerBids.length) {
+                    playerBids = data.map(b => ({
+                        _id: b._id,
+                        tournamentId: b.tournament_id,
+                        playerId: b.player_id,
+                        teamId: b.team_id,
+                        teamName: b.team_name,
+                        bidAmount: Number(b.bid_amount) || 0,
+                        bidNumber: b.bid_number != null ? Number(b.bid_number) : null,
+                        totalBids: b.total_bids != null ? Number(b.total_bids) : null,
+                        createdAt: b.created_at
+                    }));
+                }
+            } catch {
+                // fallback to local bids
+            }
+        }
+
+        if (playerBids.length === 0) return;
+
+        // Sort chronologically ascending so bid #1..N is exact
+        const sorted = [...playerBids].sort((a, b) => {
+            const ta = new Date(a.createdAt || 0).getTime();
+            const tb = new Date(b.createdAt || 0).getTime();
+            if (ta !== tb) return ta - tb;
+            return (Number(a.bidAmount) || 0) - (Number(b.bidAmount) || 0);
+        });
+
+        const totalBids = Math.max(
+            sorted.length,
+            ...sorted.map(b => Number(b.totalBids) || 0),
+            ...sorted.map(b => Number(b.bidNumber) || 0)
+        );
+
+        // Keep ONLY the highest bid row per teamId (preserving its original bidNumber)
+        const bestByTeam = new Map();
+        sorted.forEach((b, idx) => {
+            const seqNum = Number(b.bidNumber) || (idx + 1);
+            const tKey = String(b.teamId || b.teamName || '');
+            const prev = bestByTeam.get(tKey);
+            const amt = Number(b.bidAmount) || 0;
+            if (!prev || amt > Number(prev.bidAmount || 0) || (amt === Number(prev.bidAmount || 0) && seqNum > Number(prev.bidNumber || 0))) {
+                bestByTeam.set(tKey, {
+                    ...b,
+                    bidNumber: seqNum,
+                    totalBids
+                });
+            }
+        });
+
+        const keptRows = Array.from(bestByTeam.values()).sort((a, b) => (Number(b.bidAmount) || 0) - (Number(a.bidAmount) || 0));
+        const keptIds = new Set(keptRows.map(r => r._id));
+
+        // Remove redundant intermediate rows from local state
+        state.bids = [
+            ...state.bids.filter(b => !(b.tournamentId === tournamentId && b.playerId === playerId)),
+            ...keptRows
+        ];
+        if (state.bids.length > 500) state.bids = state.bids.slice(0, 500);
+        writeData(state);
+
+        if (supabase) {
+            try {
+                const deleteIds = sorted.map(b => b._id).filter(id => id && !keptIds.has(id));
+                if (deleteIds.length > 0) {
+                    await supabase.from('bids').delete().in('_id', deleteIds);
+                }
+                for (const row of keptRows) {
+                    const { error } = await supabase
+                        .from('bids')
+                        .update({ bid_number: row.bidNumber, total_bids: row.totalBids })
+                        .eq('_id', row._id);
+                    if (error && (error.message?.includes('bid_number') || error.message?.includes('schema cache'))) {
+                        break;
+                    }
+                }
+            } catch (err) {
+                console.warn('Supabase compactPlayerBids notice:', err.message);
+            }
+        }
     },
 
     async getBids(tournamentId, playerId) {
-        // Priority 1: Check fast in-memory / local state (authoritative for live bidding sessions)
         const state = readData();
+        const teamsMap = new Map((state.teams || []).map(t => [String(t._id || t.id), t]));
+        const enrichBid = (b) => {
+            const tm = teamsMap.get(String(b.teamId || b.team_id));
+            return {
+                _id: b._id,
+                tournamentId: b.tournamentId || b.tournament_id,
+                playerId: b.playerId || b.player_id,
+                teamId: b.teamId || b.team_id,
+                teamName: b.teamName || b.team_name || tm?.name || 'Team',
+                teamLogo: b.teamLogo || tm?.logo || '',
+                teamShortName: b.teamShortName || tm?.shortName || '',
+                bidAmount: Number(b.bidAmount ?? b.bid_amount) || 0,
+                bidNumber: b.bidNumber != null ? Number(b.bidNumber) : (b.bid_number != null ? Number(b.bid_number) : null),
+                totalBids: b.totalBids != null ? Number(b.totalBids) : (b.total_bids != null ? Number(b.total_bids) : null),
+                createdAt: b.createdAt || b.created_at
+            };
+        };
+
+        // For per-player history, prefer Supabase so full/compacted history is always available
+        if (supabase && playerId) {
+            try {
+                const { data, error } = await supabase
+                    .from('bids')
+                    .select('*')
+                    .eq('tournament_id', tournamentId)
+                    .eq('player_id', playerId)
+                    .order('created_at', { ascending: false })
+                    .limit(200);
+                if (!error && Array.isArray(data) && data.length > 0) {
+                    return data.map(enrichBid);
+                }
+            } catch (err) {
+                console.warn('Supabase getBids notice:', err.message);
+            }
+        }
+
         let list = (state.bids || []).filter(b => b.tournamentId === tournamentId);
         if (playerId) {
             list = list.filter(b => b.playerId === playerId);
         }
         if (list && list.length > 0) {
-            return list.slice(0, 50).map(b => ({
-                _id: b._id,
-                tournamentId: b.tournamentId,
-                playerId: b.playerId,
-                teamId: b.teamId,
-                teamName: b.teamName,
-                teamLogo: b.teamLogo || '',
-                teamShortName: b.teamShortName || '',
-                bidAmount: Number(b.bidAmount),
-                createdAt: b.createdAt
-            }));
+            return list.slice(0, 200).map(enrichBid);
         }
 
-        // Priority 2: Supabase Cloud fallback (only if local has no records and cloud has rows)
         if (supabase) {
             try {
                 let query = supabase.from('bids')
                     .select('*')
                     .eq('tournament_id', tournamentId)
                     .order('created_at', { ascending: false })
-                    .limit(50);
+                    .limit(200);
                 if (playerId) {
                     query = query.eq('player_id', playerId);
                 }
                 const { data, error } = await query;
                 if (!error && data && data.length > 0) {
-                    return data.map(b => ({
-                        _id: b._id,
-                        tournamentId: b.tournament_id,
-                        playerId: b.player_id,
-                        teamId: b.team_id,
-                        teamName: b.team_name,
-                        teamLogo: b.team_logo || '',
-                        teamShortName: b.team_short_name || '',
-                        bidAmount: Number(b.bid_amount),
-                        createdAt: b.created_at
-                    }));
+                    return data.map(enrichBid);
                 }
             } catch (err) {
                 console.warn('Supabase getBids fallback to local cache:', err.message);
@@ -2950,15 +3231,21 @@ const db = {
         const refundInLarge = Number((soldPrice / 100).toFixed(2));
 
         const newStatus = targetStatus || 'unsold';
+        const nowIso = new Date().toISOString();
         player.status = newStatus;
         player.soldToTeamId = null;
         player.soldToTeamName = null;
         player.soldPrice = 0;
         player.currentBid = player.basePrice || 0;
         player.currentLeadTeamId = null;
+        player.updatedAt = nowIso;
         delete player.soldAt;
         if (player.stats && player.stats.soldAt) {
             delete player.stats.soldAt;
+        }
+        if (newStatus === 'unsold') {
+            player.unsoldAt = nowIso;
+            player.stats = { ...(player.stats || {}), unsoldAt: nowIso };
         }
 
         // Clean bids for this player
@@ -3080,31 +3367,45 @@ const db = {
         await this.recalculateTeamSpent(team._id);
         if (oldTeam) await this.recalculateTeamSpent(oldTeam._id);
 
+        const refreshedState = readData();
+        const updatedTeam = (refreshedState.teams || []).find(t => t._id === team._id) || team;
+        const updatedOldTeam = oldTeam ? (refreshedState.teams || []).find(t => t._id === oldTeam._id) : null;
+
         // Supabase cloud sync
         if (supabase) {
             try {
                 await supabase.from('teams').update({
-                    spent: team.spent,
-                    players: team.players,
+                    spent: updatedTeam.spent,
+                    players: updatedTeam.players,
                     updated_at: new Date().toISOString()
-                }).eq('_id', team._id);
+                }).eq('_id', updatedTeam._id);
+
+                if (updatedOldTeam) {
+                    await supabase.from('teams').update({
+                        spent: updatedOldTeam.spent,
+                        players: updatedOldTeam.players,
+                        updated_at: new Date().toISOString()
+                    }).eq('_id', updatedOldTeam._id);
+                }
 
                 await supabase.from('players').update({
                     status: 'sold',
-                    sold_to_team_id: team._id,
+                    sold_to_team_id: updatedTeam._id,
                     sold_price: parsedSoldPrice,
                     current_bid: parsedSoldPrice,
-                    current_lead_team_id: team._id,
+                    current_lead_team_id: updatedTeam._id,
                     slot_id: player.slotId,
                     stats: player.stats,
                     updated_at: soldAt
-                }).eq('_id', playerId);
+                }).eq('_id', player._id);
             } catch (err) {
                 console.warn('Supabase manualAssignPlayer notice:', err.message);
             }
         }
 
-        return { player, team, soldPrice: parsedSoldPrice, priceInLarge };
+        await this.compactPlayerBids(tournamentId, player._id);
+
+        return { player, team: updatedTeam, soldPrice: parsedSoldPrice, priceInLarge };
     },
 
     // --- INJURY REPLACEMENTS & PLAYER EXCHANGES ---
@@ -3342,6 +3643,7 @@ const db = {
         const player = (state.players || []).find(p => p._id === playerId || p.id === playerId);
         if (!player) throw new Error('Player not found');
 
+        const unsoldTs = new Date().toISOString();
         player.status = 'unsold';
         player.isInjured = false;
         player.soldToTeamId = null;
@@ -3350,6 +3652,9 @@ const db = {
         player.currentBid = player.basePrice || 0;
         player.currentLeadTeamId = null;
         player.currentLeadTeamName = null;
+        player.unsoldAt = unsoldTs;
+        player.updatedAt = unsoldTs;
+        player.stats = { ...(player.stats || {}), unsoldAt: unsoldTs };
 
         // Record audit in transfers
         if (!state.transfers) state.transfers = [];

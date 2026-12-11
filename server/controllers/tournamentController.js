@@ -141,6 +141,17 @@ const deleteTournament = async (req, res) => {
             db.getTeamsByTournament(id),
             db.getPlayersByTournament(id)
         ]);
+        if (!existingTournament) {
+            return res.status(404).json({ message: 'Tournament not found' });
+        }
+        if (
+            req.authUser &&
+            existingTournament.createdBy &&
+            existingTournament.createdBy !== 'system' &&
+            existingTournament.createdBy !== req.authUser._id
+        ) {
+            return res.status(403).json({ message: 'Only the tournament creator can delete this tournament' });
+        }
         const urlsToDelete = [
             existingTournament?.logo,
             ...(teams || []).flatMap(t => [t.logo, t.captainPhoto]),
@@ -312,6 +323,21 @@ const assignPlayersToTournamentSlot = async (req, res) => {
         const { playerIds } = req.body;
         const result = await db.assignPlayersToSlot(id, slotId, playerIds);
         res.json({ message: 'Players shifted to slot and base prices updated automatically', ...result });
+    } catch (error) {
+        res.status(400).json({ message: error.message });
+    }
+};
+
+const reorderTournamentSlots = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { slotIds } = req.body;
+        const result = await db.reorderTournamentSlots(id, slotIds);
+        const io = req.app.get('socketio') || req.app.get('io');
+        if (io) {
+            io.to(id).emit('sync_state');
+        }
+        res.json({ message: 'Slots order updated', ...result });
     } catch (error) {
         res.status(400).json({ message: error.message });
     }
@@ -619,6 +645,7 @@ module.exports = {
     getTournamentSlots,
     createTournamentSlot,
     updateTournamentSlot,
+    reorderTournamentSlots,
     deleteTournamentSlot,
     assignPlayersToTournamentSlot,
     reorderTournamentSlotPlayers,

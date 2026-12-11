@@ -40,6 +40,7 @@ const ManageCredentialsModal = ({
     // Captain / Player Profile Details for Team Owner
     const [showCricketDetails, setShowCricketDetails] = useState(false);
     const [captainName, setCaptainName] = useState('');
+    const [mobile, setMobile] = useState('');
     const [captainPhoto, setCaptainPhoto] = useState('');
     const [captainCropSrc, setCaptainCropSrc] = useState(null);
     const [showCaptainCropModal, setShowCaptainCropModal] = useState(false);
@@ -171,6 +172,7 @@ const ManageCredentialsModal = ({
         setBowlingStyle('Right-arm Medium');
         setAge('28');
         setCity('');
+        setMobile('');
         setCricHeroesProfileUrl('');
         setMatches('0');
         setRuns('0');
@@ -197,6 +199,7 @@ const ManageCredentialsModal = ({
         setCaptainPrice((cred.captainPrice ?? 0).toString());
         setAge((cred.age ?? 28).toString());
         setCity(cred.city || cred.stats?.city || '');
+        setMobile(cred.mobile || cred.phone || '');
         setCricHeroesProfileUrl(cred.cricHeroesProfileUrl || '');
         setMatches(cred.stats?.matches?.toString() || '0');
         setRuns(cred.stats?.runs?.toString() || '0');
@@ -271,6 +274,8 @@ const ManageCredentialsModal = ({
             username: formUsername.trim(),
             password: formPassword.trim(),
             name: formRole === 'viewer' ? (captainName || formUsername).trim() : undefined,
+            phone: mobile.trim(),
+            mobile: mobile.trim(),
             captainName: formRole === 'team_owner' ? (captainName || formUsername).trim() : undefined,
             captainPhoto: formRole === 'team_owner' ? (captainPhoto || '').trim() : undefined,
             category: formRole === 'team_owner' ? category : undefined,
@@ -506,6 +511,11 @@ const ManageCredentialsModal = ({
                                                                     📍 {cred.city || cred.stats?.city}
                                                                 </span>
                                                             )}
+                                                            {(cred.mobile || cred.phone) && (
+                                                                <span className="inline-flex items-center gap-1 text-[10px] bg-teal-50 text-teal-800 border border-teal-200 px-1.5 py-0.5 rounded font-bold">
+                                                                    📞 {cred.mobile || cred.phone}
+                                                                </span>
+                                                            )}
                                                         </div>
                                                     </div>
                                                 </div>
@@ -625,6 +635,17 @@ const ManageCredentialsModal = ({
                                             />
                                         </div>
                                     )}
+
+                                    <div>
+                                        <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">Mobile Number</label>
+                                        <input
+                                            type="tel"
+                                            value={mobile}
+                                            onChange={(e) => setMobile(e.target.value)}
+                                            placeholder="e.g. 9876543210"
+                                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                                        />
+                                    </div>
 
                                     {formRole === 'team_owner' && (
                                         <div>

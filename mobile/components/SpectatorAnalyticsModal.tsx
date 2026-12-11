@@ -238,6 +238,64 @@ export const SpectatorAnalyticsModal: React.FC<SpectatorAnalyticsModalProps> = (
                                     </View>
                                 </View>
 
+                                {/* Graphical Breakdown Bars */}
+                                {(Array.isArray(data?.deviceBreakdown) && data.deviceBreakdown.length > 0) || (Array.isArray(data?.locationBreakdown) && data.locationBreakdown.length > 0) ? (
+                                    <View style={{ gap: 10 }}>
+                                        {Array.isArray(data?.deviceBreakdown) && data.deviceBreakdown.length > 0 && (() => {
+                                            const totalDevOpens = data.deviceBreakdown.reduce((s: number, d: any) => s + (Number(d.opens) || 0), 0) || 1;
+                                            const barColors = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6'];
+                                            return (
+                                                <View style={styles.deviceCard}>
+                                                    <Text style={[styles.sectionTitle, { marginBottom: 8 }]}>DEVICE TYPE DISTRIBUTION</Text>
+                                                    <View style={{ gap: 8 }}>
+                                                        {data.deviceBreakdown.map((d: any, idx: number) => {
+                                                            const pct = Math.round(((Number(d.opens) || 0) / totalDevOpens) * 100);
+                                                            return (
+                                                                <View key={d.deviceType || idx}>
+                                                                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                                                                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text }}>{d.deviceType}</Text>
+                                                                        <Text style={{ fontSize: 11, fontWeight: '800', color: colors.textSecondary }}>{pct}% ({d.opens} opens)</Text>
+                                                                    </View>
+                                                                    <View style={{ height: 7, borderRadius: 4, backgroundColor: isDark ? '#1e293b' : '#e2e8f0', overflow: 'hidden' }}>
+                                                                        <View style={{ height: '100%', width: `${pct}%`, borderRadius: 4, backgroundColor: barColors[idx % barColors.length] }} />
+                                                                    </View>
+                                                                </View>
+                                                            );
+                                                        })}
+                                                    </View>
+                                                </View>
+                                            );
+                                        })()}
+
+                                        {Array.isArray(data?.locationBreakdown) && data.locationBreakdown.length > 0 && (() => {
+                                            const topLocs = data.locationBreakdown.slice(0, 5);
+                                            const maxLocOpens = Math.max(1, ...topLocs.map((l: any) => Number(l.opens) || 0));
+                                            const barColors = ['#f43f5e', '#2563eb', '#10b981', '#f59e0b', '#8b5cf6'];
+                                            return (
+                                                <View style={styles.deviceCard}>
+                                                    <Text style={[styles.sectionTitle, { marginBottom: 8 }]}>TOP LOCATIONS (BAR CHART)</Text>
+                                                    <View style={{ gap: 8 }}>
+                                                        {topLocs.map((l: any, idx: number) => {
+                                                            const pct = Math.round(((Number(l.opens) || 0) / maxLocOpens) * 100);
+                                                            return (
+                                                                <View key={l.location || idx}>
+                                                                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                                                                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.text, flex: 1 }} numberOfLines={1}>{l.location}</Text>
+                                                                        <Text style={{ fontSize: 11, fontWeight: '800', color: colors.textSecondary }}>{l.opens} opens</Text>
+                                                                    </View>
+                                                                    <View style={{ height: 7, borderRadius: 4, backgroundColor: isDark ? '#1e293b' : '#e2e8f0', overflow: 'hidden' }}>
+                                                                        <View style={{ height: '100%', width: `${pct}%`, borderRadius: 4, backgroundColor: barColors[idx % barColors.length] }} />
+                                                                    </View>
+                                                                </View>
+                                                            );
+                                                        })}
+                                                    </View>
+                                                </View>
+                                            );
+                                        })()}
+                                    </View>
+                                ) : null}
+
                                 {devices.length === 0 ? (
                                     <View style={styles.emptyBox}>
                                         <Text style={{ fontSize: 12, color: colors.textSecondary, textAlign: 'center', fontWeight: '600' }}>

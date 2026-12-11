@@ -185,6 +185,23 @@ export const formatCurrencyPriceParts = (amount, budgetScale = 'L_TO_CR') => {
     };
 };
 
+export const formatSlotBasePrices = (slot, slotPlayers = [], budgetScale = 'L_TO_CR') => {
+    const isUnsoldSlot = Boolean(slot?.isDefaultUnsold || slot?.slotType === 'unsold' || slot?.basePrice == null);
+    const uniquePrices = Array.from(
+        new Set(
+            (Array.isArray(slotPlayers) ? slotPlayers : [])
+                .map(p => p?.basePrice)
+                .filter(v => v !== undefined && v !== null && v !== '' && !isNaN(Number(v)))
+                .map(v => Number(v))
+        )
+    ).sort((a, b) => a - b);
+
+    if (uniquePrices.length > 0) {
+        return uniquePrices.map(p => formatCurrencyPrice(p, budgetScale)).join(' / ');
+    }
+    return isUnsoldSlot ? 'Per Player Base' : formatCurrencyPrice(slot?.basePrice || 0, budgetScale);
+};
+
 export const getBudgetUnits = (tournament) => {
     const isKtoL = tournament?.budgetScale === 'K_TO_L';
     const largeUnit = isKtoL ? 'L' : 'Cr';
@@ -207,6 +224,7 @@ export const getBudgetUnits = (tournament) => {
         formatAmount,
         formatPrice,
         formatPriceParts,
-        formatBid: (amount) => formatPrice(amount)
+        formatBid: (amount) => formatPrice(amount),
+        formatSlotBasePrices: (slot, slotPlayers) => formatSlotBasePrices(slot, slotPlayers, scale)
     };
 };

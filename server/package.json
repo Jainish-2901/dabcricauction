@@ -8,6 +8,7 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "sync:supabase": "node scripts/sync_to_supabase.js",
+    "sync:from-supabase": "node scripts/sync_from_supabase.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

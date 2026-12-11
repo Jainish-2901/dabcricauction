@@ -256,6 +256,11 @@ const clearPassedTeamsForPlayer = (tournamentId, playerId) => {
     if (!tournamentId || !playerId) return;
     activePlayerPasses.delete(getPassKey(tournamentId, playerId));
 };
+
+const emitOwnerPassesUpdate = (target, payload) => {
+    target.emit('owner_passes_updated', payload);
+    target.emit('owner_pass_update', payload);
+};
 // Active public audio broadcast per tournament (relays 1 mixed Opus stream to Web spectators)
 const activeVoiceBroadcasts = new Map();
 const withTournamentLock = async (tournamentId, fn) => {
@@ -351,6 +356,7 @@ const finalizePlayerSale = async ({ tournamentId, playerId, teamId, explicitPric
     }
 
     await db.recalculateTeamSpent(team._id);
+    await db.compactPlayerBids(tournamentId, savedPlayer._id);
     const updatedTeam = await db.getTeamById(team._id) || team;
 
     io.to(tournamentId).emit('player_sold', {
@@ -424,7 +430,7 @@ io.on('connection', (socket) => {
             if (t?.currentBiddingPlayerId) {
                 const passedTeams = getPassedTeamsForPlayer(tId, t.currentBiddingPlayerId);
                 const teams = await db.getTeamsByTournament(tId);
-                socket.emit('owner_passes_updated', {
+                emitOwnerPassesUpdate(socket, {
                     tournamentId: tId,
                     playerId: String(t.currentBiddingPlayerId),
                     passedTeams,
@@ -657,8 +663,9 @@ io.on('connection', (socket) => {
                     existingPassMap.delete(String(teamId));
                     const updatedPasses = getPassedTeamsForPlayer(tournamentId, playerId);
                     const allTeams = await db.getTeamsByTournament(tournamentId);
-                    io.to(tournamentId).emit('owner_pass_update', {
-                        playerId,
+                    emitOwnerPassesUpdate(io.to(tournamentId), {
+                        tournamentId: String(tournamentId),
+                        playerId: String(playerId),
                         passedTeams: updatedPasses,
                         totalTeams: allTeams.length
                     });
@@ -695,7 +702,19 @@ io.on('connection', (socket) => {
     socket.on('manual_sell_player', async (data, callback) => {
         try {
             const { tournamentId, playerId, teamId, soldPrice } = data;
+            if (tournamentId && finalBidTimers[tournamentId]) {
+                clearInterval(finalBidTimers[tournamentId].interval);
+                delete finalBidTimers[tournamentId];
+            }
             const result = await db.manualAssignPlayer(tournamentId, playerId, teamId, soldPrice);
+
+            if (tournamentId) {
+                const tourney = await db.getTournamentById(tournamentId);
+                if (tourney && String(tourney.currentBiddingPlayerId) === String(playerId)) {
+                    await db.updateTournament(tournamentId, { currentBiddingPlayerId: null });
+                }
+                clearPassedTeamsForPlayer(tournamentId, playerId);
+            }
 
             io.to(tournamentId).emit('player_sold', {
                 player: result.player,
@@ -727,11 +746,16 @@ io.on('connection', (socket) => {
             const player = await db.getPlayerById(playerId);
             if (!player || player.status === 'sold') return;
 
+            const unsoldTs = new Date().toISOString();
             player.status = 'unsold';
             player.currentLeadTeamId = null;
             player.currentBid = Number(player.basePrice) || 0;
             player.current_bid = player.currentBid;
+            player.unsoldAt = unsoldTs;
+            player.updatedAt = unsoldTs;
+            player.stats = { ...(player.stats || {}), unsoldAt: unsoldTs };
             await db.updatePlayer(playerId, player);
+            await db.compactPlayerBids(tournamentId, playerId);
 
             clearPassedTeamsForPlayer(tournamentId, playerId);
             io.to(tournamentId).emit('player_unsold', { player });
@@ -786,7 +810,7 @@ io.on('connection', (socket) => {
                 const passedTeams = getPassedTeamsForPlayer(tournamentId, playerId);
                 const totalTeams = Array.isArray(allTeams) ? allTeams.length : 0;
 
-                io.to(String(tournamentId)).emit('owner_passes_updated', {
+                emitOwnerPassesUpdate(io.to(String(tournamentId)), {
                     tournamentId: String(tournamentId),
                     playerId: String(playerId),
                     passedTeams,
@@ -799,11 +823,16 @@ io.on('connection', (socket) => {
                         clearInterval(finalBidTimers[tournamentId].interval);
                         delete finalBidTimers[tournamentId];
                     }
+                    const unsoldTs = new Date().toISOString();
                     player.status = 'unsold';
                     player.currentLeadTeamId = null;
                     player.currentBid = Number(player.basePrice) || 0;
                     player.current_bid = player.currentBid;
+                    player.unsoldAt = unsoldTs;
+                    player.updatedAt = unsoldTs;
+                    player.stats = { ...(player.stats || {}), unsoldAt: unsoldTs };
                     await db.updatePlayer(playerId, player);
+                    await db.compactPlayerBids(tournamentId, playerId);
                     clearPassedTeamsForPlayer(tournamentId, playerId);
 
                     io.to(String(tournamentId)).emit('player_unsold', {
@@ -1144,9 +1173,14 @@ io.on('connection', (socket) => {
                             });
                         } else {
                             // Mark unsold
+                            const unsoldTs = new Date().toISOString();
                             freshPlayer.status = 'unsold';
                             freshPlayer.currentLeadTeamId = null;
+                            freshPlayer.unsoldAt = unsoldTs;
+                            freshPlayer.updatedAt = unsoldTs;
+                            freshPlayer.stats = { ...(freshPlayer.stats || {}), unsoldAt: unsoldTs };
                             await db.updatePlayer(targetPlayerId, freshPlayer);
+                            await db.compactPlayerBids(tournamentId, targetPlayerId);
 
                             io.to(tournamentId).emit('player_unsold', { player: freshPlayer });
                             io.to(tournamentId).emit('timer_completed', {
@@ -1238,9 +1272,9 @@ io.on('connection', (socket) => {
         const tId = String(tournamentId);
         const existing = activeVoiceBroadcasts.get(tId);
         if (!existing || existing.broadcasterSocketId !== socket.id) return;
-        io.to(`voice_broadcast_${tId}`).emit('voice_broadcast_chunk', {
+        io.to(`voice_broadcast_${tId}`).volatile.emit('voice_broadcast_chunk', {
             chunk,
-            sampleRate: sampleRate || 16000,
+            sampleRate: sampleRate || 12000,
             seq
         });
     });

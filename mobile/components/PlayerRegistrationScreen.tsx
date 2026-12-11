@@ -54,6 +54,7 @@ export const PlayerRegistrationScreen: React.FC<PlayerRegistrationScreenProps> =
     const [name, setName] = useState('');
     const [age, setAge] = useState('');
     const [city, setCity] = useState('');
+    const [mobile, setMobile] = useState('');
     const [category, setCategory] = useState<'Batsman' | 'Bowler' | 'All-Rounder' | 'Wicket Keeper'>('Batsman');
     const [battingStyle, setBattingStyle] = useState('Right-Hand Bat');
     const [bowlingStyle, setBowlingStyle] = useState('Right-Arm Medium');
@@ -102,6 +103,7 @@ export const PlayerRegistrationScreen: React.FC<PlayerRegistrationScreenProps> =
             name: name.trim(),
             age: Number(age) || 24,
             city: city.trim(),
+            mobile: mobile.trim(),
             category,
             battingStyle,
             bowlingStyle,
@@ -314,6 +316,18 @@ export const PlayerRegistrationScreen: React.FC<PlayerRegistrationScreenProps> =
                             placeholderTextColor="#94a3b8"
                             value={city}
                             onChangeText={setCity}
+                        />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                        <Text style={styles.inputLabel}>Mobile Number</Text>
+                        <TextInput
+                            style={styles.input}
+                            placeholder="e.g. 9876543210"
+                            placeholderTextColor="#94a3b8"
+                            keyboardType="phone-pad"
+                            value={mobile}
+                            onChangeText={setMobile}
                         />
                     </View>
                 </View>

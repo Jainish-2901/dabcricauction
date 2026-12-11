@@ -208,7 +208,29 @@ export interface BudgetUnits {
     formatPrice: (amount: any) => string;
     formatPriceParts: (amount: any) => PriceParts;
     formatBid: (amount: any) => string;
+    formatSlotBasePrices: (slot: any, slotPlayers?: any[]) => string;
 }
+
+export const formatSlotBasePrices = (
+    slot: any,
+    slotPlayers: any[] = [],
+    budgetScale: 'K_TO_L' | 'L_TO_CR' = 'L_TO_CR'
+): string => {
+    const isUnsoldSlot = Boolean(slot?.isDefaultUnsold || slot?.slotType === 'unsold' || slot?.basePrice == null);
+    const uniquePrices = Array.from(
+        new Set(
+            (Array.isArray(slotPlayers) ? slotPlayers : [])
+                .map(p => p?.basePrice)
+                .filter(v => v !== undefined && v !== null && v !== '' && !isNaN(Number(v)))
+                .map(v => Number(v))
+        )
+    ).sort((a, b) => a - b);
+
+    if (uniquePrices.length > 0) {
+        return uniquePrices.map(p => formatCurrencyPrice(p, budgetScale)).join(' / ');
+    }
+    return isUnsoldSlot ? 'Per Player Base' : formatCurrencyPrice(slot?.basePrice || 0, budgetScale);
+};
 
 export const getBudgetUnits = (tournament: any): BudgetUnits => {
     const isKtoL = tournament?.budgetScale === 'K_TO_L';
@@ -232,6 +254,7 @@ export const getBudgetUnits = (tournament: any): BudgetUnits => {
         formatAmount,
         formatPrice,
         formatPriceParts,
-        formatBid: (amount: any) => formatPrice(amount)
+        formatBid: (amount: any) => formatPrice(amount),
+        formatSlotBasePrices: (slot: any, slotPlayers: any[] = []) => formatSlotBasePrices(slot, slotPlayers, scale)
     };
 };

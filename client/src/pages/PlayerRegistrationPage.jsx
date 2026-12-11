@@ -69,6 +69,7 @@ const PlayerRegistrationPage = () => {
         battingStyle: 'Right-Hand Bat',
         bowlingStyle: 'Right-Arm Medium',
         basePrice: 20,
+        mobile: '',
         age: '',
         city: '',
         cricHeroesProfileUrl: '',
@@ -187,6 +188,7 @@ const PlayerRegistrationPage = () => {
             battingStyle: formData.battingStyle,
             bowlingStyle: formData.bowlingStyle,
             age: Number(formData.age) || null,
+            mobile: formData.mobile?.trim() || '',
             city: formData.city?.trim() || '',
             cricHeroesProfileUrl: formData.cricHeroesProfileUrl.trim(),
             image: formData.image,
@@ -639,6 +641,20 @@ const PlayerRegistrationPage = () => {
                                     <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-3.5 pointer-events-none" />
                                 </div>
                             </div>
+                        </div>
+
+                        {/* Mobile Number */}
+                        <div>
+                            <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">
+                                Mobile Number
+                            </label>
+                            <input
+                                type="tel"
+                                placeholder="e.g. 9876543210"
+                                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-sm font-semibold focus:border-blue-600 focus:bg-white focus:outline-none transition-all placeholder:text-slate-400"
+                                value={formData.mobile}
+                                onChange={e => setFormData({ ...formData, mobile: e.target.value })}
+                            />
                         </div>
 
                         {/* CricHeroes Profile URL */}

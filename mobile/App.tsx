@@ -93,7 +93,11 @@ function AppContent() {
                             })
                         );
                     } else if (currentScreen === 'login') {
-                        await safeStorage.removeItem(SESSION_STORAGE_KEY);
+                        await Promise.all([
+                            safeStorage.removeItem(SESSION_STORAGE_KEY),
+                            safeStorage.removeItem('auth_token'),
+                            safeStorage.removeItem('auth_user')
+                        ]);
                     }
                 } catch (e) {
                     console.warn('⚠️ Failed to save session:', e);

@@ -8,9 +8,10 @@ import { getBudgetUnits, getBidIncrement } from '../utils/currency';
 import toast from '../lib/toast';
 import SafeImage from '../components/SafeImage';
 import { checkTeamCityLock } from '../utils/cityLimit';
-import { sortSoldPlayersChronologically, sortSlotPlayers } from '../utils/playerOrder';
+import { sortSoldPlayersChronologically, sortUnsoldPlayersChronologically, sortSlotPlayers } from '../utils/playerOrder';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from '../components/voice/VoiceChatPanel';
+import PlayerBidHistoryModal from '../components/PlayerBidHistoryModal';
 
 const OwnerDashboard = () => {
     const { user, logout } = useAuth();
@@ -20,9 +21,10 @@ const OwnerDashboard = () => {
     const [allPlayers, setAllPlayers] = useState([]);
     const [otherTeams, setOtherTeams] = useState([]);
     const [tournament, setTournament] = useState(null);
-    const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid } = getBudgetUnits(tournament);
+    const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid, formatSlotBasePrices } = getBudgetUnits(tournament);
     const [slots, setSlots] = useState([]);
     const [viewingTeam, setViewingTeam] = useState(null);
+    const [bidHistoryPlayer, setBidHistoryPlayer] = useState(null);
     const [announcementModal, setAnnouncementModal] = useState(null);
     const [leftTab, setLeftTab] = useState('squad'); // 'squad' | 'slots' | 'unsold' | 'voice'
     const [mobileNav, setMobileNav] = useState('live'); // 'live' | 'squad' | 'teams' | 'voice' | 'bids'
@@ -84,14 +86,17 @@ const OwnerDashboard = () => {
                 }
             });
 
-            socket.on('owner_passes_updated', (data) => {
+            const handleOwnerPassUpdate = (data) => {
                 if (Array.isArray(data?.passedTeams)) {
                     setPassedTeams(data.passedTeams);
                 }
                 if (data?.totalTeams !== undefined) {
                     setTotalTeamsCount(Number(data.totalTeams) || 0);
                 }
-            });
+            };
+            socket.on('owner_passes_updated', handleOwnerPassUpdate);
+            socket.on('owner_pass_update', handleOwnerPassUpdate);
+            socket.on('auction_state', handleOwnerPassUpdate);
 
             socket.on('bid_update', (data) => {
                 setCurrentBid(data.amount);
@@ -240,6 +245,9 @@ const OwnerDashboard = () => {
 
             return () => {
                 socket.off('connect', handleConnect);
+                socket.off('owner_passes_updated');
+                socket.off('owner_pass_update');
+                socket.off('auction_state');
                 socket.off('new_player');
                 socket.off('bid_update');
                 socket.off('player_sold');
@@ -510,7 +518,7 @@ const OwnerDashboard = () => {
     const isLeading = currentLeadTeam === myTeamId || currentLeadTeam?._id === myTeamId;
     const dynamicInc = getBidIncrement(currentBid, tournament?.bidIncrementRules, tournament?.budgetScale);
     const nextBidAmount = !currentLeadTeam ? Number(currentBid || currentPlayer?.basePrice || 10) : (Number(currentBid || 0) + dynamicInc);
-    const unsoldPlayers = allPlayers.filter(p => p.status === 'unsold');
+    const unsoldPlayers = sortUnsoldPlayersChronologically(allPlayers.filter(p => p.status === 'unsold'));
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900 font-sans p-3 pb-24 md:p-6 md:pb-6">
@@ -1396,7 +1404,7 @@ const OwnerDashboard = () => {
                                                                         )}
                                                                     </div>
                                                                     <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                                                                        Base Price: <strong className="text-slate-800">₹{slot.basePrice ? `${slot.basePrice} ${smallUnit}` : 'Player Base Price'}</strong>
+                                                                        Base Price: <strong className="text-slate-800">{formatSlotBasePrices(slot, sPlayers)}</strong>
                                                                         {slot.description ? ` • ${slot.description}` : ''}
                                                                     </p>
                                                                 </div>
@@ -1429,7 +1437,9 @@ const OwnerDashboard = () => {
                                                                     return (
                                                                         <div
                                                                             key={p._id || idx}
-                                                                            className={`p-3 flex items-center justify-between gap-2.5 ${isCurrent ? 'bg-purple-50/70' : ''}`}
+                                                                            onClick={() => p.status === 'sold' && setBidHistoryPlayer(p)}
+                                                                            title={p.status === 'sold' ? 'Click to view top competing teams & bid history' : undefined}
+                                                                            className={`p-3 flex items-center justify-between gap-2.5 ${isCurrent ? 'bg-purple-50/70' : ''} ${p.status === 'sold' ? 'cursor-pointer hover:bg-emerald-50/40 transition-colors' : ''}`}
                                                                         >
                                                                             <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                                                                 <span className="text-[11px] font-bold text-slate-400 w-4 shrink-0 text-center">{idx + 1}</span>
@@ -1505,9 +1515,11 @@ const OwnerDashboard = () => {
                                                                             return (
                                                                                 <tr
                                                                                     key={p._id || idx}
+                                                                                    onClick={() => p.status === 'sold' && setBidHistoryPlayer(p)}
+                                                                                    title={p.status === 'sold' ? 'Click to view top competing teams & bid history' : undefined}
                                                                                     className={`hover:bg-slate-50 transition-colors ${
                                                                                         isCurrent ? 'bg-purple-50/60 font-semibold' : ''
-                                                                                    }`}
+                                                                                    } ${p.status === 'sold' ? 'cursor-pointer hover:bg-emerald-50/40' : ''}`}
                                                                                 >
                                                                                     <td className="p-3 text-slate-400 font-bold">{idx + 1}</td>
                                                                                     <td className="p-3 font-extrabold text-slate-900 flex items-center gap-2.5">
@@ -2223,6 +2235,14 @@ const OwnerDashboard = () => {
                     </button>
                 </div>
             </nav>
+
+            <PlayerBidHistoryModal
+                player={bidHistoryPlayer}
+                tournamentId={tournament?._id || user?.tournamentId}
+                tournament={tournament}
+                teams={[...(teamData ? [teamData] : []), ...otherTeams]}
+                onClose={() => setBidHistoryPlayer(null)}
+            />
         </div>
     );
 };

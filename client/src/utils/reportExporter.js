@@ -3,7 +3,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { downloadCSV } from './csvExport';
 import { parseSmartBasePrice } from './currency';
-import { sortSoldPlayersChronologically, sortSlotPlayers } from './playerOrder';
+import { sortSoldPlayersChronologically, sortUnsoldPlayersChronologically, sortSlotPlayers } from './playerOrder';
 
 const getScaleInfo = (tournament) => {
     const isKtoL = tournament?.budgetScale === 'K_TO_L';
@@ -198,6 +198,7 @@ const getTeamSquadEntries = (team, users, players) => {
             name: `${captainName} (C)`,
             category: capPlayer?.category || ownerUser?.category || 'All-Rounder',
             city: capPlayer?.city || capPlayer?.stats?.city || ownerUser?.city || '-',
+            mobile: capPlayer?.mobile || ownerUser?.mobile || ownerUser?.phone || '-',
             battingStyle: capPlayer?.battingStyle || ownerUser?.battingStyle || '-',
             bowlingStyle: capPlayer?.bowlingStyle || ownerUser?.bowlingStyle || '-',
             matches: Number(st.matches || 0),
@@ -218,6 +219,7 @@ const getTeamSquadEntries = (team, users, players) => {
                 name: p.name || '',
                 category: p.category || '',
                 city: p.city || p.stats?.city || '-',
+                mobile: p.mobile || '-',
                 battingStyle: p.battingStyle || '-',
                 bowlingStyle: p.bowlingStyle || '-',
                 matches: Number(p.stats?.matches || 0),
@@ -270,6 +272,7 @@ const renderTeamSquadPdfPage = (doc, t, users, players, isKtoL) => {
         i + 1,
         e.name,
         e.category,
+        e.mobile || '-',
         e.city,
         e.matches,
         e.runs,
@@ -281,30 +284,30 @@ const renderTeamSquadPdfPage = (doc, t, users, players, isKtoL) => {
     ]);
 
     const bodyWithSummary = [
-        ...(rows.length ? rows : [['-', 'No players acquired yet', '', '', '', '', '', '', '', '', '']]),
+        ...(rows.length ? rows : [['-', 'No players acquired yet', '', '', '', '', '', '', '', '', '', '']]),
         [
-            { content: `SQUAD TOTAL (${entries.length} Players)`, colSpan: 8, styles: { fontStyle: 'bold', fillColor: [219, 234, 254], textColor: [30, 58, 138] } },
+            { content: `SQUAD TOTAL (${entries.length} Players)`, colSpan: 9, styles: { fontStyle: 'bold', fillColor: [219, 234, 254], textColor: [30, 58, 138] } },
             { content: formatTotalSmall(squadBaseSum, isKtoL), styles: { fontStyle: 'bold', fillColor: [219, 234, 254], textColor: [30, 58, 138] } },
             { content: formatTotalSmall(squadSoldSum, isKtoL), styles: { fontStyle: 'bold', fillColor: [219, 234, 254], textColor: [30, 58, 138] } },
             { content: '', styles: { fillColor: [219, 234, 254] } }
         ],
         [
-            { content: 'MAIN PURSE (INITIAL BUDGET)', colSpan: 9, styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
+            { content: 'MAIN PURSE (INITIAL BUDGET)', colSpan: 10, styles: { fontStyle: 'bold', fillColor: [241, 245, 249] } },
             { content: formatLargePrice(budget, isKtoL), colSpan: 2, styles: { fontStyle: 'bold', fillColor: [241, 245, 249], halign: 'right' } }
         ],
         [
-            { content: 'LESS: TOTAL DEDUCTION (SPENT)', colSpan: 9, styles: { fontStyle: 'bold', fillColor: [255, 228, 230], textColor: [159, 18, 57] } },
+            { content: 'LESS: TOTAL DEDUCTION (SPENT)', colSpan: 10, styles: { fontStyle: 'bold', fillColor: [255, 228, 230], textColor: [159, 18, 57] } },
             { content: `- ${formatLargePrice(spent, isKtoL)}`, colSpan: 2, styles: { fontStyle: 'bold', fillColor: [255, 228, 230], textColor: [159, 18, 57], halign: 'right' } }
         ],
         [
-            { content: 'REMAINING PURSE BALANCE', colSpan: 9, styles: { fontStyle: 'bold', fillColor: [209, 250, 229], textColor: [6, 95, 70] } },
+            { content: 'REMAINING PURSE BALANCE', colSpan: 10, styles: { fontStyle: 'bold', fillColor: [209, 250, 229], textColor: [6, 95, 70] } },
             { content: formatLargePrice(remaining, isKtoL), colSpan: 2, styles: { fontStyle: 'bold', fillColor: [209, 250, 229], textColor: [6, 95, 70], halign: 'right' } }
         ]
     ];
 
     autoTable(doc, {
         startY: 32,
-        head: [['#', 'Player Name', 'Role', 'City', 'M', 'R', 'W', 'Econ', 'Base Price', 'Sold Price', 'Type']],
+        head: [['#', 'Player Name', 'Role', 'Mobile', 'City', 'M', 'R', 'W', 'Econ', 'Base Price', 'Sold Price', 'Type']],
         body: bodyWithSummary,
         theme: 'grid',
         headStyles: { fillColor: [6, 95, 70], textColor: 255, fontSize: 8, fontStyle: 'bold' },
@@ -325,7 +328,7 @@ export const exportTournamentSummaryExcel = async ({ tournament, teams = [], pla
     const safeName = (tournament?.name || 'Tournament').trim().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Tournament';
 
     const soldPlayers = sortSoldPlayersChronologically(players.filter(p => p.status === 'sold'));
-    const unsoldPlayers = players.filter(p => p.status === 'unsold');
+    const unsoldPlayers = sortUnsoldPlayersChronologically(players.filter(p => p.status === 'unsold'));
     const pendingPlayers = players.filter(p => !p.status || p.status === 'pending');
 
     // Tab 1: Overview & Purse Management
@@ -405,9 +408,9 @@ export const exportTournamentSummaryExcel = async ({ tournament, teams = [], pla
     const soldLogRows = soldLogList.map((p, idx) => {
         const team = teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
         const soldVal = Number(p.soldPrice || p.sold_price || p.currentBid || p.basePrice || 0);
-        return [idx + 1, p.name || '', p.category || '', p.city || p.stats?.city || '-', formatSmallPrice(p.basePrice || 0, isKtoL), formatSmallPrice(soldVal, isKtoL), team ? team.name : (p.soldToTeamName || '-'), p.soldAt || p.stats?.soldAt ? formatDateStr(p.soldAt || p.stats?.soldAt) : '-'];
+        return [idx + 1, p.name || '', p.category || '', p.mobile || '-', p.city || p.stats?.city || '-', formatSmallPrice(p.basePrice || 0, isKtoL), formatSmallPrice(soldVal, isKtoL), team ? team.name : (p.soldToTeamName || '-'), p.soldAt || p.stats?.soldAt ? formatDateStr(p.soldAt || p.stats?.soldAt) : '-'];
     });
-    addStyledTable(soldLogWs, 4, ['#', 'Player Name', 'Role', 'City', 'Base Price', 'Sold Price', 'Sold To Team', 'Sold Time'], soldLogRows, 'FF1D4ED8');
+    addStyledTable(soldLogWs, 4, ['#', 'Player Name', 'Role', 'Mobile', 'City', 'Base Price', 'Sold Price', 'Sold To Team', 'Sold Time'], soldLogRows, 'FF1D4ED8');
 
     // Tab 3..N: Separate Tab per Team
     teams.forEach((t, idx) => {
@@ -427,32 +430,32 @@ export const exportTournamentSummaryExcel = async ({ tournament, teams = [], pla
             ['Remaining Purse Balance', formatLargePrice(remaining, isKtoL), 'Owner-Captain Retained', t.isOwnerCaptain ? `Yes (${formatSmallPrice(t.captainPrice || 0, isKtoL)})` : 'No']
         ], 'FF475569');
 
-        const tRows = entries.map((e, i) => [i + 1, e.name, e.category, e.city, e.battingStyle, e.bowlingStyle, e.matches, e.runs, e.wickets, e.economy, formatSmallPrice(e.basePrice, isKtoL), formatSmallPrice(e.soldPrice, isKtoL), e.type]);
+        const tRows = entries.map((e, i) => [i + 1, e.name, e.category, e.mobile || '-', e.city, e.battingStyle, e.bowlingStyle, e.matches, e.runs, e.wickets, e.economy, formatSmallPrice(e.basePrice, isKtoL), formatSmallPrice(e.soldPrice, isKtoL), e.type]);
         ws.getCell(8, 1).value = `ACQUIRED SQUAD (${tRows.length} PLAYERS) & PURSE DEDUCTION`;
         ws.getCell(8, 1).font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF0F172A' } };
         addStyledTable(
             ws,
             9,
-            ['#', 'Player Name', 'Role', 'City', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Base Price', 'Sold Price', 'Type'],
+            ['#', 'Player Name', 'Role', 'Mobile', 'City', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Base Price', 'Sold Price', 'Type'],
             tRows,
             'FF1D4ED8',
             [
-                { values: ['', 'SQUAD TOTAL', `${tRows.length} Players`, '', '', '', '', '', '', '', formatTotalSmall(baseSum, isKtoL), formatTotalSmall(soldSum, isKtoL), ''], bgArgb: 'FFDBEAFE', textArgb: 'FF1E3A8A' },
-                { values: ['', 'MAIN PURSE (INITIAL BUDGET)', '', '', '', '', '', '', '', '', '', formatLargePrice(budget, isKtoL), ''], bgArgb: 'FFF1F5F9', textArgb: 'FF0F172A' },
-                { values: ['', 'LESS: TOTAL DEDUCTION (SPENT)', '', '', '', '', '', '', '', '', '', `- ${formatLargePrice(spent, isKtoL)}`, ''], bgArgb: 'FFFFE4E6', textArgb: 'FF9F1239' },
-                { values: ['', 'REMAINING PURSE BALANCE', '', '', '', '', '', '', '', '', '', formatLargePrice(remaining, isKtoL), ''], bgArgb: 'FFD1FAE5', textArgb: 'FF065F46' }
+                { values: ['', 'SQUAD TOTAL', `${tRows.length} Players`, '', '', '', '', '', '', '', '', formatTotalSmall(baseSum, isKtoL), formatTotalSmall(soldSum, isKtoL), ''], bgArgb: 'FFDBEAFE', textArgb: 'FF1E3A8A' },
+                { values: ['', 'MAIN PURSE (INITIAL BUDGET)', '', '', '', '', '', '', '', '', '', '', formatLargePrice(budget, isKtoL), ''], bgArgb: 'FFF1F5F9', textArgb: 'FF0F172A' },
+                { values: ['', 'LESS: TOTAL DEDUCTION (SPENT)', '', '', '', '', '', '', '', '', '', '', `- ${formatLargePrice(spent, isKtoL)}`, ''], bgArgb: 'FFFFE4E6', textArgb: 'FF9F1239' },
+                { values: ['', 'REMAINING PURSE BALANCE', '', '', '', '', '', '', '', '', '', '', formatLargePrice(remaining, isKtoL), ''], bgArgb: 'FFD1FAE5', textArgb: 'FF065F46' }
             ]
         );
     });
 
     // Unsold & Pending tabs
     const unsoldWs = wb.addWorksheet(sanitizeSheetName(`Unsold (${unsoldPlayers.length})`, usedSheets), { views: [{ state: 'frozen', ySplit: 4 }] });
-    styleBanner(unsoldWs, `${tournament?.name || 'Tournament'} — Unsold Players Pool`, `Total Unsold: ${unsoldPlayers.length}`, 12, 'FF9F1239');
-    addStyledTable(unsoldWs, 4, ['#', 'Player Name', 'Role', 'City', 'Age', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Base Price'], unsoldPlayers.map((p, i) => [i + 1, p.name, p.category || '', p.city || p.stats?.city || '', p.age || '', p.battingStyle || '', p.bowlingStyle || '', Number(p.stats?.matches || 0), Number(p.stats?.runs || 0), Number(p.stats?.wickets || 0), p.stats?.economy || '', formatSmallPrice(p.basePrice || 0, isKtoL)]), 'FFBE123C');
+    styleBanner(unsoldWs, `${tournament?.name || 'Tournament'} — Unsold Players Pool`, `Total Unsold: ${unsoldPlayers.length}`, 13, 'FF9F1239');
+    addStyledTable(unsoldWs, 4, ['#', 'Player Name', 'Role', 'Mobile', 'City', 'Age', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Base Price'], unsoldPlayers.map((p, i) => [i + 1, p.name, p.category || '', p.mobile || '-', p.city || p.stats?.city || '', p.age || '', p.battingStyle || '', p.bowlingStyle || '', Number(p.stats?.matches || 0), Number(p.stats?.runs || 0), Number(p.stats?.wickets || 0), p.stats?.economy || '', formatSmallPrice(p.basePrice || 0, isKtoL)]), 'FFBE123C');
 
     const pendWs = wb.addWorksheet(sanitizeSheetName(`Pending (${pendingPlayers.length})`, usedSheets), { views: [{ state: 'frozen', ySplit: 4 }] });
-    styleBanner(pendWs, `${tournament?.name || 'Tournament'} — Pending Auction Pool`, `Total Pending: ${pendingPlayers.length}`, 12, 'FF475569');
-    addStyledTable(pendWs, 4, ['#', 'Player Name', 'Role', 'City', 'Age', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Base Price'], pendingPlayers.map((p, i) => [i + 1, p.name, p.category || '', p.city || p.stats?.city || '', p.age || '', p.battingStyle || '', p.bowlingStyle || '', Number(p.stats?.matches || 0), Number(p.stats?.runs || 0), Number(p.stats?.wickets || 0), p.stats?.economy || '', formatSmallPrice(p.basePrice || 0, isKtoL)]), 'FF334155');
+    styleBanner(pendWs, `${tournament?.name || 'Tournament'} — Pending Auction Pool`, `Total Pending: ${pendingPlayers.length}`, 13, 'FF475569');
+    addStyledTable(pendWs, 4, ['#', 'Player Name', 'Role', 'Mobile', 'City', 'Age', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Base Price'], pendingPlayers.map((p, i) => [i + 1, p.name, p.category || '', p.mobile || '-', p.city || p.stats?.city || '', p.age || '', p.battingStyle || '', p.bowlingStyle || '', Number(p.stats?.matches || 0), Number(p.stats?.runs || 0), Number(p.stats?.wickets || 0), p.stats?.economy || '', formatSmallPrice(p.basePrice || 0, isKtoL)]), 'FF334155');
 
     await triggerExcelDownload(wb, `${safeName}_Auction_Summary.xlsx`);
 };
@@ -464,7 +467,7 @@ export const exportTournamentSummaryPDF = ({ tournament, teams = [], players = [
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
     const soldPlayers = sortSoldPlayersChronologically(players.filter(p => p.status === 'sold'));
-    const unsoldPlayers = players.filter(p => p.status === 'unsold');
+    const unsoldPlayers = sortUnsoldPlayersChronologically(players.filter(p => p.status === 'unsold'));
     const pendingPlayers = players.filter(p => !p.status || p.status === 'pending');
 
     addPdfHeader(
@@ -526,14 +529,14 @@ export const exportTournamentSummaryPDF = ({ tournament, teams = [], players = [
     addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Sold Players Log (${soldLogList.length})`, `Chronological Auction Sell Order  |  Scale: ${scaleLabel}`);
     autoTable(doc, {
         startY: 32,
-        head: [['#', 'Player Name', 'Role', 'City', 'Base Price', 'Sold Price', 'Sold To Team']],
+        head: [['#', 'Player Name', 'Role', 'Mobile', 'City', 'Base Price', 'Sold Price', 'Sold To Team']],
         body: soldLogList.length
             ? soldLogList.map((p, i) => {
                 const team = teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
                 const soldVal = Number(p.soldPrice || p.sold_price || p.currentBid || p.basePrice || 0);
-                return [i + 1, p.name, p.category || '', p.city || p.stats?.city || '-', formatSmallPrice(p.basePrice || 0, isKtoL), formatSmallPrice(soldVal, isKtoL), team ? (team.shortName || team.name) : (p.soldToTeamName || '-')];
+                return [i + 1, p.name, p.category || '', p.mobile || '-', p.city || p.stats?.city || '-', formatSmallPrice(p.basePrice || 0, isKtoL), formatSmallPrice(soldVal, isKtoL), team ? (team.shortName || team.name) : (p.soldToTeamName || '-')];
             })
-            : [['-', 'No players sold yet', '', '', '', '', '']],
+            : [['-', 'No players sold yet', '', '', '', '', '', '']],
         theme: 'grid',
         headStyles: { fillColor: [29, 78, 216], textColor: 255, fontSize: 8, fontStyle: 'bold' },
         bodyStyles: { fontSize: 7.6 },
@@ -547,10 +550,10 @@ export const exportTournamentSummaryPDF = ({ tournament, teams = [], players = [
     addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Unsold Players Pool (${unsoldPlayers.length})`, `Organizer: ${organizer}  |  Scale: ${scaleLabel}`);
     autoTable(doc, {
         startY: 32,
-        head: [['#', 'Player Name', 'Role', 'City', 'Age', 'Batting', 'Bowling', 'M', 'R', 'W', 'Econ', 'Base Price']],
+        head: [['#', 'Player Name', 'Role', 'Mobile', 'City', 'Age', 'Batting', 'Bowling', 'M', 'R', 'W', 'Econ', 'Base Price']],
         body: unsoldPlayers.length
-            ? unsoldPlayers.map((p, i) => [i + 1, p.name, p.category || '', p.city || p.stats?.city || '-', p.age || '-', p.battingStyle || '-', p.bowlingStyle || '-', p.stats?.matches || 0, p.stats?.runs || 0, p.stats?.wickets || 0, p.stats?.economy || '-', formatSmallPrice(p.basePrice || 0, isKtoL)])
-            : [['-', 'No unsold players', '', '', '', '', '', '', '', '', '', '']],
+            ? unsoldPlayers.map((p, i) => [i + 1, p.name, p.category || '', p.mobile || '-', p.city || p.stats?.city || '-', p.age || '-', p.battingStyle || '-', p.bowlingStyle || '-', p.stats?.matches || 0, p.stats?.runs || 0, p.stats?.wickets || 0, p.stats?.economy || '-', formatSmallPrice(p.basePrice || 0, isKtoL)])
+            : [['-', 'No unsold players', '', '', '', '', '', '', '', '', '', '', '']],
         theme: 'grid',
         headStyles: { fillColor: [190, 18, 60], textColor: 255, fontSize: 7.8, fontStyle: 'bold' },
         bodyStyles: { fontSize: 7.5 },
@@ -562,10 +565,10 @@ export const exportTournamentSummaryPDF = ({ tournament, teams = [], players = [
     addPdfHeader(doc, `${tournament?.name || 'Tournament'} — Pending Auction Pool (${pendingPlayers.length})`, `Organizer: ${organizer}  |  Scale: ${scaleLabel}`);
     autoTable(doc, {
         startY: 32,
-        head: [['#', 'Player Name', 'Role', 'City', 'Age', 'Batting', 'Bowling', 'M', 'R', 'W', 'Econ', 'Base Price']],
+        head: [['#', 'Player Name', 'Role', 'Mobile', 'City', 'Age', 'Batting', 'Bowling', 'M', 'R', 'W', 'Econ', 'Base Price']],
         body: pendingPlayers.length
-            ? pendingPlayers.map((p, i) => [i + 1, p.name, p.category || '', p.city || p.stats?.city || '-', p.age || '-', p.battingStyle || '-', p.bowlingStyle || '-', p.stats?.matches || 0, p.stats?.runs || 0, p.stats?.wickets || 0, p.stats?.economy || '-', formatSmallPrice(p.basePrice || 0, isKtoL)])
-            : [['-', 'No pending players', '', '', '', '', '', '', '', '', '', '']],
+            ? pendingPlayers.map((p, i) => [i + 1, p.name, p.category || '', p.mobile || '-', p.city || p.stats?.city || '-', p.age || '-', p.battingStyle || '-', p.bowlingStyle || '-', p.stats?.matches || 0, p.stats?.runs || 0, p.stats?.wickets || 0, p.stats?.economy || '-', formatSmallPrice(p.basePrice || 0, isKtoL)])
+            : [['-', 'No pending players', '', '', '', '', '', '', '', '', '', '', '']],
         theme: 'grid',
         headStyles: { fillColor: [51, 65, 85], textColor: 255, fontSize: 7.8, fontStyle: 'bold' },
         bodyStyles: { fontSize: 7.5 },
@@ -586,11 +589,11 @@ export const exportPlayersExcel = async ({ tournament, teams = [], players = [],
     const wb = new ExcelJS.Workbook();
     const usedSheets = new Set();
 
-    const headers = ['Name', 'Category', 'City', 'Age', 'BattingStyle', 'BowlingStyle', 'Matches', 'Runs', 'Wickets', 'Economy', 'BasePrice', 'SoldPrice', 'SoldToTeam', 'Status', 'Slot', 'IsCaptain', 'CricHeroesURL'];
+    const headers = ['Name', 'Category', 'Mobile', 'City', 'Age', 'BattingStyle', 'BowlingStyle', 'Matches', 'Runs', 'Wickets', 'Economy', 'BasePrice', 'SoldPrice', 'SoldToTeam', 'Status', 'Slot', 'IsCaptain', 'CricHeroesURL'];
     const groups = [
         { name: 'All Players', list: players, color: 'FF1E3A8A' },
         { name: 'Sold Players', list: sortSoldPlayersChronologically(players.filter(p => p.status === 'sold')), color: 'FF065F46' },
-        { name: 'Unsold Players', list: players.filter(p => p.status === 'unsold'), color: 'FF9F1239' },
+        { name: 'Unsold Players', list: sortUnsoldPlayersChronologically(players.filter(p => p.status === 'unsold')), color: 'FF9F1239' },
         { name: 'Pending Players', list: players.filter(p => !p.status || p.status === 'pending'), color: 'FF475569' }
     ];
 
@@ -601,7 +604,7 @@ export const exportPlayersExcel = async ({ tournament, teams = [], players = [],
             const team = teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
             const slot = slots.find(s => s._id === p.slotId || s.id === p.slotId);
             const soldVal = p.soldPrice || (p.status === 'sold' ? (p.currentBid || p.basePrice || 0) : 0);
-            return [p.name || '', p.category || '', p.city || p.stats?.city || '', p.age || '', p.battingStyle || '', p.bowlingStyle || '', Number(p.stats?.matches || 0), Number(p.stats?.runs || 0), Number(p.stats?.wickets || 0), p.stats?.economy || '', formatSmallPrice(p.basePrice || 0, isKtoL), soldVal ? formatSmallPrice(soldVal, isKtoL) : '-', team ? team.name : (p.soldToTeamName || ''), String(p.status || 'pending').toUpperCase(), slot ? slot.name : '', p.isCaptain ? 'Yes' : 'No', p.cricHeroesProfileUrl || ''];
+            return [p.name || '', p.category || '', p.mobile || '-', p.city || p.stats?.city || '', p.age || '', p.battingStyle || '', p.bowlingStyle || '', Number(p.stats?.matches || 0), Number(p.stats?.runs || 0), Number(p.stats?.wickets || 0), p.stats?.economy || '', formatSmallPrice(p.basePrice || 0, isKtoL), soldVal ? formatSmallPrice(soldVal, isKtoL) : '-', team ? team.name : (p.soldToTeamName || ''), String(p.status || 'pending').toUpperCase(), slot ? slot.name : '', p.isCaptain ? 'Yes' : 'No', p.cricHeroesProfileUrl || ''];
         });
         addStyledTable(ws, 4, headers, rows, grp.color);
     });
@@ -625,12 +628,12 @@ export const exportPlayersPDF = ({ tournament, teams = [], players = [], slots =
         const team = teams.find(t => t._id === p.soldToTeamId || t.id === p.soldToTeamId);
         const slot = slots.find(s => s._id === p.slotId || s.id === p.slotId);
         const soldVal = p.soldPrice || (p.status === 'sold' ? (p.currentBid || p.basePrice || 0) : 0);
-        return [idx + 1, p.name, p.category || '', p.city || p.stats?.city || '-', p.age || '-', p.stats?.matches || 0, p.stats?.runs || 0, p.stats?.wickets || 0, p.stats?.economy || '-', formatSmallPrice(p.basePrice || 0, isKtoL), soldVal ? formatSmallPrice(soldVal, isKtoL) : '-', team ? (team.shortName || team.name) : '-', slot ? slot.name : '-', String(p.status || 'pending').toUpperCase()];
+        return [idx + 1, p.name, p.category || '', p.mobile || '-', p.city || p.stats?.city || '-', p.age || '-', p.stats?.matches || 0, p.stats?.runs || 0, p.stats?.wickets || 0, p.stats?.economy || '-', formatSmallPrice(p.basePrice || 0, isKtoL), soldVal ? formatSmallPrice(soldVal, isKtoL) : '-', team ? (team.shortName || team.name) : '-', slot ? slot.name : '-', String(p.status || 'pending').toUpperCase()];
     });
 
     autoTable(doc, {
         startY: 32,
-        head: [['#', 'Player', 'Role', 'City', 'Age', 'M', 'R', 'W', 'Econ', 'Base Price', 'Sold Price', 'Team', 'Slot', 'Status']],
+        head: [['#', 'Player', 'Role', 'Mobile', 'City', 'Age', 'M', 'R', 'W', 'Econ', 'Base Price', 'Sold Price', 'Team', 'Slot', 'Status']],
         body,
         theme: 'grid',
         headStyles: { fillColor: [30, 58, 138], textColor: 255, fontSize: 7.5, fontStyle: 'bold' },
@@ -672,19 +675,19 @@ export const exportTeamsExcel = async ({ tournament, teams = [], players = [], u
         const budget = Number(t.budget || 100);
         const spent = Number(t.spent ?? (soldSum / 100));
         const remaining = Math.max(0, budget - spent);
-        styleBanner(ws, `${t.name} — Squad & Balance`, `Owner: ${ownerName}  |  Captain: ${captainName}  |  Main Purse: ${formatLargePrice(budget, isKtoL)}  |  Remaining: ${formatLargePrice(remaining, isKtoL)}`, 13, 'FF1D4ED8');
-        const squadRows = entries.map((e, i) => [i + 1, e.name, e.category, e.city, e.battingStyle, e.bowlingStyle, e.matches, e.runs, e.wickets, e.economy, formatSmallPrice(e.basePrice, isKtoL), formatSmallPrice(e.soldPrice, isKtoL), e.type]);
+        styleBanner(ws, `${t.name} — Squad & Balance`, `Owner: ${ownerName}  |  Captain: ${captainName}  |  Main Purse: ${formatLargePrice(budget, isKtoL)}  |  Remaining: ${formatLargePrice(remaining, isKtoL)}`, 14, 'FF1D4ED8');
+        const squadRows = entries.map((e, i) => [i + 1, e.name, e.category, e.mobile || '-', e.city, e.battingStyle, e.bowlingStyle, e.matches, e.runs, e.wickets, e.economy, formatSmallPrice(e.basePrice, isKtoL), formatSmallPrice(e.soldPrice, isKtoL), e.type]);
         addStyledTable(
             ws,
             4,
-            ['#', 'Player Name', 'Role', 'City', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Base Price', 'Sold Price', 'Type'],
+            ['#', 'Player Name', 'Role', 'Mobile', 'City', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Base Price', 'Sold Price', 'Type'],
             squadRows,
             'FF1D4ED8',
             [
-                { values: ['', 'SQUAD TOTAL', `${squadRows.length} Players`, '', '', '', '', '', '', '', formatTotalSmall(baseSum, isKtoL), formatTotalSmall(soldSum, isKtoL), ''], bgArgb: 'FFDBEAFE', textArgb: 'FF1E3A8A' },
-                { values: ['', 'MAIN PURSE (INITIAL BUDGET)', '', '', '', '', '', '', '', '', '', formatLargePrice(budget, isKtoL), ''], bgArgb: 'FFF1F5F9', textArgb: 'FF0F172A' },
-                { values: ['', 'LESS: TOTAL DEDUCTION (SPENT)', '', '', '', '', '', '', '', '', '', `- ${formatLargePrice(spent, isKtoL)}`, ''], bgArgb: 'FFFFE4E6', textArgb: 'FF9F1239' },
-                { values: ['', 'REMAINING PURSE BALANCE', '', '', '', '', '', '', '', '', '', formatLargePrice(remaining, isKtoL), ''], bgArgb: 'FFD1FAE5', textArgb: 'FF065F46' }
+                { values: ['', 'SQUAD TOTAL', `${squadRows.length} Players`, '', '', '', '', '', '', '', '', formatTotalSmall(baseSum, isKtoL), formatTotalSmall(soldSum, isKtoL), ''], bgArgb: 'FFDBEAFE', textArgb: 'FF1E3A8A' },
+                { values: ['', 'MAIN PURSE (INITIAL BUDGET)', '', '', '', '', '', '', '', '', '', '', formatLargePrice(budget, isKtoL), ''], bgArgb: 'FFF1F5F9', textArgb: 'FF0F172A' },
+                { values: ['', 'LESS: TOTAL DEDUCTION (SPENT)', '', '', '', '', '', '', '', '', '', '', `- ${formatLargePrice(spent, isKtoL)}`, ''], bgArgb: 'FFFFE4E6', textArgb: 'FF9F1239' },
+                { values: ['', 'REMAINING PURSE BALANCE', '', '', '', '', '', '', '', '', '', '', formatLargePrice(remaining, isKtoL), ''], bgArgb: 'FFD1FAE5', textArgb: 'FF065F46' }
             ]
         );
     });
@@ -768,12 +771,12 @@ export const exportSlotsExcel = async ({ tournament, slots = [], players = [] })
     sortedSlots.forEach((s, idx) => {
         const sp = getSlotPlayers(s);
         const ws = wb.addWorksheet(sanitizeSheetName(`${idx + 1}. ${s.name}`, usedSheets), { views: [{ state: 'frozen', ySplit: 4 }] });
-        styleBanner(ws, `Slot: ${s.name} (${s.role || 'All'})`, `Base Price: ${getSlotBaseLabel(s)}  |  Assigned Players: ${sp.length}`, 12, 'FF6D28D9');
+        styleBanner(ws, `Slot: ${s.name} (${s.role || 'All'})`, `Base Price: ${getSlotBaseLabel(s)}  |  Assigned Players: ${sp.length}`, 13, 'FF6D28D9');
         addStyledTable(
             ws,
             4,
-            ['#', 'Player Name', 'Role', 'City', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Base Price', 'Status'],
-            sp.map((p, i) => [i + 1, p.name, p.category || '', p.city || p.stats?.city || '', p.battingStyle || '', p.bowlingStyle || '', Number(p.stats?.matches || 0), Number(p.stats?.runs || 0), Number(p.stats?.wickets || 0), p.stats?.economy || '', formatSmallPrice(p.basePrice || s.basePrice || 0, isKtoL), String(p.status || 'pending').toUpperCase()]),
+            ['#', 'Player Name', 'Role', 'Mobile', 'City', 'Batting', 'Bowling', 'Matches', 'Runs', 'Wickets', 'Economy', 'Base Price', 'Status'],
+            sp.map((p, i) => [i + 1, p.name, p.category || '', p.mobile || '-', p.city || p.stats?.city || '', p.battingStyle || '', p.bowlingStyle || '', Number(p.stats?.matches || 0), Number(p.stats?.runs || 0), Number(p.stats?.wickets || 0), p.stats?.economy || '', formatSmallPrice(p.basePrice || s.basePrice || 0, isKtoL), String(p.status || 'pending').toUpperCase()]),
             'FF7C3AED'
         );
     });
@@ -819,8 +822,8 @@ export const exportSlotsPDF = ({ tournament, slots = [], players = [] }) => {
         doc.text(`${s.name} (${s.role || 'All'} • Base: ${getSlotBaseLabel(s)})`, 14, startY);
         autoTable(doc, {
             startY: startY + 3,
-            head: [['#', 'Player', 'Role', 'City', 'M', 'R', 'W', 'Base', 'Status']],
-            body: sp.map((p, i) => [i + 1, p.name, p.category || '', p.city || p.stats?.city || '-', p.stats?.matches || 0, p.stats?.runs || 0, p.stats?.wickets || 0, formatSmallPrice(p.basePrice || s.basePrice || 0, isKtoL), String(p.status || 'pending').toUpperCase()]),
+            head: [['#', 'Player', 'Role', 'Mobile', 'City', 'M', 'R', 'W', 'Base', 'Status']],
+            body: sp.map((p, i) => [i + 1, p.name, p.category || '', p.mobile || '-', p.city || p.stats?.city || '-', p.stats?.matches || 0, p.stats?.runs || 0, p.stats?.wickets || 0, formatSmallPrice(p.basePrice || s.basePrice || 0, isKtoL), String(p.status || 'pending').toUpperCase()]),
             theme: 'grid',
             headStyles: { fillColor: [109, 40, 217], textColor: 255, fontSize: 7.5 },
             bodyStyles: { fontSize: 7.5 },

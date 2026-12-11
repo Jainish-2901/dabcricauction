@@ -17,6 +17,7 @@ import {
     Modal
 } from 'react-native';
 import Svg, { Path, Rect, Circle, Line } from 'react-native-svg';
+import { safeStorage } from '../lib/storage';
 import {
     Trophy,
     LogIn,
@@ -154,6 +155,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
             if (!response.ok) {
                 throw new Error(data.message || 'Authentication failed. Please verify credentials.');
+            }
+
+            if (data.token) {
+                await safeStorage.setItem('auth_token', String(data.token)).catch(() => {});
+            }
+            if (data.user) {
+                await safeStorage.setItem('auth_user', JSON.stringify(data.user)).catch(() => {});
             }
 
             toast.success(

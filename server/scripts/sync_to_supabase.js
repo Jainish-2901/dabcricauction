@@ -30,23 +30,43 @@ async function syncToSupabase() {
     // 1. Sync Tournaments
     if (Array.isArray(localDb.tournaments) && localDb.tournaments.length > 0) {
         console.log(`\n📋 Syncing ${localDb.tournaments.length} Tournaments...`);
-        const rows = localDb.tournaments.map(t => ({
-            _id: t._id,
-            name: t.name || 'Tournament',
-            status: t.status || 'upcoming',
-            auction_type: t.auctionType || 'owner_driven',
-            bidding_state: t.biddingState || 'idle',
-            squad_size_limit: Number(t.squadSizeLimit) || 25,
-            start_date: t.startDate || null,
-            time: t.time || null,
-            description: t.description || null,
-            logo: t.logo || null,
-            active_slot_id: t.activeSlotId || null,
-            current_bidding_player_id: t.currentBiddingPlayerId || null,
-            bid_increment_rules: t.bidIncrementRules || []
-        }));
+        const rows = localDb.tournaments.map(t => {
+            const scale = t.budgetScale === 'K_TO_L' ? 'K_TO_L' : 'L_TO_CR';
+            const cleanDesc = (t.description || '').replace(/\[(SCALE|CREATOR):[^\]]+\]\s*/g, '').trim();
+            const descWithTags = [
+                `[SCALE:${scale}]`,
+                t.createdBy ? `[CREATOR:${t.createdBy}]` : '',
+                cleanDesc
+            ].filter(Boolean).join(' ');
+            return {
+                _id: t._id,
+                name: t.name || 'Tournament',
+                status: t.status || 'upcoming',
+                auction_type: t.auctionType || 'owner_driven',
+                bidding_state: t.biddingState || 'idle',
+                squad_size_limit: Number(t.squadSizeLimit) || 25,
+                start_date: t.startDate || null,
+                time: t.time || null,
+                description: descWithTags,
+                logo: t.logo || null,
+                active_slot_id: t.activeSlotId || null,
+                current_bidding_player_id: t.currentBiddingPlayerId || null,
+                bid_increment_rules: t.bidIncrementRules || [],
+                budget_scale: scale,
+                slot_draw_mode: t.slotDrawMode || 'order',
+                views_count: Number(t.viewsCount) || 0,
+                peak_live_viewers: Number(t.peakLiveViewers) || 0,
+                max_players_per_city: t.maxPlayersPerCity ? Number(t.maxPlayersPerCity) : null
+            };
+        });
 
-        const { data, error } = await supabase.from('tournaments').upsert(rows, { onConflict: '_id' });
+        let { data, error } = await supabase.from('tournaments').upsert(rows, { onConflict: '_id' });
+        if (error && (error.message?.includes('schema cache') || error.message?.includes('views_count') || error.message?.includes('max_players_per_city') || error.message?.includes('budget_scale') || error.message?.includes('slot_draw_mode'))) {
+            const fallbackRows = rows.map(({ budget_scale, slot_draw_mode, views_count, peak_live_viewers, max_players_per_city, ...rest }) => rest);
+            const retry = await supabase.from('tournaments').upsert(fallbackRows, { onConflict: '_id' });
+            data = retry.data;
+            error = retry.error;
+        }
         if (error) {
             console.error('❌ Tournaments Sync Error:', error.message);
             results.tournaments = `Failed: ${error.message}`;

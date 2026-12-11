@@ -64,6 +64,19 @@ export function useVoiceChat({ tournamentId, user }) {
                 track.enabled = effective;
             });
         }
+        for (const pc of peerConnectionsRef.current.values()) {
+            try {
+                if (typeof pc.getSenders === 'function') {
+                    pc.getSenders().forEach((sender) => {
+                        if (sender.track && sender.track.kind === 'audio') {
+                            sender.track.enabled = effective;
+                        }
+                    });
+                }
+            } catch {
+                // ignore
+            }
+        }
         if (!effective && isSpeakingRef.current) {
             isSpeakingRef.current = false;
             setIsSpeaking(false);
@@ -220,7 +233,8 @@ export function useVoiceChat({ tournamentId, user }) {
                     const s = Math.max(-1, Math.min(1, input[idx]));
                     pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
                 }
-                socket.emit('voice_broadcast_chunk', {
+                if (!socket.connected) return;
+                socket.volatile.emit('voice_broadcast_chunk', {
                     tournamentId,
                     chunk: pcm16.buffer,
                     sampleRate: targetRate,
@@ -713,7 +727,10 @@ export function useVoiceChat({ tournamentId, user }) {
                 if (Array.isArray(data.participants)) {
                     setParticipants(data.participants);
                 }
-                const me = (data.participants || []).find((p) => p.socketId === socket.id);
+                const myUserId = user?._id || user?.id;
+                const me = (data.participants || []).find(
+                    (p) => p.socketId === socket.id || (myUserId && String(p.userId) === String(myUserId))
+                );
                 if (me) {
                     isAdminMutedRef.current = Boolean(me.isAdminMuted);
                     setIsAdminMuted(Boolean(me.isAdminMuted));

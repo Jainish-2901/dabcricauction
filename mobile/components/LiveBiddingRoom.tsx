@@ -18,13 +18,14 @@ import { safeStorage } from '../lib/storage';
 import socket from '../lib/socket';
 import { apiFetch } from '../lib/api';
 import { getBudgetUnits, getBidIncrement } from '../lib/currency';
-import { sortSoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
+import { sortSoldPlayersChronologically, sortUnsoldPlayersChronologically, sortSlotPlayers } from '../lib/playerOrder';
 import { useAppTheme, useThemedStyles } from '../lib/theme';
 import { checkTeamCityLock } from '../lib/cityLimit';
 import { toast } from '../lib/toast';
 import SafeImage from './SafeImage';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from './voice/VoiceChatPanel';
+import PlayerBidHistoryModal from './PlayerBidHistoryModal';
 
 export interface Player {
     _id: string;
@@ -100,13 +101,14 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
     const [leadTeam, setLeadTeam] = useState<any>(null);
     const [biddingState, setBiddingState] = useState<'active' | 'paused' | 'break' | 'stopped'>('active');
     const [tournament, setTournament] = useState<any>(null);
-    const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid, isKtoL } = getBudgetUnits(tournament);
+    const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid, isKtoL, formatSlotBasePrices } = getBudgetUnits(tournament);
     const [slots, setSlots] = useState<any[]>([]);
     const [countdownTimer, setCountdownTimer] = useState<{ timeLeft: number } | null>(null);
     const [squad, setSquad] = useState<Player[]>([]);
     const [allPlayers, setAllPlayers] = useState<Player[]>([]);
     const [otherTeams, setOtherTeams] = useState<TeamData[]>([]);
     const [viewingTeam, setViewingTeam] = useState<TeamData | null>(null);
+    const [bidHistoryPlayer, setBidHistoryPlayer] = useState<any | null>(null);
     const [activeTab, setActiveTab] = useState<'auction' | 'squad' | 'slots' | 'teams' | 'unsold' | 'voice'>('auction');
     const [currentUser, setCurrentUser] = useState<any>(user || null);
 
@@ -142,7 +144,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
     const isLeading = leadTeam?._id === team._id || leadTeam === team._id;
     const dynamicInc = getBidIncrement(currentBid, tournament?.bidIncrementRules, tournament?.budgetScale);
     const nextBidAmount = !leadTeam ? Number(currentBid || currentPlayer?.basePrice || 10) : (Number(currentBid || 0) + dynamicInc);
-    const unsoldPlayers = allPlayers.filter(p => p.status === 'unsold');
+    const unsoldPlayers = sortUnsoldPlayersChronologically(allPlayers.filter(p => p.status === 'unsold'));
 
     const formatInc = (inc: number) => {
         if (inc >= 100) {
@@ -204,14 +206,17 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
             showNotice(`New Player: ${player.name}`);
         });
 
-        socket.on('owner_passes_updated', (data: any) => {
+        const handleOwnerPassUpdate = (data: any) => {
             if (Array.isArray(data?.passedTeams)) {
                 setPassedTeams(data.passedTeams);
             }
             if (data?.totalTeams !== undefined) {
                 setTotalTeamsCount(Number(data.totalTeams) || 0);
             }
-        });
+        };
+        socket.on('owner_passes_updated', handleOwnerPassUpdate);
+        socket.on('owner_pass_update', handleOwnerPassUpdate);
+        socket.on('auction_state', handleOwnerPassUpdate);
 
         socket.on('bid_update', (data: { amount: number; team: any; timestamp?: string }) => {
             setCurrentBid(data.amount);
@@ -390,6 +395,8 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
             socket.off('auction_ended');
             socket.off('player_released_to_pending');
             socket.off('owner_passes_updated');
+            socket.off('owner_pass_update');
+            socket.off('auction_state');
             socket.off('connect', handleConnect);
             socket.disconnect();
         };
@@ -1332,7 +1339,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                                                         )}
                                                     </View>
                                                     <Text style={{ fontSize: 10, color: '#64748b', marginTop: 1 }}>
-                                                        Base: ₹{slot.basePrice || 'Player Base'} • {sPlayers.length} total • {sPending.length} upcoming
+                                                        Base: {formatSlotBasePrices(slot, sPlayers)} • {sPlayers.length} total • {sPending.length} upcoming
                                                     </Text>
                                                 </View>
                                             </View>
@@ -1604,7 +1611,12 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                                                 </View>
                                             ) : (
                                                 teamPlayers.map((p, idx) => (
-                                                    <View key={p._id || idx} style={[styles.modalPlayerRow, p.isCaptain && { backgroundColor: '#fffbeb', borderColor: '#fde68a' }]}>
+                                                    <TouchableOpacity
+                                                        key={p._id || idx}
+                                                        activeOpacity={p.status === 'sold' && !p.isCaptain ? 0.7 : 1}
+                                                        onPress={() => p.status === 'sold' && !p.isCaptain && setBidHistoryPlayer(p)}
+                                                        style={[styles.modalPlayerRow, p.isCaptain && { backgroundColor: '#fffbeb', borderColor: '#fde68a' }]}
+                                                    >
                                                         <View style={styles.modalPlayerIndex}>
                                                             <Text style={styles.modalPlayerIndexText}>{idx + 1}</Text>
                                                         </View>
@@ -1625,7 +1637,7 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                                                             <Text style={styles.modalPlayerPriceText}>{formatPrice(p.soldPrice || p.sold_price || p.currentBid || p.basePrice)}</Text>
                                                             <Text style={styles.modalPlayerBasePrice}>{p.isCaptain ? 'Retention Fee' : `Base: ${formatPrice(p.basePrice)}`}</Text>
                                                         </View>
-                                                    </View>
+                                                    </TouchableOpacity>
                                                 ))
                                             )}
                                         </ScrollView>
@@ -1854,6 +1866,14 @@ export const LiveBiddingRoom: React.FC<LiveBiddingRoomProps> = ({
                     </Text>
                 </TouchableOpacity>
             </View>
+            <PlayerBidHistoryModal
+                visible={!!bidHistoryPlayer}
+                player={bidHistoryPlayer}
+                tournamentId={tournamentId}
+                tournament={tournament}
+                teams={[teamData, ...otherTeams]}
+                onClose={() => setBidHistoryPlayer(null)}
+            />
         </SafeAreaView>
     );
 };

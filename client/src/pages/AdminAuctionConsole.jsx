@@ -11,11 +11,12 @@ import { getBudgetUnits, getBidIncrement } from '../utils/currency';
 import SafeImage from '../components/SafeImage';
 import { exportTournamentSummaryCSVClient, exportTournamentPlayersCSVClient } from '../utils/csvExport';
 import { exportTournamentSummaryExcel, exportTournamentSummaryPDF } from '../utils/reportExporter';
-import { sortSoldPlayersChronologically, sortSlotPlayers } from '../utils/playerOrder';
+import { sortSoldPlayersChronologically, sortUnsoldPlayersChronologically, sortSlotPlayers } from '../utils/playerOrder';
 import { useVoiceChat } from '../hooks/useVoiceChat';
 import VoiceChatPanel from '../components/voice/VoiceChatPanel';
 import SuperAdminMobileSwitcher from '../components/SuperAdminMobileSwitcher';
 import SpectatorAnalyticsModal from '../components/SpectatorAnalyticsModal';
+import PlayerBidHistoryModal from '../components/PlayerBidHistoryModal';
 import { checkTeamCityLock } from '../utils/cityLimit';
 
 const AdminAuctionConsole = () => {
@@ -25,8 +26,9 @@ const AdminAuctionConsole = () => {
     const navigate = useNavigate();
 
     const [tournament, setTournament] = useState(null);
-    const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid } = getBudgetUnits(tournament);
+    const { largeUnit, smallUnit, formatAmount, formatPrice, formatPriceParts, formatBid, formatSlotBasePrices } = getBudgetUnits(tournament);
     const [allTournaments, setAllTournaments] = useState([]);
+    const [bidHistoryPlayer, setBidHistoryPlayer] = useState(null);
     const [players, setPlayers] = useState([]);
     const [teams, setTeams] = useState([]);
     const [slots, setSlots] = useState([]);
@@ -152,14 +154,17 @@ const AdminAuctionConsole = () => {
             showNotice('info', `Bidding ${state.toUpperCase()}`);
         });
 
-        socket.on('owner_passes_updated', (data) => {
+        const handleOwnerPassUpdate = (data) => {
             if (Array.isArray(data?.passedTeams)) {
                 setPassedTeams(data.passedTeams);
             }
             if (data?.totalTeams !== undefined) {
                 setTotalTeamsCount(Number(data.totalTeams) || 0);
             }
-        });
+        };
+        socket.on('owner_passes_updated', handleOwnerPassUpdate);
+        socket.on('owner_pass_update', handleOwnerPassUpdate);
+        socket.on('auction_state', handleOwnerPassUpdate);
 
         socket.on('tournament_views_updated', (data) => {
             if (data?.tournamentId === String(tournamentId) && data.viewsCount !== undefined) {
@@ -846,21 +851,44 @@ const AdminAuctionConsole = () => {
                 return;
             }
 
-            socket.emit('manual_sell_player', {
-                tournamentId,
-                playerId: directSellTargetPlayer._id || directSellTargetPlayer.id,
-                teamId: directSellTeamId,
-                soldPrice: priceNum
-            }, (res) => {
-                if (res?.success) {
-                    showNotice('success', `Directly sold ${directSellTargetPlayer.name} to ${team?.name} for ${formatPrice(priceNum)}!`);
-                    setShowDirectSellModal(false);
-                    setDirectSellTargetPlayer(null);
-                    fetchData();
-                } else if (res?.error) {
-                    showNotice('error', res.error);
+            const targetPlayerId = directSellTargetPlayer._id || directSellTargetPlayer.id;
+            const onSuccess = (resData) => {
+                if (resData?.team) {
+                    setTeams(prev => prev.map(t => (t._id === resData.team._id || t.id === resData.team._id) ? { ...t, ...resData.team } : t));
                 }
-            });
+                if (resData?.player) {
+                    setPlayers(prev => prev.map(p => (p._id === resData.player._id || p.id === resData.player._id) ? { ...p, ...resData.player } : p));
+                }
+                showNotice('success', `Directly sold ${directSellTargetPlayer.name} to ${team?.name} for ${formatPrice(priceNum)}!`);
+                setShowDirectSellModal(false);
+                setDirectSellTargetPlayer(null);
+                fetchData();
+            };
+
+            if (socket.connected) {
+                socket.emit('manual_sell_player', {
+                    tournamentId,
+                    playerId: targetPlayerId,
+                    teamId: directSellTeamId,
+                    soldPrice: priceNum
+                }, (res) => {
+                    if (res?.success) {
+                        onSuccess(res);
+                    } else if (res?.error) {
+                        showNotice('error', res.error);
+                    }
+                });
+            } else {
+                axios.post(`/api/players/${targetPlayerId}/manual-assign`, {
+                    tournamentId,
+                    teamId: directSellTeamId,
+                    soldPrice: priceNum
+                }).then((resp) => {
+                    onSuccess(resp.data);
+                }).catch((err) => {
+                    showNotice('error', err.response?.data?.message || err.message || 'Direct sell failed.');
+                });
+            }
         } catch (err) {
             console.error('Error confirming direct sell:', err);
             showNotice('error', 'Direct sell failed: ' + err.message);
@@ -972,9 +1000,9 @@ const AdminAuctionConsole = () => {
     });
     const filteredPlayers = playerFilter === 'sold'
         ? sortSoldPlayersChronologically(rawFilteredPlayers)
-        : rawFilteredPlayers;
+        : (playerFilter === 'unsold' ? sortUnsoldPlayersChronologically(rawFilteredPlayers) : rawFilteredPlayers);
 
-    const unsoldPlayers = players.filter(p => p.status === 'unsold');
+    const unsoldPlayers = sortUnsoldPlayersChronologically(players.filter(p => p.status === 'unsold'));
     const dynamicInc = getBidIncrement(currentBid, tournament?.bidIncrementRules, tournament?.budgetScale);
     const nextAdminBidAmount = !winningTeam ? Number(currentBid || currentPlayer?.basePrice || 10) : (Number(currentBid || 0) + dynamicInc);
 
@@ -2087,11 +2115,18 @@ const AdminAuctionConsole = () => {
                                         return (
                                             <div
                                                 key={p._id}
-                                                onClick={() => !isViewer && !isSold && selectPlayer(p)}
+                                                onClick={() => {
+                                                    if (p.status === 'sold' && !p.isCaptain) {
+                                                        setBidHistoryPlayer(p);
+                                                    } else if (!isViewer && !isSold) {
+                                                        selectPlayer(p);
+                                                    }
+                                                }}
+                                                title={p.status === 'sold' && !p.isCaptain ? 'Click to view top competing teams & bid history' : undefined}
                                                 className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${isCurrent
                                                         ? 'border-blue-400 bg-blue-50'
                                                         : isSold
-                                                            ? 'border-slate-200 bg-slate-50 opacity-65 cursor-not-allowed'
+                                                            ? 'border-slate-200 bg-slate-50/90 hover:border-emerald-300 hover:bg-emerald-50/40 cursor-pointer'
                                                             : isViewer
                                                                 ? 'border-slate-200 bg-white shadow-2xs'
                                                                 : 'border-slate-200 bg-white hover:border-blue-300 cursor-pointer shadow-2xs'
@@ -2820,7 +2855,7 @@ const AdminAuctionConsole = () => {
 
                                                         <div className="flex items-center gap-2 mt-1 text-xs flex-wrap">
                                                             <span className={`font-bold px-2 py-0.5 rounded ${isUnsoldSlot ? 'text-amber-800 bg-amber-100' : 'text-purple-700 bg-purple-100/70'}`}>
-                                                                {isUnsoldSlot || slot.basePrice == null ? 'Base: Per Player' : `Base: ₹${slot.basePrice} ${smallUnit}`}
+                                                                Base: {formatSlotBasePrices(slot, sPlayers)}
                                                             </span>
                                                             <span className="text-slate-500">•</span>
                                                             <span className="text-slate-600 font-semibold">{slot.role}</span>
@@ -3007,7 +3042,12 @@ const AdminAuctionConsole = () => {
                                         {teamSquad.length > 0 ? (
                                             <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
                                                 {teamSquad.map((p, idx) => (
-                                                    <div key={p._id || idx} className={`p-3 sm:p-3.5 hover:bg-slate-50/80 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${p.isCaptain ? 'bg-amber-50/40' : ''}`}>
+                                                    <div
+                                                        key={p._id || idx}
+                                                        onClick={() => p.status === 'sold' && !p.isCaptain && setBidHistoryPlayer(p)}
+                                                        title={p.status === 'sold' && !p.isCaptain ? 'Click to view top competing teams & bid history' : undefined}
+                                                        className={`p-3 sm:p-3.5 hover:bg-slate-50/80 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${p.isCaptain ? 'bg-amber-50/40' : 'cursor-pointer'}`}
+                                                    >
                                                         <div className="flex items-center gap-3 min-w-0 flex-1">
                                                             <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
                                                                 <SafeImage
@@ -3477,6 +3517,14 @@ const AdminAuctionConsole = () => {
                     onClose={() => setShowViewsAnalytics(false)}
                 />
             )}
+
+            <PlayerBidHistoryModal
+                player={bidHistoryPlayer}
+                tournamentId={tournamentId}
+                tournament={tournament}
+                teams={teams}
+                onClose={() => setBidHistoryPlayer(null)}
+            />
         </div>
     );
 };

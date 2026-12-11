@@ -143,7 +143,7 @@ export default function DownloadPage() {
                                     </div>
                                 </div>
                                 <p className="text-[11px] text-slate-100 leading-relaxed font-medium">
-                                    SuperAdmin tournament &amp; Per-City limit configuration, persistent session &amp; mobile logout, drag-and-drop Slot reordering, Multi-Tab Excel &amp; PDF Export Center, Live Voice Room moderation with Real-Time Public Audio Broadcast, Auctioneer master gavel, transparent Owner Pass &amp; City Lock logs across Owner, Member &amp; Public views, and Next Min Increment display.
+                                    SuperAdmin tournament &amp; Per-City limit configuration, persistent session &amp; mobile logout, Slot up/down &amp; drag-and-drop player reordering, 5-way Players sorting, Graphical Spectator Analytics &amp; Multi-Tab Excel/PDF Export Center, Live Voice Room moderation with Real-Time Public Audio Broadcast, clickable Sold Player Bid History (Top Competing Teams &amp; Bid #), Auctioneer master gavel, transparent Owner Pass &amp; City Lock logs, and Next Min Increment display.
                                 </p>
                             </div>
 
@@ -159,7 +159,7 @@ export default function DownloadPage() {
                                     </div>
                                 </div>
                                 <p className="text-[11px] text-slate-100 leading-relaxed font-medium">
-                                    Full native Android experience: 1-tap quick bid &amp; Pass Player buttons (bid anytime to clear pass), Next Min Increment badge, Per-City squad lock &amp; Owner Pass logs across Owner, Member &amp; Public views, drag-and-drop Slot reordering, live purse tracking, Live Audio Voice Room (with Speaker/Earpiece toggle), Export Center, and mobile gavel controls.
+                                    Full native Android experience: 1-tap quick bid &amp; Pass Player buttons (bid anytime to clear pass), clickable Sold Player Bid History (Top Competing Teams &amp; Bid #), Next Min Increment badge, Per-City squad lock &amp; Owner Pass logs across Owner, Member &amp; Public views, drag-and-drop Slot reordering, live purse tracking, Live Audio Voice Room (with Speaker/Earpiece toggle), Export Center, and mobile gavel controls.
                                 </p>
                             </div>
                         </div>
