@@ -1,5 +1,5 @@
 const db = require('../services/dbService');
-const { uploadImage, deleteImage } = require('../services/cloudinaryService');
+const { uploadImage, deleteImage, extractPublicId } = require('../services/cloudinaryService');
 const { parseDeviceInfo, extractClientIp, lookupLocation, buildVisitorKey } = require('../utils/viewAnalytics');
 
 const createTournament = async (req, res) => {
@@ -152,13 +152,40 @@ const deleteTournament = async (req, res) => {
         ) {
             return res.status(403).json({ message: 'Only the tournament creator can delete this tournament' });
         }
-        const urlsToDelete = [
+        const rawUrlsToDelete = [
             existingTournament?.logo,
             ...(teams || []).flatMap(t => [t.logo, t.captainPhoto]),
             ...(players || []).map(p => p.image)
         ].filter(Boolean);
-        if (urlsToDelete.length > 0) {
-            await Promise.allSettled(urlsToDelete.map(u => deleteImage(u)));
+
+        if (rawUrlsToDelete.length > 0) {
+            // Protect shared Cloudinary assets still referenced by other tournaments, teams, or players
+            const allTournaments = await db.getTournaments();
+            const otherIds = (allTournaments || []).map(t => t._id).filter(tid => tid && tid !== id);
+            const protectedKeys = new Set();
+            const addProtected = (url) => {
+                if (!url || typeof url !== 'string') return;
+                protectedKeys.add(url);
+                const pid = extractPublicId(url);
+                if (pid) protectedKeys.add(pid);
+            };
+            (allTournaments || []).filter(t => t._id !== id).forEach(t => addProtected(t.logo));
+            await Promise.all(otherIds.map(async (tid) => {
+                const [otherTeams, otherPlayers] = await Promise.all([
+                    db.getTeamsByTournament(tid).catch(() => []),
+                    db.getPlayersByTournament(tid).catch(() => [])
+                ]);
+                (otherTeams || []).forEach(t => { addProtected(t.logo); addProtected(t.captainPhoto); });
+                (otherPlayers || []).forEach(p => addProtected(p.image));
+            }));
+
+            const safeUrlsToDelete = rawUrlsToDelete.filter(u => {
+                const pid = extractPublicId(u);
+                return !protectedKeys.has(u) && !(pid && protectedKeys.has(pid));
+            });
+            if (safeUrlsToDelete.length > 0) {
+                await Promise.allSettled(safeUrlsToDelete.map(u => deleteImage(u)));
+            }
         }
 
         await db.deleteTournament(id);
