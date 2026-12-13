@@ -11,6 +11,7 @@ import SuperAdminScreen from './components/SuperAdminScreen';
 import SpectatorScreen from './components/SpectatorScreen';
 import NetworkStatusBanner from './components/NetworkStatusBanner';
 import PlayerRegistrationScreen from './components/PlayerRegistrationScreen';
+import VideoSplashScreen from './components/VideoSplashScreen';
 import { Shield, Award, Users, Eye, UserPlus } from 'lucide-react-native';
 import { checkForAppUpdates } from './lib/updateManager';
 import { ToastOverlay } from './lib/toast';
@@ -425,9 +426,13 @@ function AppContent() {
 }
 
 export default function App() {
+    const [showSplash, setShowSplash] = useState(true);
     return (
         <ThemeProvider>
-            <AppContent />
+            <View style={{ flex: 1 }}>
+                <AppContent />
+                {showSplash && <VideoSplashScreen onFinish={() => setShowSplash(false)} />}
+            </View>
         </ThemeProvider>
     );
 }

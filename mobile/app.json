@@ -32,7 +32,8 @@
     "plugins": [
       "./plugins/withWebRTCProguard",
       "./plugins/withAudioRouter",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-video"
     ],
     "web": {
       "favicon": "./assets/favicon.png"

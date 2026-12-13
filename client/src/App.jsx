@@ -8,6 +8,7 @@ import ToastContainer from './components/ToastContainer';
 import ThemeToggle from './components/ThemeToggle';
 import PWAInstallBanner from './components/PWAInstallBanner';
 import NetworkStatusBanner from './components/NetworkStatusBanner';
+import VideoSplashScreen from './components/VideoSplashScreen';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
@@ -42,6 +43,7 @@ function App() {
       <Router>
         <AuthProvider>
           <div className="min-h-screen bg-slate-50 dark:bg-[#0b1120] text-slate-900 dark:text-slate-100 font-sans selection:bg-blue-500/20 antialiased transition-colors duration-200">
+            <VideoSplashScreen />
             <NetworkStatusBanner />
             <ToastContainer />
             <PWAInstallBanner />
