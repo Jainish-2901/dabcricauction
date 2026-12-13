@@ -62,7 +62,7 @@
 - **Injury Replacement & Recovery Window**: Dedicated injury replacement system with automatic purse adjustment (refund injured player's price, debit replacement player's fee) and 1-click recovery back to the unsold pool.
 - **Live Bid & Transfer Audit Ledger + Sold Player Bid History & Compaction**: Click any Sold player across Web or Mobile to view the **Top Competing Teams (Team-wise Highest Bid)** leaderboard with each team's exact bid number (`#X of Y`), while intermediate bid rows are automatically compacted after Sold/Unsold to keep PostgreSQL storage ultra-lightweight (with seamless rollback continuity). Complete trade/injury audit history (`transfers` table) with instant Supabase persistence.
 
-### 🎙️ Live Audio-Only WebRTC Voice Room & Public Broadcast (v1.4.0)
+### 🎙️ Live Audio-Only WebRTC Voice Room & Public Broadcast (v1.5.0)
 - **Cross-Platform Real-Time Voice Chat**: Admins on the React Web Console, Team Owners, and Tournament Members/Viewers (`viewer`) on Web or the Android Mobile App can join the same tournament voice room and talk live while bidding runs uninterrupted.
 - **Public Live Voice Broadcast (Web Listen-Only)**: Admins/Auctioneers on Web can toggle **`Broadcast to Public`** inside the Voice Room to stream mixed real-time `16kHz` audio to Web Public Spectators (zero mic permission, zero room join, lightweight relay). Spectators get an instant **Listen Live** join pop-up and a persistent header audio toggle.
 - **Audio-Only P2P Mesh with Dynamic TURN Relay**: Privacy-first WebRTC audio mesh (`echoCancellation`, `noiseSuppression`, `autoGainControl`) using existing Socket.IO rooms for signaling and server-injected Metered India TURN relay fallback for seamless Web ↔ Mobile connectivity across different networks.
@@ -79,8 +79,8 @@
 - **Native-App-Parity Mobile Web UI (`< 768px`) & Responsive Tablet Header**:
   - Bottom Navigation Bars with icons + labels across SuperAdmin, Auctioneer (`Stage`, `Teams`, `Players`, `Slots`, `Unsold`, `Bids`, `Logins`, `Voice`), Member (`Live`, `Teams`, `Slots`, `Sold`, `Unsold`, `Bids`, `Voice`), Owner (`Live`, `Squad`, `Slots`, `Teams`, `Unsold`, `Voice`), and Public Spectator (`Live`, `Teams`, `Slots`, `Sold`, `Unsold`) views, with mobile bottom-sheet team squad modals, tap-to-zoom logo/player photo previews, and mobile card lists replacing cramped tables.
 - **100% Full Access on Both Platforms (Web & Mobile)**: All roles (SuperAdmin, Auctioneer, Team Owner, Spectator) have full feature parity across both Desktop Web and Android Mobile App (with unified Bottom Navigation Tabs across all role screens). Use any device, or mix them simultaneously for the same tournament (e.g. Auctioneer on laptop, Owners on mobile). Good internet speed (Wi-Fi or 4G/5G) is recommended for seamless real-time sub-second synchronization.
-- **Standalone Android APK (v1.4.0)**:
-  - Download Link: [Download dab-cric-auction-v1.4.0.apk](https://github.com/Jainish-2901/dabcricauction/releases/download/v1.4.0/dab-cric-auction-v1.4.0.apk)
+- **Standalone Android APK (v1.5.0)**:
+  - Download Link: [Download dab-cric-auction-v1.5.0.apk](https://github.com/Jainish-2901/dabcricauction/releases/download/v1.5.0/dab-cric-auction-v1.5.0.apk)
   - Standalone build for Android smartphones (Android 8.0+).
   - 100ms quick bids, live purse counter, 1:1 camera crop for player/team photos.
 - **Interactive Fullscreen Previews (`SafeImage`)**: 1-click modal preview for all player photos, team logos, and tournament badges with Android status-bar safe offset.
@@ -151,7 +151,7 @@ npx expo start --go --tunnel
 
 The native mobile app is compiled as a standalone Universal Android APK:
 
-- **Direct Download**: [dab-cric-auction-v1.4.0.apk](https://github.com/Jainish-2901/dabcricauction/releases/download/v1.4.0/dab-cric-auction-v1.4.0.apk)
+- **Direct Download**: [dab-cric-auction-v1.5.0.apk](https://github.com/Jainish-2901/dabcricauction/releases/download/v1.5.0/dab-cric-auction-v1.5.0.apk)
 - **Compatibility**: Android 8.0 (Oreo) through Android 15
 - **Architecture**: Universal (`arm64-v8a`, `armeabi-v7a`)
 - **Web Download Page**: Visit [`/download`](http://localhost:5173/download) for a full step-by-step installation guide.

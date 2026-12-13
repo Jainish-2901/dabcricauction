@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useVideoPlayer, VideoView } from 'expo-video';
 import { Volume2, VolumeX, SkipForward } from 'lucide-react-native';
 
 const splashVideoSource = require('../assets/splash-video.mp4');
 
-let hasNativeExpoVideo = true;
+let hasNativeExpoVideo = false;
 try {
     const { requireOptionalNativeModule } = require('expo-modules-core');
     hasNativeExpoVideo = Boolean(requireOptionalNativeModule('ExpoVideo'));
@@ -22,7 +21,59 @@ function VideoSplashPlayer({ onFinish }: VideoSplashScreenProps) {
     const finishedRef = useRef(false);
     const [isMuted, setIsMuted] = useState(false);
 
-    const player = useVideoPlayer(splashVideoSource, (p) => {
+    // Lazy-require expo-video ONLY when native ExpoVideo module is confirmed present
+    let expoVideoMod: any = null;
+    try {
+        expoVideoMod = require('expo-video');
+    } catch {
+        expoVideoMod = null;
+    }
+
+    const useVideoPlayer = expoVideoMod?.useVideoPlayer;
+    const VideoView = expoVideoMod?.VideoView;
+
+    if (!useVideoPlayer || !VideoView) {
+        return <FallbackSkip onFinish={onFinish} />;
+    }
+
+    return (
+        <VideoSplashPlayerInner
+            useVideoPlayer={useVideoPlayer}
+            VideoView={VideoView}
+            fadeAnim={fadeAnim}
+            finishedRef={finishedRef}
+            isMuted={isMuted}
+            setIsMuted={setIsMuted}
+            onFinish={onFinish}
+        />
+    );
+}
+
+function FallbackSkip({ onFinish }: { onFinish: () => void }) {
+    useEffect(() => {
+        onFinish();
+    }, [onFinish]);
+    return null;
+}
+
+function VideoSplashPlayerInner({
+    useVideoPlayer,
+    VideoView,
+    fadeAnim,
+    finishedRef,
+    isMuted,
+    setIsMuted,
+    onFinish,
+}: {
+    useVideoPlayer: any;
+    VideoView: any;
+    fadeAnim: Animated.Value;
+    finishedRef: React.MutableRefObject<boolean>;
+    isMuted: boolean;
+    setIsMuted: React.Dispatch<React.SetStateAction<boolean>>;
+    onFinish: () => void;
+}) {
+    const player = useVideoPlayer(splashVideoSource, (p: any) => {
         p.loop = false;
         p.muted = false;
         p.play();
